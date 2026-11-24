@@ -40,7 +40,6 @@ meta:
 <script lang="ts">
 import {
   ContributionType,
-  ItemStatus,
   MembershipStatus,
   PaymentStatus,
 } from '@beabee/beabee-common';
@@ -48,27 +47,10 @@ import {
 import { queryOptions } from '@tanstack/vue-query';
 
 import { routeQuery } from '#lib/route-queries';
+import { openCalloutsQuery } from '#shared-queries/callouts';
 import { generalContent } from '#store';
 import type { HomeContributionData, RouteQueries, RouteQuery } from '#type';
 import { client, fetchMyResponses } from '#utils/api';
-
-/** The three newest open CrowdNewsrooms */
-const openCalloutsQuery = queryOptions({
-  queryKey: ['callouts', 'open'],
-  queryFn: () =>
-    client.callout.list({
-      sort: 'starts',
-      order: 'DESC',
-      limit: 3,
-      rules: {
-        condition: 'AND',
-        rules: [
-          { field: 'status', operator: 'equal', value: [ItemStatus.Open] },
-          { field: 'hidden', operator: 'equal', value: [false] },
-        ],
-      },
-    }),
-});
 
 const latestResponsesQuery = queryOptions({
   queryKey: ['callouts', 'responses', 'me', 'latest'],
