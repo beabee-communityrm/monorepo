@@ -32,7 +32,6 @@ export class DocumentController {
    * Upload a new document
    */
   @Post('/')
-  @Authorized()
   @UseBefore(
     RateLimit({
       guest: { points: 5, duration: 60 * 60 },

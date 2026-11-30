@@ -32,7 +32,6 @@ export class AudioController {
    * Upload a new audio file
    */
   @Post('/')
-  @Authorized()
   @UseBefore(
     RateLimit({
       guest: { points: 5, duration: 60 * 60 },

@@ -35,7 +35,6 @@ export class ImageController {
    * Upload a new image
    */
   @Post('/')
-  @Authorized()
   @UseBefore(
     RateLimit({
       guest: { points: 5, duration: 60 * 60 },
