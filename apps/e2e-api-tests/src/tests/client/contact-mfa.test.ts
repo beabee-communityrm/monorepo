@@ -224,7 +224,7 @@ describe('Login with MFA', () => {
 
     await expect(
       client.auth.login({ email, password, token: totp.generate() })
-    ).rejects.toMatchObject({ message: LOGIN_CODES.LOCKED });
+    ).rejects.toMatchObject({ code: LOGIN_CODES.LOCKED });
   });
 
   it('keeps failed tries after a correct password without a correct code', async () => {
@@ -245,6 +245,6 @@ describe('Login with MFA', () => {
 
     await expect(
       client.auth.login({ email, password, token: totp.generate() })
-    ).rejects.toMatchObject({ message: LOGIN_CODES.LOCKED });
+    ).rejects.toMatchObject({ code: LOGIN_CODES.LOCKED });
   });
 });

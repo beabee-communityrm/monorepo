@@ -114,10 +114,16 @@ export class AuthController {
             }
           }
 
-          // Unknown errors
+          // Unknown errors. Only a locked account gets its own code, so a
+          // wrong password and an unknown address look the same.
           if (err || !user) {
             return reject(
-              new UnauthorizedError(LOGIN_CODES.LOGIN_FAILED, info?.message)
+              new UnauthorizedError(
+                info?.message === LOGIN_CODES.LOCKED
+                  ? LOGIN_CODES.LOCKED
+                  : LOGIN_CODES.LOGIN_FAILED,
+                info?.message
+              )
             );
           }
 
