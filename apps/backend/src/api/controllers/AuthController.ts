@@ -42,9 +42,11 @@ import {
   QueryParams,
   Req,
   Res,
+  UseBefore,
 } from 'routing-controllers';
 
 import { CurrentAuth } from '#api/decorators/CurrentAuth';
+import { RateLimit } from '#api/decorators/RateLimit';
 import {
   GetAuthInfoDto,
   LoginDto,
@@ -83,6 +85,12 @@ function resolveNext(next = '/'): string {
 export class AuthController {
   @OnUndefined(204)
   @Post('/login')
+  @UseBefore(
+    RateLimit({
+      guest: { points: 10, duration: 60 }, // 10 logins per minute per IP
+      user: { points: 10, duration: 60 },
+    })
+  )
   async login(
     @Req() req: Request,
     @Res() res: Response,

@@ -36,10 +36,12 @@ import {
   QueryParams,
   Req,
   Res,
+  UseBefore,
 } from 'routing-controllers';
 
 import { CurrentAuth } from '#api/decorators/CurrentAuth';
 import PartialBody from '#api/decorators/PartialBody';
+import { RateLimit } from '#api/decorators/RateLimit';
 import { TargetUser } from '#api/decorators/TargetUser';
 import { GetContactNewsletterGroupDto } from '#api/dto';
 import {
@@ -384,6 +386,12 @@ export class ContactController {
    */
   @OnUndefined(201)
   @Delete('/:id/mfa')
+  @UseBefore(
+    RateLimit({
+      guest: { points: 5, duration: 15 * 60 }, // 5 removals per 15 minutes
+      user: { points: 5, duration: 15 * 60 },
+    })
+  )
   async deleteContactMfa(
     @TargetUser() target: Contact,
     @Body() data: DeleteContactMfaDto,

@@ -24,8 +24,12 @@ export async function clearRateLimiterCache(options: { force?: boolean } = {}) {
  * Returns an Express middleware function configured with the provided options.
  *
  * @param options Configuration for guest and user rate limits.
+ * @param getKey Limit by this key instead of the caller, with the guest limit
  */
-export function RateLimit(options: RateLimitOptions) {
+export function RateLimit(
+  options: RateLimitOptions,
+  getKey?: (req: Request) => string
+) {
   // Get or create the specific limiter instances for these options
   const limiters = rateLimiter.getLimiters(options);
 
@@ -44,7 +48,10 @@ export function RateLimit(options: RateLimitOptions) {
     let keyBase: string;
     let limiter;
 
-    if (currentUser) {
+    if (getKey) {
+      keyBase = getKey(req);
+      limiter = limiters.guest;
+    } else if (currentUser) {
       keyBase = currentUser.id.toString();
       limiter = limiters.user;
     } else {

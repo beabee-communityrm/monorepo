@@ -9,8 +9,10 @@ import {
   Post,
   Put,
   Req,
+  UseBefore,
 } from 'routing-controllers';
 
+import { RateLimit } from '#api/decorators/RateLimit';
 import {
   CreateResetDeviceDto,
   UpdateResetDeviceDto,
@@ -22,6 +24,12 @@ import { assertPasswordAuthEnabled, login } from '#api/utils/auth';
 export class ResetDeviceController {
   @OnUndefined(204)
   @Post()
+  @UseBefore(
+    RateLimit({
+      guest: { points: 5, duration: 60 }, // 5 resets per minute per IP
+      user: { points: 5, duration: 60 },
+    })
+  )
   async create(@Body() data: CreateResetDeviceDto): Promise<void> {
     assertPasswordAuthEnabled();
     await ContactsService.resetDeviceBegin(
@@ -33,6 +41,12 @@ export class ResetDeviceController {
 
   @OnUndefined(204)
   @Put('/:id')
+  @UseBefore(
+    RateLimit({
+      guest: { points: 10, duration: 60 }, // 10 attempts per minute per IP
+      user: { points: 10, duration: 60 },
+    })
+  )
   async complete(
     @Req() req: Request,
     @Params() { id }: UUIDParams,
