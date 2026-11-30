@@ -8,7 +8,10 @@
       </div>
 
       <img class="mb-6 w-full" :src="imageUrl" />
-      <div class="content-message mb-6 text-lg" v-html="callout.intro" />
+      <div
+        class="content-message mb-6 text-lg"
+        v-html="sanitizeHtml(callout.intro)"
+      />
 
       <AppButton variant="primary" class="px-6" @click="$emit('close')">
         {{ t('actions.getStarted') }}
@@ -36,7 +39,7 @@
 
 <script lang="ts" setup>
 import { type GetCalloutDataWith, ItemStatus } from '@beabee/beabee-common';
-import { AppButton, AppShareBox, AppTitle } from '@beabee/vue';
+import { AppButton, AppShareBox, AppTitle, sanitizeHtml } from '@beabee/vue';
 
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

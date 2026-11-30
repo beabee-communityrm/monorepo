@@ -89,7 +89,7 @@
       <div
         v-if="isEditorEmpty && placeholder"
         class="pointer-events-none invisible col-start-1 row-start-1 w-full self-start p-2"
-        v-html="placeholder"
+        v-html="sanitizeHtml(placeholder)"
         aria-hidden="true"
       />
       <EditorContent
@@ -101,7 +101,7 @@
       <div
         v-if="isEditorEmpty && placeholder"
         class="pointer-events-none z-10 col-start-1 row-start-1 w-full self-start p-2 text-grey-dark"
-        v-html="placeholder"
+        v-html="sanitizeHtml(placeholder)"
         aria-hidden="true"
       />
       <div
@@ -141,6 +141,7 @@ import { helpers, requiredIf } from '@vuelidate/validators';
 import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { sanitizeHtml } from '../../utils';
 import { AppCopyButton, AppInputError, AppInputHelp, AppLabel } from '../index';
 import AppRichTextEditorButton from './AppRichTextEditorButton.vue';
 

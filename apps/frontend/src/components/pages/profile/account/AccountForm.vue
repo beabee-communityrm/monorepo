@@ -71,7 +71,7 @@
               </p>
               <div
                 class="text-sm text-muted"
-                v-html="accountContent.mailText"
+                v-html="sanitizeHtmlStandard(accountContent.mailText)"
               />
             </div>
             <USwitch
@@ -135,6 +135,7 @@ import {
   AppSectionCard,
   AppStickySaveBar,
   getCountryItems,
+  sanitizeHtmlStandard,
 } from '@beabee/vue';
 
 import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';

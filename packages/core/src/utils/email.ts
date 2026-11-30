@@ -1,4 +1,4 @@
-import { escapeRegExp } from './string.js';
+import { escapeHtml, escapeRegExp } from './string.js';
 
 /**
  * Normalize an email address to ensure emails are compared in a
@@ -37,7 +37,30 @@ export function replaceMergeFields(
     const escapedField = escapeRegExp(field);
     return result.replace(
       new RegExp(`\\*\\|${escapedField}\\|\\*`, 'g'),
-      value
+      () => value
     );
   }, text);
+}
+
+/**
+ * Replace merge fields in an HTML string, escaping the values so they are
+ * inserted as text.
+ *
+ * @param html The HTML containing merge field placeholders
+ * @param mergeFields The merge field values to replace
+ * @returns The HTML with merge fields replaced
+ */
+export function replaceMergeFieldsInHtml(
+  html: string,
+  mergeFields: Record<string, string>
+): string {
+  return replaceMergeFields(
+    html,
+    Object.fromEntries(
+      Object.entries(mergeFields).map(([field, value]) => [
+        field,
+        escapeHtml('' + value),
+      ])
+    )
+  );
 }

@@ -1,7 +1,10 @@
 <template>
   <AuthBox :title="joinContent.title">
     <template #header>
-      <div class="content-message" v-html="joinContent.subtitle" />
+      <div
+        class="content-message"
+        v-html="sanitizeHtmlStandard(joinContent.subtitle)"
+      />
     </template>
 
     <AppNotification
@@ -37,7 +40,7 @@
     <div
       v-if="paymentContent.noticeText"
       class="content-message mt-3 text-center text-xs"
-      v-html="paymentContent.noticeText"
+      v-html="sanitizeHtmlStandard(paymentContent.noticeText)"
     />
   </AuthBox>
 </template>
@@ -47,7 +50,7 @@ import {
   type ContentPaymentData,
   ContributionPeriod,
 } from '@beabee/beabee-common';
-import { AppNotification } from '@beabee/vue';
+import { AppNotification, sanitizeHtmlStandard } from '@beabee/vue';
 
 import { faHandSparkles } from '@fortawesome/free-solid-svg-icons';
 import { computed } from 'vue';

@@ -10,6 +10,7 @@ import PaymentService from '@beabee/core/services/PaymentService';
 import { AuthInfo } from '@beabee/core/type';
 import { QueryDeepPartialEntity } from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
+import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { batchSelect, batchUpdate } from '@beabee/core/utils/rules';
 
 import { TransformPlainToInstance } from 'class-transformer';
@@ -26,6 +27,7 @@ import {
 import { BaseContactTransformer } from '#api/transformers/BaseContactTransformer';
 import ContactProfileTransformer from '#api/transformers/ContactProfileTransformer';
 import ContactRoleTransformer from '#api/transformers/ContactRoleTransformer';
+import { assertCanChangeCredentials } from '#api/utils/auth';
 
 import contactTagTransformer from './ContactTagTransformer.js';
 
@@ -227,6 +229,13 @@ class ContactTransformer extends BaseContactTransformer<
       throw new BadRequestError(
         'Cannot set a password when OIDC login is enabled'
       );
+    }
+
+    if (
+      data.password ||
+      (data.email && normalizeEmailAddress(data.email) !== target.email)
+    ) {
+      assertCanChangeCredentials(auth, target);
     }
 
     if (data.email || data.firstname || data.lastname || data.password) {

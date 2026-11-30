@@ -13,6 +13,8 @@ import {
   siteLoginCookieOptions,
 } from '@beabee/core/lib/site-login-cookie';
 import { Contact } from '@beabee/core/models';
+import { AuthInfo } from '@beabee/core/type';
+import { canChangeCredentials } from '@beabee/core/utils/auth';
 
 import { CookieOptions, Request, Response } from 'express';
 
@@ -20,6 +22,16 @@ import { CookieOptions, Request, Response } from 'express';
 export function assertPasswordAuthEnabled(): void {
   if (isOidcEnabled()) {
     throw new NotFoundError();
+  }
+}
+
+/** See `canChangeCredentials` */
+export function assertCanChangeCredentials(
+  auth: AuthInfo,
+  target: Contact
+): void {
+  if (!canChangeCredentials(auth.contact?.id, auth.roles, target)) {
+    throw new UnauthorizedError();
   }
 }
 

@@ -33,10 +33,7 @@ export class ResetPasswordController {
   )
   async create(@Body() data: CreateResetPasswordDto): Promise<void> {
     assertPasswordAuthEnabled();
-    await ContactsService.resetPasswordBegin(
-      normalizeEmailAddress(data.email),
-      data.resetUrl
-    );
+    await ContactsService.resetPasswordBegin(normalizeEmailAddress(data.email));
   }
 
   @OnUndefined(204)
