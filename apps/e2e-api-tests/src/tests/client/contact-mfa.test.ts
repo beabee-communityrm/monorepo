@@ -189,8 +189,6 @@ describe('Login with MFA', () => {
   let email: string;
 
   beforeEach(async () => {
-    await client.fetch.post('/dev/clear-rate-limiter-cache');
-
     email = `test-mfa-login-${Date.now()}@example.com`;
     const contact = await adminClient.contact.create({
       email,

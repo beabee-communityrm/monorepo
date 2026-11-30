@@ -18,9 +18,6 @@ describe('Rate Limits', () => {
       host: api.host,
       path: api.path,
     });
-
-    // Ensure clean state for all rate limiter tests in this file
-    await client.fetch.post('/dev/clear-rate-limiter-cache');
   });
 
   // Add afterEach to logout after every test in this suite

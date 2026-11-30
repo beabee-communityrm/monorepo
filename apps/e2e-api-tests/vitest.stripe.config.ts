@@ -18,6 +18,8 @@ export default defineConfig({
 
     environment: 'node',
 
+    setupFiles: ['src/setup.ts'],
+
     fileParallelism: false,
 
     // Advancing a test clock and the webhooks that follow take a while
