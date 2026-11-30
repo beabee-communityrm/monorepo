@@ -3,13 +3,13 @@ import { RESET_SECURITY_FLOW_TYPE } from '@beabee/beabee-common';
 import { IsEmail, IsIn, Validate } from 'class-validator';
 
 import IsPassword from '#api/validators/IsPassword';
-import IsUrl from '#api/validators/IsUrl';
+import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 
 export class CreateResetDeviceDto {
   @IsEmail()
   email!: string;
 
-  @IsUrl()
+  @IsTrustedUrl()
   resetUrl!: string;
 
   /** In the future, we might want to add more types of reset flows */
