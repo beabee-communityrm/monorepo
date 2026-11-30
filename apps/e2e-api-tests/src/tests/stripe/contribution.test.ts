@@ -69,7 +69,7 @@ async function startContribution() {
         payFee: false,
         prorate: false,
         paymentMethod: PaymentMethod.StripeCard,
-        completeUrl: 'https://example.com/complete',
+        completeUrl: client.signup.completeUrl,
       }
     );
   if (!flow.clientSecret) {

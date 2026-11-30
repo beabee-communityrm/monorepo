@@ -13,7 +13,7 @@ import {
   IsString,
 } from 'class-validator';
 
-import IsUrl from '#api/validators/IsUrl';
+import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 import IsValidPayFee from '#api/validators/IsValidPayFee';
 import MinContributionAmount from '#api/validators/MinContributionAmount';
 
@@ -37,7 +37,7 @@ export class StartContributionDto
   extends UpdateContributionDto
   implements StartPaymentFlowDto
 {
-  @IsUrl()
+  @IsTrustedUrl()
   completeUrl!: string;
 
   @IsEnum(PaymentMethod)
