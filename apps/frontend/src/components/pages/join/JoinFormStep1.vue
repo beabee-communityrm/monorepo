@@ -2,7 +2,10 @@
   <AuthBox v-if="generalContent.hideContribution">
     <template v-if="!isEmbed">
       <AppTitle>{{ joinContent.title }}</AppTitle>
-      <div class="content-message mb-6" v-html="joinContent.subtitle" />
+      <div
+        class="content-message mb-6"
+        v-html="sanitizeHtmlStandard(joinContent.subtitle)"
+      />
     </template>
     <AppApiForm :button-text="buttonText" full-button @submit="onSubmit">
       <AccountSection v-model:email="data.email" class="mb-6" />
@@ -11,7 +14,10 @@
 
   <AuthBox v-else :title="joinContent.title" :preview="preview">
     <template #header>
-      <div class="content-message" v-html="joinContent.subtitle" />
+      <div
+        class="content-message"
+        v-html="sanitizeHtmlStandard(joinContent.subtitle)"
+      />
     </template>
 
     <AppApiForm :button-text="buttonText" full-button @submit="onSubmit">
@@ -61,7 +67,7 @@ import {
   type ContentJoinData,
   type ContentPaymentData,
 } from '@beabee/beabee-common';
-import { AppCheckbox, AppTitle } from '@beabee/vue';
+import { AppCheckbox, AppTitle, sanitizeHtmlStandard } from '@beabee/vue';
 
 import useVuelidate from '@vuelidate/core';
 import { computed } from 'vue';

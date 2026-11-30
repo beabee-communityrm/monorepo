@@ -52,3 +52,16 @@ export function sanitizeHtml(
     ALLOW_UNKNOWN_PROTOCOLS: false,
   });
 }
+
+/**
+ * Sanitizes HTML with DOMPurify's standard profile, for content written by
+ * admins: keeps ordinary HTML including images, removes scripts, event
+ * handlers and iframes. Link targets are kept, as the rich text editor opens
+ * links in a new tab.
+ *
+ * @param html - The HTML string to sanitize
+ * @returns Sanitized HTML string safe for rendering
+ */
+export function sanitizeHtmlStandard(html: string | null | undefined): string {
+  return html ? DOMPurify.sanitize(html, { ADD_ATTR: ['target'] }) : '';
+}

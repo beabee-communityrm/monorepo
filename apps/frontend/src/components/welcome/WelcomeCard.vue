@@ -26,7 +26,7 @@
       <component :is="`h${level}`">
         {{ t('homePage.welcome', { firstName, lastName }) }}
       </component>
-      <div class="nuxt-prose" v-html="text" />
+      <div class="nuxt-prose" v-html="sanitizeHtmlStandard(text)" />
     </div>
     <UButton
       v-if="dismissible"
@@ -41,6 +41,8 @@
 </template>
 
 <script lang="ts" setup>
+import { sanitizeHtmlStandard } from '@beabee/vue';
+
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();

@@ -19,7 +19,7 @@
     <div
       v-if="callout.thanksText"
       class="nuxt-prose"
-      v-html="callout.thanksText"
+      v-html="sanitizeHtml(callout.thanksText)"
     />
 
     <p v-if="submittedAt" class="text-muted">
@@ -40,7 +40,7 @@ import {
   type GetCalloutDataWith,
   ItemStatus,
 } from '@beabee/beabee-common';
-import { AppNoticeCard, formatLocale } from '@beabee/vue';
+import { AppNoticeCard, formatLocale, sanitizeHtml } from '@beabee/vue';
 
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

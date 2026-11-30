@@ -19,7 +19,7 @@
     <div
       class="content-message text-sm leading-5 whitespace-normal md:text-base md:leading-5.5"
       :class="!small && 'lg:leading-6'"
-      v-html="text"
+      v-html="sanitizeHtmlStandard(text)"
     />
 
     <div class="clear-left" />
@@ -40,7 +40,7 @@ import { faTimes } from '@fortawesome/free-solid-svg-icons';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { generateUniqueId } from '../../utils';
+import { generateUniqueId, sanitizeHtmlStandard } from '../../utils';
 import { AppSubHeading } from '../typography';
 import WelcomeIcon from './WelcomeIcon.vue';
 

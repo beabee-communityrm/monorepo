@@ -61,7 +61,7 @@ meta:
       />
 
       <img class="w-full" :src="imageUrl" alt="" />
-      <div class="nuxt-prose text-base" v-html="callout.intro" />
+      <div class="nuxt-prose text-base" v-html="sanitizeHtml(callout.intro)" />
 
       <CalloutLoginGate v-if="showLoginPrompt && isOpen" />
 
@@ -90,7 +90,7 @@ meta:
 </template>
 <script lang="ts" setup>
 import { type GetCalloutDataWith, ItemStatus } from '@beabee/beabee-common';
-import { formatLocale } from '@beabee/vue';
+import { formatLocale, sanitizeHtml } from '@beabee/vue';
 
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';

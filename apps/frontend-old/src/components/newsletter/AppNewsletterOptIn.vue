@@ -23,7 +23,11 @@
       </h3>
     </header>
 
-    <div v-if="text" class="content-message mb-4 text-sm" v-html="text" />
+    <div
+      v-if="text"
+      class="content-message mb-4 text-sm"
+      v-html="sanitizeHtmlStandard(text)"
+    />
 
     <!-- Multi-group selection mode -->
     <AppCheckboxGroup
@@ -55,7 +59,12 @@
  * @component AppNewsletterOptIn
  */
 import type { NewsletterGroupData } from '@beabee/beabee-common';
-import { AppCheckbox, AppCheckboxGroup, generateUniqueId } from '@beabee/vue';
+import {
+  AppCheckbox,
+  AppCheckboxGroup,
+  generateUniqueId,
+  sanitizeHtmlStandard,
+} from '@beabee/vue';
 
 import { watch } from 'vue';
 import { useI18n } from 'vue-i18n';
