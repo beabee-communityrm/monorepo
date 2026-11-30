@@ -289,16 +289,6 @@ class SignupService {
     const loginOnConfirm = !contact || !(await this.hasCredential(contact));
 
     let completedFlow;
-    // Only used for a new contact: a signup never changes an existing
-    // contact's password or name
-    const partialContact: Partial<Contact> & { email: string } = {
-      email: signupFlow.email,
-      // A password only counts once the address is confirmed
-      ...(emailConfirmed &&
-        signupFlow.password.hash && { password: signupFlow.password }),
-      ...(signupFlow.firstname && { firstname: signupFlow.firstname }),
-      ...(signupFlow.lastname && { lastname: signupFlow.lastname }),
-    };
 
     // Groups may have been removed since the flow started, drop unknown IDs
     const knownGroupIds = OptionsService.getJSON('newsletter-groups').map(
@@ -315,13 +305,6 @@ class SignupService {
       if (!completedFlow) {
         return;
       }
-
-      if (!partialContact.firstname && completedFlow.data.firstname) {
-        partialContact.firstname = completedFlow.data.firstname;
-      }
-      if (!partialContact.lastname && completedFlow.data.lastname) {
-        partialContact.lastname = completedFlow.data.lastname;
-      }
     }
 
     if (contact) {
@@ -333,8 +316,17 @@ class SignupService {
         });
       }
     } else {
+      const firstname = signupFlow.firstname || completedFlow?.data.firstname;
+      const lastname = signupFlow.lastname || completedFlow?.data.lastname;
       contact = await ContactsService.createContact(
-        partialContact,
+        {
+          email: signupFlow.email,
+          // A password only counts once the address is confirmed
+          ...(emailConfirmed &&
+            signupFlow.password.hash && { password: signupFlow.password }),
+          ...(firstname && { firstname }),
+          ...(lastname && { lastname }),
+        },
         {
           ...(completedFlow?.data.vatNumber && {
             vatNumber: completedFlow.data.vatNumber,
