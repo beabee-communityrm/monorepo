@@ -18,9 +18,6 @@ describe('Rate Limits', () => {
       host: api.host,
       path: api.path,
     });
-
-    // Ensure clean state for all rate limiter tests in this file
-    await client.fetch.post('/dev/clear-rate-limiter-cache');
   });
 
   // Add afterEach to logout after every test in this suite
@@ -76,6 +73,25 @@ describe('Rate Limits', () => {
         expect(response).toBeDefined();
         expect(response.id).toBeDefined();
       }
+    });
+  });
+
+  describe('Login API Rate Limits', () => {
+    it('should enforce rate limits for logins (10 allowed, 11th blocked)', async () => {
+      const loginData = {
+        email: rateLimitedTestUser.email,
+        password: rateLimitedTestUser.password,
+      };
+
+      // Log out each time so every login counts against the IP, not the user
+      for (let i = 0; i < 10; i++) {
+        await client.auth.login(loginData);
+        await client.auth.logout();
+      }
+
+      await expect(client.auth.login(loginData)).rejects.toThrow(
+        TooManyRequestsError
+      );
     });
   });
 

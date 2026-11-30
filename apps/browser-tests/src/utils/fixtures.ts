@@ -1,4 +1,9 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 import {
   CalloutCaptcha,
   CalloutComponentType,
@@ -27,6 +32,13 @@ export const oneQuestion: CalloutSlide[] = [
     ],
   },
 ];
+
+/** Clears the API rate limits, as the tests log in more often from one
+ * address than the login limit allows. Needs dev mode, as on the test stack. */
+export async function clearRateLimits(request: APIRequestContext) {
+  const res = await request.post(`${api.path}/dev/clear-rate-limiter-cache`);
+  expect(res.ok(), "Rate limits cleared").toBeTruthy();
+}
 
 /** Waits for the form to settle, as it's built twice on load and anything
  * filled in before the second build is lost */
@@ -149,6 +161,7 @@ export const test = base.extend<{
       contactIds.push(contact.id);
 
       // Through the browser, so it holds the session cookie
+      await clearRateLimits(context.request);
       const login = await context.request.post(`${api.path}/auth/login`, {
         data: { email, password },
       });

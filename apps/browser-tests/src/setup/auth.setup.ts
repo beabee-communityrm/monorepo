@@ -4,9 +4,11 @@ import {
   testUser as admin,
 } from "@beabee/test-utils/test-data";
 
+import { clearRateLimits } from "../utils/fixtures";
 import { nonAdminAuthFile, adminAuthFile } from "./auth-states";
 
 setup("authenticate as non-admin user", async ({ page }) => {
+  await clearRateLimits(page.request);
   await page.goto("/auth/login");
   await page.locator('input[name="email"]').fill(member.email);
   await page.locator('input[name="password"]').fill(member.password);
@@ -22,6 +24,7 @@ setup("authenticate as non-admin user", async ({ page }) => {
 });
 
 setup("authenticate as admin", async ({ page }) => {
+  await clearRateLimits(page.request);
   await page.goto("/auth/login");
   await page.locator('input[name="email"]').fill(admin.email);
   await page.locator('input[name="password"]').fill(admin.password);

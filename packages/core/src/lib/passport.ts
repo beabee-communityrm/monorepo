@@ -46,23 +46,14 @@ passport.use(
         code = await isValidPassword(contact.password, password);
 
         if (code === LOGIN_CODES.LOGGED_IN) {
-          // Reset tries
-          await ContactsService.resetPasswordTries(contact);
-
-          // Check if password needs to be rehashed
-          if (contact.password.iterations < config.passwordIterations) {
-            await ContactsService.updateContact(contact, {
-              password: await generatePassword(password),
-            });
-          }
-
           // Check MFA
           const mfa = await ContactMfaService.get(contact);
           if (mfa) {
-            return loginWithMfa(mfa, contact, token, done);
+            return loginWithMfa(mfa, contact, password, token, done);
           }
 
           // User is logged in without 2FA
+          await completeLogin(contact, password);
           return done(null, contact, { message: LOGIN_CODES.LOGGED_IN });
         } else {
           await ContactsService.incrementPasswordTries(contact);
@@ -81,27 +72,47 @@ passport.use(
 );
 
 /**
+ * Clear the failed tries and rehash an outdated password, once the whole
+ * login has passed
+ * @param contact The contact
+ * @param password The contact's correct password
+ */
+const completeLogin = async (contact: Contact, password: string) => {
+  await ContactsService.resetPasswordTries(contact);
+
+  if (contact.password.iterations < config.passwordIterations) {
+    await ContactsService.updateContact(contact, {
+      password: await generatePassword(password),
+    });
+  }
+};
+
+/**
  * Check if multi factor authentication is enabled and supported
  * @param mfa The multi factor authentication information
  * @param contact The contact
+ * @param password The contact's correct password
  * @param token The multi factor authentication token
  * @param done The passport done callback
  */
 const loginWithMfa = async (
   mfa: ContactMfaSecure,
   contact: Contact,
+  password: string,
   token: string | undefined,
   done: PassportLocalDoneCallback
 ) => {
   if (mfa.type !== CONTACT_MFA_TYPE.TOTP) {
     log.warning('The user has unsupported 2FA enabled.');
     // We pass the contact to the done callback so the user can be logged in and the 2FA is ignored
+    await completeLogin(contact, password);
     return done(null, contact, {
       message: LOGIN_CODES.UNSUPPORTED_2FA,
     });
   }
 
-  // If user has no token, notify client that 2FA is required
+  // If user has no token, notify client that 2FA is required. This is the
+  // login form's first step, so it is no failed try.
   if (!token) {
     return done(new UnauthorizedError(LOGIN_CODES.REQUIRES_2FA), false);
   }
@@ -113,8 +124,10 @@ const loginWithMfa = async (
     1
   );
 
-  // .. if invalid notify client
+  // .. if invalid notify client. A wrong code counts like a wrong password.
   if (!isValid) {
+    await ContactsService.incrementPasswordTries(contact);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     return done(
       new UnauthorizedError(
         LOGIN_CODES.INVALID_TOKEN,
@@ -125,6 +138,7 @@ const loginWithMfa = async (
   }
 
   // Looks good, return user
+  await completeLogin(contact, password);
   return done(null, contact, { message: LOGIN_CODES.LOGGED_IN });
 };
 

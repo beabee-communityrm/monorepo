@@ -6,6 +6,8 @@ import { RateLimiterRes, rateLimiter } from '@beabee/core/utils';
 
 import type { NextFunction, Request, Response } from 'express';
 
+import type { RateLimitScope } from '#type/rate-limit-scope';
+
 const log = mainLogger.child({ app: 'rate-limit-decorator' });
 
 /**
@@ -24,8 +26,13 @@ export async function clearRateLimiterCache(options: { force?: boolean } = {}) {
  * Returns an Express middleware function configured with the provided options.
  *
  * @param options Configuration for guest and user rate limits.
+ * @param scope Which requests to limit and by which key, by default all
+ * requests by caller
  */
-export function RateLimit(options: RateLimitOptions) {
+export function RateLimit(
+  options: RateLimitOptions,
+  scope: RateLimitScope = {}
+) {
   // Get or create the specific limiter instances for these options
   const limiters = rateLimiter.getLimiters(options);
 
@@ -35,8 +42,8 @@ export function RateLimit(options: RateLimitOptions) {
     res: Response,
     next: NextFunction
   ) {
-    // Skip rate limiting in test mode
-    if (config.disableRateLimit) {
+    // Skip rate limiting in test mode and outside the scope
+    if (config.disableRateLimit || (scope.when && !scope.when(req))) {
       return next();
     }
 
@@ -44,7 +51,10 @@ export function RateLimit(options: RateLimitOptions) {
     let keyBase: string;
     let limiter;
 
-    if (currentUser) {
+    if (scope.key) {
+      keyBase = scope.key(req);
+      limiter = limiters.guest;
+    } else if (currentUser) {
       keyBase = currentUser.id.toString();
       limiter = limiters.user;
     } else {
