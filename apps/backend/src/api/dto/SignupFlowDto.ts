@@ -6,13 +6,11 @@ import {
   IsEnum,
   IsOptional,
   IsString,
-  Validate,
   ValidateNested,
 } from 'class-validator';
 
 import { GetContactOriginDto } from '#api/dto/ContactOriginDto';
 import { StartContributionDto } from '#api/dto/ContributionDto';
-import IsPassword from '#api/validators/IsPassword';
 import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 import IsVatNumber from '#api/validators/IsVatNumber';
 
@@ -40,10 +38,6 @@ export class StartSignupFlowDto {
 
   @IsEmail()
   email!: string;
-
-  @Validate(IsPassword)
-  @IsOptional()
-  password?: string;
 
   @Type(() => StartContributionDto)
   @ValidateNested()

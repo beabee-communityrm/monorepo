@@ -11,7 +11,6 @@ import {
 } from 'typeorm';
 
 import { Contact } from './Contact.js';
-import { Password } from './Password.js';
 import { PaymentFlow } from './PaymentFlow.js';
 
 @Entity()
@@ -24,9 +23,6 @@ export class SignupFlow {
 
   @Column()
   email!: string;
-
-  @Column(() => Password)
-  password!: Password;
 
   @Column({ type: String, nullable: true })
   loginUrl!: string | null;
@@ -54,6 +50,10 @@ export class SignupFlow {
   /** When the flow was finalized; null on a finalized flow means long ago */
   @Column({ type: Date, nullable: true })
   confirmedAt!: Date | null;
+
+  /** Whether confirming logs the contact in, decided when the flow is finalized */
+  @Column({ default: false })
+  loginOnConfirm!: boolean;
 
   @Column({ default: false })
   processing!: boolean;

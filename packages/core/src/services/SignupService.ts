@@ -14,9 +14,10 @@ import { getRepository } from '#database';
 import { DuplicateEmailError, NotFoundError } from '#errors/index';
 import { isOidcEnabled } from '#lib/oidc';
 import { log as mainLogger } from '#logging';
-import { Contact, Password, PaymentFlow, SignupFlow } from '#models/index';
+import { Contact, PaymentFlow, SignupFlow } from '#models/index';
 import ContactsService from '#services/ContactsService';
 import EmailService from '#services/EmailService';
+import IdpService from '#services/IdpService';
 import NewsletterService from '#services/NewsletterService';
 import OptionsService from '#services/OptionsService';
 import PaymentFlowService from '#services/PaymentFlowService';
@@ -28,7 +29,6 @@ const log = mainLogger.child({ app: 'signup-service' });
 
 interface SignupData {
   email: string;
-  password: Password;
   loginUrl: string | null;
   postConfirmUrl: string | null;
   origin: ContactOriginData | null;
@@ -45,7 +45,7 @@ interface SignupData {
 class SignupService {
   /**
    * Starts a simple registration flow without payment, sending a confirmation email
-   * @param signupData - Basic user information (email and password)
+   * @param signupData - Basic user information
    * @returns Promise that resolves when the flow is started
    */
   async startSimpleSignup(signupData: SignupData): Promise<void> {
@@ -115,7 +115,7 @@ class SignupService {
       // being processed elsewhere, probably because the user opened the URL
       // twice accidentally. Don't send the confirmation email though as
       // otherwise that will be sent twice
-      if (!(await this.finalizeSignup(signupFlow.id, false))) {
+      if (!(await this.finalizeSignup(signupFlow.id))) {
         return;
       }
     }
@@ -197,20 +197,16 @@ class SignupService {
   /**
    * Finalizes a signup flow after email confirmation, creating the contact
    * @param signupFlowId - The ID of the signup flow to finalize
-   * @param emailConfirmed - Whether the caller has proven access to the
-   * flow's email address
-   * @returns The created contact, where to send them next and when the flow
-   * was finalized
+   * @returns The created contact, where to send them next, when the flow
+   * was finalized and whether confirming logs the contact in
    */
-  async finalizeSignup(
-    signupFlowId: string,
-    emailConfirmed: boolean
-  ): Promise<
+  async finalizeSignup(signupFlowId: string): Promise<
     | {
         contact: Contact;
         clientSecret?: string;
         postConfirmUrl: string | null;
         confirmedAt: Date | null;
+        loginOnConfirm: boolean;
       }
     | undefined
   > {
@@ -229,6 +225,7 @@ class SignupService {
         contact: signupFlow.contact,
         postConfirmUrl: signupFlow.postConfirmUrl,
         confirmedAt: signupFlow.confirmedAt,
+        loginOnConfirm: signupFlow.loginOnConfirm,
       };
     }
 
@@ -253,6 +250,7 @@ class SignupService {
             contact: finalized.contact,
             postConfirmUrl: finalized.postConfirmUrl,
             confirmedAt: finalized.confirmedAt,
+            loginOnConfirm: finalized.loginOnConfirm,
           };
         }
       }
@@ -272,16 +270,10 @@ class SignupService {
       throw new DuplicateEmailError(contact.email);
     }
 
+    // Confirming must not log in to an account that has its own credential
+    const loginOnConfirm = !contact || !(await this.hasCredential(contact));
+
     let completedFlow;
-    const partialContact: Partial<Contact> & { email: string } = {
-      email: signupFlow.email,
-      // A password only counts once the address is confirmed, and a signup
-      // without one keeps the password an existing contact already has
-      ...(emailConfirmed &&
-        signupFlow.password.hash && { password: signupFlow.password }),
-      ...(signupFlow.firstname && { firstname: signupFlow.firstname }),
-      ...(signupFlow.lastname && { lastname: signupFlow.lastname }),
-    };
 
     // Groups may have been removed since the flow started, drop unknown IDs
     const knownGroupIds = OptionsService.getJSON('newsletter-groups').map(
@@ -298,21 +290,9 @@ class SignupService {
       if (!completedFlow) {
         return;
       }
-
-      if (!partialContact.firstname && completedFlow.data.firstname) {
-        partialContact.firstname = completedFlow.data.firstname;
-      }
-      if (!partialContact.lastname && completedFlow.data.lastname) {
-        partialContact.lastname = completedFlow.data.lastname;
-      }
     }
 
     if (contact) {
-      // Anyone who knows the address can start a signup, so only a confirmed
-      // one may change the contact's password and name
-      if (emailConfirmed) {
-        await ContactsService.updateContact(contact, partialContact);
-      }
       // Only an explicit subscription may overwrite an existing contact's preferences
       if (signupFlow.newsletterStatus === NewsletterStatus.Subscribed) {
         await NewsletterService.upsertContact(contact, {
@@ -321,8 +301,14 @@ class SignupService {
         });
       }
     } else {
+      const firstname = signupFlow.firstname || completedFlow?.data.firstname;
+      const lastname = signupFlow.lastname || completedFlow?.data.lastname;
       contact = await ContactsService.createContact(
-        partialContact,
+        {
+          email: signupFlow.email,
+          ...(firstname && { firstname }),
+          ...(lastname && { lastname }),
+        },
         {
           ...(completedFlow?.data.vatNumber && {
             vatNumber: completedFlow.data.vatNumber,
@@ -364,14 +350,36 @@ class SignupService {
     await getRepository(SignupFlow).update(signupFlow.id, {
       contactId: contact.id,
       confirmedAt,
+      loginOnConfirm,
     });
 
     return {
       contact,
       postConfirmUrl: signupFlow.postConfirmUrl,
       confirmedAt,
+      loginOnConfirm,
       ...(clientSecret && { clientSecret }),
     };
+  }
+
+  /**
+   * Whether the contact can already log in: a password under Local Login, a
+   * login method at the identity provider under OIDC login. An unlinked
+   * contact or a failed lookup counts as having one.
+   */
+  private async hasCredential(contact: Contact): Promise<boolean> {
+    if (!isOidcEnabled()) {
+      return !!contact.password.hash;
+    }
+    if (!contact.idpSubject) {
+      return true;
+    }
+    try {
+      return (await IdpService.listAuthMethods(contact)).length > 0;
+    } catch (err) {
+      log.error(`Failed to list login methods of contact ${contact.id}`, err);
+      return true;
+    }
   }
 
   /**

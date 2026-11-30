@@ -141,6 +141,8 @@ import { AddSignupFlowPostConfirmUrl1793892212089 } from './migrations/179389221
 import { AddSignupFlowConfirmedAt1794578934541 } from './migrations/1794578934541-AddSignupFlowConfirmedAt.js';
 import { RenameActivityEventTypes1794824922619 } from './migrations/1794824922619-RenameActivityEventTypes.js';
 import { AddSignupFlowName1795015781454 } from './migrations/1795015781454-AddSignupFlowName.js';
+import { AddSignupFlowLoginOnConfirm1796035733857 } from './migrations/1796035733857-AddSignupFlowLoginOnConfirm.js';
+import { AddSignupFlowPasswordDefaults1796058095140 } from './migrations/1796058095140-AddSignupFlowPasswordDefaults.js';
 
 export const migrations = [
   SessionTable1616677358190,
@@ -285,4 +287,6 @@ export const migrations = [
   AddSignupFlowConfirmedAt1794578934541,
   RenameActivityEventTypes1794824922619,
   AddSignupFlowName1795015781454,
+  AddSignupFlowLoginOnConfirm1796035733857,
+  AddSignupFlowPasswordDefaults1796058095140,
 ];

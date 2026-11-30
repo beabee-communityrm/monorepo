@@ -1,8 +1,6 @@
 import { BadRequestError, NotFoundError } from '@beabee/core/errors';
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
-import { Password } from '@beabee/core/models';
 import SignupService from '@beabee/core/services/SignupService';
-import { generatePassword } from '@beabee/core/utils/auth';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
 import { plainToInstance } from 'class-transformer';
@@ -49,17 +47,8 @@ export class SignupController {
       );
     }
 
-    if (data.password && isOidcEnabled()) {
-      throw new BadRequestError(
-        'Cannot set a password when OIDC login is enabled'
-      );
-    }
-
     const signupForm = {
       email: data.email,
-      password: data.password
-        ? await generatePassword(data.password)
-        : Password.none,
       loginUrl: data.loginUrl ?? null,
       postConfirmUrl: data.postConfirmUrl ?? null,
       origin: data.origin || null,
@@ -132,16 +121,23 @@ export class SignupController {
     @Req() req: Request,
     @Body() { joinFlowId }: SignupConfirmEmailParams
   ): Promise<ConfirmSignupResultDto> {
-    const result = await SignupService.finalizeSignup(joinFlowId, true);
+    const result = await SignupService.finalizeSignup(joinFlowId);
     if (!result) {
       throw new NotFoundError();
     }
 
-    const { contact, clientSecret, postConfirmUrl, confirmedAt } = result;
+    const {
+      contact,
+      clientSecret,
+      postConfirmUrl,
+      confirmedAt,
+      loginOnConfirm,
+    } = result;
     // The link logs the member in only while the confirmation is recent, so
     // a second tab or a retried request still works but the link is no
     // lasting way into the account
     if (
+      loginOnConfirm &&
       confirmedAt &&
       Date.now() - confirmedAt.getTime() < CONFIRM_LOGIN_MAX_AGE
     ) {
