@@ -67,6 +67,29 @@ export default {
   captchafoxKey: '__captchafoxKey__',
 
   /**
+   * Matomo instance URL for analytics
+   *
+   * Source: MATOMO_URL environment variable (mapped from BEABEE_MATOMO_URL in Docker)
+   * Default: '' (empty string - disabled if not set)
+   * Example: https://matomo.example.org/
+   *
+   * Enables page tracking in the customer's own Matomo instance.
+   * Must be paired with BEABEE_MATOMO_SITE_ID.
+   */
+  matomoUrl: '__matomoUrl__',
+
+  /**
+   * Matomo site ID for analytics
+   *
+   * Source: MATOMO_SITE_ID environment variable (mapped from BEABEE_MATOMO_SITE_ID in Docker)
+   * Default: '' (empty string - disabled if not set)
+   * Example: 1
+   *
+   * The ID of this instance's site in the Matomo instance set by BEABEE_MATOMO_URL
+   */
+  matomoSiteId: '__matomoSiteId__',
+
+  /**
    * MapTiler API key for map services
    *
    * Source: MAPTILER_KEY environment variable (mapped from BEABEE_MAPTILER_KEY in Docker)
