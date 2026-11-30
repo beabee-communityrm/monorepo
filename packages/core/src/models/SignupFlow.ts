@@ -55,6 +55,10 @@ export class SignupFlow {
   @Column({ type: Date, nullable: true })
   confirmedAt!: Date | null;
 
+  /** Whether confirming logs the contact in, decided when the flow is finalized */
+  @Column({ default: false })
+  loginOnConfirm!: boolean;
+
   @Column({ default: false })
   processing!: boolean;
 

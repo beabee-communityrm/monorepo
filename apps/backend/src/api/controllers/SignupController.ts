@@ -139,11 +139,18 @@ export class SignupController {
       throw new NotFoundError();
     }
 
-    const { contact, clientSecret, postConfirmUrl, confirmedAt } = result;
+    const {
+      contact,
+      clientSecret,
+      postConfirmUrl,
+      confirmedAt,
+      loginOnConfirm,
+    } = result;
     // The link logs the member in only while the confirmation is recent, so
     // a second tab or a retried request still works but the link is no
     // lasting way into the account
     if (
+      loginOnConfirm &&
       confirmedAt &&
       Date.now() - confirmedAt.getTime() < CONFIRM_LOGIN_MAX_AGE
     ) {

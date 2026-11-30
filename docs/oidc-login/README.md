@@ -106,11 +106,16 @@ OIDC login with the `directLogin` Login Action that continues to the setup
 page. The provider completes that login without showing the member a page
 (how each provider does it is in its own document), and the member arrives
 at the setup page through beabee's normal OIDC callback. The member has no
-credential afterwards and sets one up later. The confirmation link logs in
-only for five minutes after the first confirmation, which covers a second
-tab or a retried request. Later it still confirms but logs nobody in: a
-`directLogin` without a Login Grant sends a member who is logged in on to
-the next URL, and anyone else to an ordinary login.
+credential afterwards and sets one up later. If the email address belongs
+to an existing contact, the Signup Flow completes for that contact and
+changes none of its details. The link logs in only a contact that has no
+credential yet: one the Signup Flow created, or an existing linked contact
+without login methods at the provider. beabee decides this once, when it
+finalises the Signup Flow. The confirmation link logs in only for five
+minutes after the first confirmation, which covers a second tab or a
+retried request. Whenever it logs nobody in, a `directLogin` without a
+Login Grant sends a member who is logged in on to the next URL, and anyone
+else to an ordinary login.
 
 **Set and reset password links (OIDC state).** The `*|SPLINK|*` and
 `*|RPLINK|*` merge tags in emails keep their links to `/auth/set-password/{id}`
