@@ -24,11 +24,7 @@ export class ResetDeviceController {
   @Post()
   async create(@Body() data: CreateResetDeviceDto): Promise<void> {
     assertPasswordAuthEnabled();
-    await ContactsService.resetDeviceBegin(
-      data.email,
-      data.type,
-      data.resetUrl
-    );
+    await ContactsService.resetDeviceBegin(data.email, data.type);
   }
 
   @OnUndefined(204)

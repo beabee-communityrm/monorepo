@@ -28,7 +28,8 @@ export class LegacyImageController {
       // Legacy images never change
       'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "img-src 'self'",
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       'X-Frame-Options': 'SAMEORIGIN',
     });
 

@@ -12,6 +12,7 @@ import {
 
 import { FindManyOptions, FindOneOptions, FindOptionsWhere, In } from 'typeorm';
 
+import config from '#config/config';
 import { dataSource, getRepository, runTransaction } from '#database';
 import {
   CantUpdateContributionError,
@@ -605,12 +606,8 @@ class ContactsService {
    * Starts the reset password flow.
    * This is mostly used after the user has clicked on the forgot password the link on the login page.
    * @param email The email of the contact
-   * @param resetUrl The reset url
    */
-  public async resetPasswordBegin(
-    email: string,
-    resetUrl: string
-  ): Promise<void> {
+  public async resetPasswordBegin(email: string): Promise<void> {
     log.info('Reset password begin attempt for ' + email);
 
     const contact = await this.findOneBy({ email });
@@ -625,7 +622,7 @@ class ContactsService {
     );
 
     await EmailService.sendTemplateToContact('reset-password', contact, {
-      rpLink: resetUrl + '/' + rpFlow.id,
+      rpLink: config.audience + '/auth/reset-password/' + rpFlow.id,
     });
   }
 
@@ -709,12 +706,10 @@ class ContactsService {
    * This is mostly used after the user has clicked on the lost device the link on the login page.
    * @param email The email of the contact
    * @param type The reset device flow type
-   * @param resetUrl The reset url
    */
   public async resetDeviceBegin(
     email: string,
-    type: RESET_SECURITY_FLOW_TYPE,
-    resetUrl: string
+    type: RESET_SECURITY_FLOW_TYPE
   ): Promise<void> {
     log.info('Reset device begin attempt for ' + email);
     const contact = await this.findOneBy({ email });
@@ -733,7 +728,7 @@ class ContactsService {
     const rdFlow = await ResetSecurityFlowService.create(contact, type);
 
     await EmailService.sendTemplateToContact('reset-device', contact, {
-      rpLink: resetUrl + '/' + rdFlow.id,
+      rpLink: config.audience + '/auth/reset-device/' + rdFlow.id,
     });
   }
 

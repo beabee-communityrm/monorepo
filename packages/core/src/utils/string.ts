@@ -7,3 +7,21 @@
 export function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/**
+ * Escape the characters that are special in HTML.
+ *
+ * @param str The text to escape
+ * @returns The text safe to insert into HTML
+ */
+export function escapeHtml(str: string): string {
+  return str.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+}

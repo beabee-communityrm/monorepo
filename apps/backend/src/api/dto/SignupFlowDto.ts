@@ -24,12 +24,14 @@ export class StartSignupFlowDto {
   @IsTrustedUrl()
   loginUrl?: string;
 
+  /** Accepted for older clients, not used */
   @IsOptional()
-  @IsTrustedUrl()
+  @IsString()
   setPasswordUrl?: string;
 
+  /** Accepted for older clients, not used */
   @IsOptional()
-  @IsTrustedUrl()
+  @IsString()
   confirmUrl?: string;
 
   @IsOptional()
