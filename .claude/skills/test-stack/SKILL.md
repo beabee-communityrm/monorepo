@@ -20,6 +20,7 @@ Done when http://localhost:4002 answers. Containers vanish on reboot while the d
 
 - Backend services, cron included, run your local build (`dist` mounts; their images build no code), so `yarn build` is enough. `frontend` and `app_router` run what is baked into their image: after a change, `build <service>` + `up -d <service>`.
 - `curl` drops the `Domain=localhost` session cookie: pass it with `-H 'Cookie: …'`.
+- `webhook_app` answers Stripe events with 400 "No signatures found matching the expected signature for payload" → the Stripe CLI's signing secret changed: re-fetch it (`run --rm --no-deps stripe_cli listen --api-key "$BEABEE_STRIPE_SECRETKEY" --print-secret`), store it in `.env.test` + the `stripe-webhook-secret` row of the `option` table, restart the app services.
 
 ## Memory measurements
 

@@ -1,6 +1,7 @@
 import { waitFor } from './wait.ts';
 
 interface CaughtEmail {
+  subject: string;
   to: { address: string }[];
   html?: string;
   text?: string;
@@ -35,5 +36,19 @@ export async function waitForEmail(
     async () =>
       (await getEmails(to)).find((email) => email.html?.includes(bodyContains)),
     15000
+  );
+}
+
+/**
+ * Wait for an email to a recipient that an event sends, e.g. a webhook
+ * @param to The recipient address
+ * @param subject Text the subject must contain
+ */
+export async function waitForEmailSubject(
+  to: string,
+  subject: string
+): Promise<void> {
+  await waitFor(`an email "${subject}" to ${to}`, async () =>
+    (await getEmails(to)).some((email) => email.subject.includes(subject))
   );
 }

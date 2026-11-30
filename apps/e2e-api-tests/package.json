@@ -10,6 +10,7 @@
     "format": "prettier --write ."
   },
   "imports": {
+    "#types/*": "./src/types/*",
     "#utils/*": "./src/utils/*"
   },
   "dependencies": {
