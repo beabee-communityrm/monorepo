@@ -1,4 +1,4 @@
-import { GetContactWith } from '@beabee/beabee-common';
+import { GetContactWith, LOGIN_CODES } from '@beabee/beabee-common';
 import {
   BadRequestError,
   CantUpdateContributionError,
@@ -92,7 +92,6 @@ import ContactTransformer from '#api/transformers/ContactTransformer';
 import PaymentTransformer from '#api/transformers/PaymentTransformer';
 import {
   assertCanChangeCredentials,
-  assertCurrentPassword,
   assertFreshOidcLogin,
   assertOidcAuthEnabled,
   assertPasswordAuthEnabled,
@@ -257,8 +256,17 @@ export class ContactController {
     @TargetUser() target: Contact,
     @PartialBody() data: UpdateContactDto // Should be Partial<UpdateContactDto>
   ): Promise<GetContactDto | undefined> {
-    if (data.password && auth.contact?.id === target.id) {
-      await assertCurrentPassword(target, data.currentPassword);
+    // Setting your own password needs your current one, once you have one
+    if (
+      data.password &&
+      auth.contact?.id === target.id &&
+      !isOidcEnabled() &&
+      target.password.hash
+    ) {
+      if (!data.currentPassword) {
+        throw new UnauthorizedError(LOGIN_CODES.LOGIN_FAILED);
+      }
+      await ContactsService.assertPassword(target, data.currentPassword);
     }
 
     const contact = await ContactTransformer.updateOneByContact(

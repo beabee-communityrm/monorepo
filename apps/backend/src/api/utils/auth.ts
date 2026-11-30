@@ -13,9 +13,8 @@ import {
   siteLoginCookieOptions,
 } from '@beabee/core/lib/site-login-cookie';
 import { Contact } from '@beabee/core/models';
-import ContactsService from '@beabee/core/services/ContactsService';
 import { AuthInfo } from '@beabee/core/type';
-import { canChangeCredentials, isValidPassword } from '@beabee/core/utils/auth';
+import { canChangeCredentials } from '@beabee/core/utils/auth';
 
 import { CookieOptions, Request, Response } from 'express';
 
@@ -34,30 +33,6 @@ export function assertCanChangeCredentials(
   if (!canChangeCredentials(auth.contact?.id, auth.roles, target)) {
     throw new UnauthorizedError();
   }
-}
-
-/**
- * Setting your own password needs your current one, unless you have none
- * yet. OIDC Login has no local password, so there is nothing to check.
- * @param contact The caller's own contact
- * @param currentPassword The current password the caller sent
- */
-export async function assertCurrentPassword(
-  contact: Contact,
-  currentPassword: string | undefined
-): Promise<void> {
-  if (isOidcEnabled() || !contact.password.hash) {
-    return;
-  }
-  if (!currentPassword) {
-    throw new UnauthorizedError(LOGIN_CODES.LOGIN_FAILED);
-  }
-  const code = await isValidPassword(contact.password, currentPassword);
-  if (code !== LOGIN_CODES.LOGGED_IN) {
-    await ContactsService.incrementPasswordTries(contact);
-    throw new UnauthorizedError(code);
-  }
-  await ContactsService.resetPasswordTries(contact);
 }
 
 /** The browser-facing OIDC routes don't exist on Local Login instances */
