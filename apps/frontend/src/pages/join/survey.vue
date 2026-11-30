@@ -15,7 +15,10 @@ meta:
     "
   >
     <template #header>
-      <p class="content-message" v-html="setupContent.surveyText" />
+      <p
+        class="content-message"
+        v-html="sanitizeHtmlStandard(setupContent.surveyText)"
+      />
     </template>
     <CalloutForm
       v-if="joinSurvey"
@@ -36,7 +39,7 @@ import type {
   ContentJoinSetupData,
   GetCalloutDataWith,
 } from '@beabee/beabee-common';
-import { AppButton } from '@beabee/vue';
+import { AppButton, sanitizeHtmlStandard } from '@beabee/vue';
 
 import { onBeforeMount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';

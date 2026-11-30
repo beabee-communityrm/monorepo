@@ -1042,6 +1042,7 @@ __metadata:
     eslint-config-prettier: "npm:^10.1.8"
     eslint-plugin-vue: "npm:^10.12.1"
     formiojs: "npm:@beabee/formiojs@^4.15.15"
+    jsdom: "npm:^27.4.0"
     maplibre-gl: "npm:^3.6.2"
     mitt: "npm:^3.0.1"
     otpauth: "npm:^9.6.0"
