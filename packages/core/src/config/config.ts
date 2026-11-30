@@ -385,12 +385,6 @@ export const config = {
     secret: env.s('BEABEE_CAPTCHAFOX_SECRET', ''), // CaptchaFox secret key (default: empty)
   },
 
-  // Discourse forum integration
-  discourse: {
-    url: env.s('BEABEE_DISCOURSE_URL', ''), // Discourse forum URL (default: empty)
-    ssoSecret: env.s('BEABEE_DISCOURSE_SSOSECRET', ''), // Discourse SSO secret (default: empty)
-  },
-
   // Email delivery configuration
   email: {
     provider: emailProvider, // Email provider type (smtp, mandrill, sendgrid)
