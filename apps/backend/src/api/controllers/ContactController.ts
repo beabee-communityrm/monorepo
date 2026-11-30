@@ -91,6 +91,7 @@ import ContactRoleTransformer from '#api/transformers/ContactRoleTransformer';
 import ContactTransformer from '#api/transformers/ContactTransformer';
 import PaymentTransformer from '#api/transformers/PaymentTransformer';
 import {
+  assertCanChangeCredentials,
   assertFreshOidcLogin,
   assertOidcAuthEnabled,
   assertPasswordAuthEnabled,
@@ -338,10 +339,12 @@ export class ContactController {
   @Delete('/:id/auth-methods/:methodId')
   async deleteContactAuthMethod(
     @Req() req: Request,
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
     @Params() { id, methodId }: ContactAuthMethodParams
   ): Promise<void> {
     assertOidcAuthEnabled();
+    assertCanChangeCredentials(auth, target);
     if (id === 'me') {
       assertFreshOidcLogin(req);
     }
@@ -369,10 +372,12 @@ export class ContactController {
   @OnUndefined(201)
   @Post('/:id/mfa')
   async createContactMfa(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @Body() data: CreateContactMfaDto,
     @TargetUser() target: Contact
   ): Promise<void> {
     assertPasswordAuthEnabled();
+    assertCanChangeCredentials(auth, target);
     await ContactMfaService.create(target, data);
   }
 
@@ -385,11 +390,13 @@ export class ContactController {
   @OnUndefined(201)
   @Delete('/:id/mfa')
   async deleteContactMfa(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
     @Body() data: DeleteContactMfaDto,
     @Params() { id }: { id: string }
   ): Promise<void> {
     assertPasswordAuthEnabled();
+    assertCanChangeCredentials(auth, target);
     if (id === 'me') {
       if (!data.token) {
         throw new BadRequestError('Token is required to delete own MFA');

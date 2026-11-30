@@ -1,6 +1,8 @@
 import { DuplicateEmailError } from '@beabee/core/errors';
 import { Contact } from '@beabee/core/models';
 import ContactsService from '@beabee/core/services/ContactsService';
+import { canChangeCredentials } from '@beabee/core/utils/auth';
+import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { wrapAsync } from '@beabee/core/utils/express';
 
 import express, { type Express, type Request, type Response } from 'express';
@@ -40,6 +42,15 @@ app.post(
       },
     } = req;
     const contact = req.model as Contact;
+
+    if (
+      normalizeEmailAddress(email) !== contact.email &&
+      !canChangeCredentials(req.user?.id, req.user?.activeRoles ?? [], contact)
+    ) {
+      req.flash('error', '403');
+      res.redirect(req.originalUrl);
+      return;
+    }
 
     try {
       await ContactsService.updateContact(contact, {
