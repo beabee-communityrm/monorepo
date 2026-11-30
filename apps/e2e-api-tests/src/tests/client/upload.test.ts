@@ -87,6 +87,19 @@ describe('Upload API', () => {
       expect(response.filename).toBe('400x600.svg');
     });
 
+    it('should serve an uploaded SVG with a sandboxing policy', async () => {
+      const svgPath = resolve(FIXTURE_PATH, '400x600.svg');
+      const svgFile = createTestFile(svgPath, 'image/svg+xml');
+
+      const { url } = await client.upload.uploadFile(svgFile);
+      const response = await fetch(url);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-security-policy')).toContain(
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+      );
+    });
+
     it('should throw an error for unsupported file types', async () => {
       // Create a text file which should be unsupported
       const textFile = new File(['This is a test'], 'test.txt', {
