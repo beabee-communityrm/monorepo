@@ -5,6 +5,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { SMTPEmailConfig } from '#config/config';
 import { log as mainLogger } from '#logging';
 import type { EmailOptions, EmailRecipient, PreparedEmail } from '#type/index';
+import { replaceMergeFieldsInHtml } from '#utils/email';
 
 import { BaseProvider } from './BaseProvider.js';
 
@@ -31,14 +32,9 @@ export class SMTPProvider extends BaseProvider {
     log.info('Sending email ' + email.id);
 
     for (const recipient of recipients) {
-      const mergedBody = Object.keys(recipient.mergeFields || {}).reduce(
-        (body, field) => {
-          return body.replace(
-            new RegExp(`\\*\\|${field}\\|\\*`, 'g'),
-            '' + recipient.mergeFields![field]
-          );
-        },
-        email.body
+      const mergedBody = replaceMergeFieldsInHtml(
+        email.body,
+        recipient.mergeFields || {}
       );
 
       await this.client.sendMail({
