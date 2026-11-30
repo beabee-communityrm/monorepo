@@ -568,8 +568,8 @@ class ContactsService {
       monthlyAmount,
     });
 
-    // A manual account only exists to hold a source or a reference
-    if (data.source || data.reference) {
+    // Every manual contributor has a manual account, nobody else does
+    if (data.type === ContributionType.Manual) {
       await PaymentService.updateAccount(contact, PaymentProviderName.Manual, {
         mandateId: data.source || null,
         customerId: data.reference || null,

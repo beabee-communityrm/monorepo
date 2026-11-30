@@ -36,23 +36,40 @@ export class SplitPaymentAccounts1796042538775 implements MigrationInterface {
       `ALTER TABLE "contact_payment_account" ADD CONSTRAINT "FK_7848b58b6f845f94752001a3a17" FOREIGN KEY ("contactId") REFERENCES "contact"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`
     );
 
-    // A row without a method belongs to Stripe if it holds a Stripe customer,
-    // for a one-time donation, and is a manual reference and source otherwise
+    // A row with a method is an account at that method's provider. One
+    // without a method that holds a Stripe customer is a Stripe account from
+    // a one-time donation; its mandate column is a manual source if the
+    // contribution is manual
     await queryRunner.query(
       `INSERT INTO "contact_payment_account" ("contactId", "provider", "customerId", "mandateId", "method")
        SELECT
          cc."contactId",
+         CASE WHEN cc."method" = 'gc_direct-debit' THEN 'gocardless' ELSE 'stripe' END,
+         cc."customerId",
          CASE
-           WHEN cc."method" = 'gc_direct-debit' THEN 'gocardless'
-           WHEN cc."method" IS NOT NULL THEN 'stripe'
-           WHEN cc."customerId" LIKE 'cus\\_%' THEN 'stripe'
-           ELSE 'manual'
+           WHEN cc."method" IS NULL AND c."contributionType" = 'Manual' THEN NULL
+           ELSE cc."mandateId"
          END,
-         cc."customerId", cc."mandateId", cc."method"
+         cc."method"
        FROM "contact_contribution" cc
-       WHERE cc."method" IS NOT NULL
-          OR cc."customerId" IS NOT NULL
-          OR cc."mandateId" IS NOT NULL`
+       INNER JOIN "contact" c ON c."id" = cc."contactId"
+       WHERE cc."method" IS NOT NULL OR cc."customerId" LIKE 'cus\\_%'`
+    );
+
+    // Every manual contributor has a manual account, which holds the
+    // reference and source of a row without a method
+    await queryRunner.query(
+      `INSERT INTO "contact_payment_account" ("contactId", "provider", "customerId", "mandateId")
+       SELECT
+         cc."contactId",
+         'manual',
+         CASE
+           WHEN cc."method" IS NULL AND cc."customerId" NOT LIKE 'cus\\_%' THEN cc."customerId"
+         END,
+         CASE WHEN cc."method" IS NULL THEN cc."mandateId" END
+       FROM "contact_contribution" cc
+       INNER JOIN "contact" c ON c."id" = cc."contactId"
+       WHERE c."contributionType" = 'Manual'`
     );
 
     await queryRunner.query(
