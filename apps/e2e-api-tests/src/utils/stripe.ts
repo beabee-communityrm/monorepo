@@ -11,7 +11,8 @@ export const DAY = 24 * 60 * 60;
 let client: Stripe | undefined;
 
 function stripe(): Stripe {
-  if (!secretKey?.startsWith('sk_test_')) {
+  // Secret and restricted keys both carry the mode in their prefix
+  if (!secretKey || !/^[sr]k_test_/.test(secretKey)) {
     throw new Error('BEABEE_STRIPE_SECRETKEY must be a test mode key');
   }
   // Must match the version the stack itself uses
