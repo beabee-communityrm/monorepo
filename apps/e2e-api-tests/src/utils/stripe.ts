@@ -6,6 +6,8 @@ const secretKey = process.env.BEABEE_STRIPE_SECRETKEY;
 
 export const hasStripeKey = !!secretKey;
 
+export const DAY = 24 * 60 * 60;
+
 let client: Stripe | undefined;
 
 function stripe(): Stripe {
@@ -18,12 +20,15 @@ function stripe(): Stripe {
 }
 
 /**
- * Create a test clock starting at the current time
+ * Create a test clock. Our code reads the real time, so a scenario that needs
+ * time to have passed starts its clock in the past and advances it to the
+ * present before calling the API
+ * @param daysAgo How far in the past the clock starts
  * @returns The ID of the clock
  */
-export async function createTestClock(): Promise<string> {
+export async function createTestClock(daysAgo = 0): Promise<string> {
   const clock = await stripe().testHelpers.testClocks.create({
-    frozen_time: Math.floor(Date.now() / 1000),
+    frozen_time: Math.floor(Date.now() / 1000) - daysAgo * DAY,
     name: 'beabee e2e test',
   });
   return clock.id;
@@ -55,9 +60,29 @@ export async function advanceTestClock(
   seconds: number
 ): Promise<void> {
   const clock = await stripe().testHelpers.testClocks.retrieve(clockId);
-  await stripe().testHelpers.testClocks.advance(clockId, {
-    frozen_time: clock.frozen_time + seconds,
-  });
+  await advanceTestClockTo(clockId, clock.frozen_time + seconds);
+}
+
+/**
+ * Move a test clock to the present. Stripe only advances a clock by two
+ * billing intervals at a time, so a clock with a monthly subscription takes
+ * several steps
+ * @param step The longest single advance in seconds
+ */
+export async function advanceTestClockToNow(
+  clockId: string,
+  step = 365 * DAY
+): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  let clock = await stripe().testHelpers.testClocks.retrieve(clockId);
+  while (clock.frozen_time < now) {
+    await advanceTestClockTo(clockId, Math.min(now, clock.frozen_time + step));
+    clock = await stripe().testHelpers.testClocks.retrieve(clockId);
+  }
+}
+
+async function advanceTestClockTo(clockId: string, time: number) {
+  await stripe().testHelpers.testClocks.advance(clockId, { frozen_time: time });
   await waitFor(
     'test clock to finish advancing',
     async () =>
@@ -83,4 +108,61 @@ export async function confirmSetupIntent(
   const [id] = clientSecret.split('_secret_');
   await stripe().setupIntents.confirm(id, { payment_method: paymentMethod });
   return id;
+}
+
+/**
+ * Confirm a SEPA setup intent with a test bank account and an online mandate
+ * @returns The ID of the setup intent
+ */
+export async function confirmSepaSetupIntent(
+  clientSecret: string,
+  email: string
+): Promise<string> {
+  const [id] = clientSecret.split('_secret_');
+  await stripe().setupIntents.confirm(id, {
+    payment_method_data: {
+      type: 'sepa_debit',
+      sepa_debit: { iban: 'DE89370400440532013000' },
+      billing_details: { name: 'Test Clock', email },
+    },
+    mandate_data: {
+      customer_acceptance: {
+        type: 'online',
+        online: { ip_address: '127.0.0.1', user_agent: 'beabee e2e test' },
+      },
+    },
+  });
+  return id;
+}
+
+/** The ID of the Stripe customer a payment method is attached to, if any */
+export async function getPaymentMethodCustomer(
+  paymentMethodId: string
+): Promise<string | null> {
+  const paymentMethod = await stripe().paymentMethods.retrieve(paymentMethodId);
+  return typeof paymentMethod.customer === 'string'
+    ? paymentMethod.customer
+    : (paymentMethod.customer?.id ?? null);
+}
+
+/** The ID of the payment method a setup intent created */
+export async function getSetupIntentPaymentMethod(
+  setupIntentId: string
+): Promise<string> {
+  const setupIntent = await stripe().setupIntents.retrieve(setupIntentId);
+  if (typeof setupIntent.payment_method !== 'string') {
+    throw new Error('Setup intent has no payment method');
+  }
+  return setupIntent.payment_method;
+}
+
+export async function getSubscriptionStatus(
+  subscriptionId: string
+): Promise<Stripe.Subscription.Status> {
+  return (await stripe().subscriptions.retrieve(subscriptionId)).status;
+}
+
+/** Delete a customer, which also cancels their subscriptions */
+export async function deleteCustomer(customerId: string): Promise<void> {
+  await stripe().customers.del(customerId);
 }

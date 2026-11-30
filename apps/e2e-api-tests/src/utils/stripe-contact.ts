@@ -1,0 +1,238 @@
+import {
+  type ContactContributionData,
+  type ContributionPeriod,
+  type GetPaymentData,
+  type PaymentFlowResult,
+  PaymentMethod,
+  PaymentStatus,
+  type Serial,
+} from '@beabee/beabee-common';
+import { BeabeeClient, ContactContributionClient } from '@beabee/client';
+import { api, testUser } from '@beabee/test-utils/test-data';
+
+import { onTestFinished } from 'vitest';
+
+import type {
+  ClockContact,
+  ClockContributor,
+  ContributionForm,
+  ContributionRow,
+} from '#types/index.ts';
+
+import { query } from './db.ts';
+import {
+  advanceTestClockToNow,
+  confirmSetupIntent,
+  createTestClock,
+  createTestClockCustomer,
+  deleteTestClock,
+} from './stripe.ts';
+import { waitFor } from './wait.ts';
+
+export const apiHost = process.env.BEABEE_AUDIENCE ?? api.host;
+
+/** A client with the admin API key, which may act on any contact */
+export const client = new BeabeeClient({
+  host: apiHost,
+  path: api.path,
+  token: testUser.apiKey,
+});
+
+const completeUrl = client.signup.completeUrl;
+
+/**
+ * Create a contact whose Stripe customer follows a test clock. Both are
+ * removed when the test finishes
+ * @param daysAgo How far in the past the clock starts
+ */
+export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
+  const email = `stripe-clock-${Date.now()}@example.com`;
+
+  const clockId = await createTestClock(daysAgo);
+  onTestFinished(() => deleteTestClock(clockId));
+  const customerId = await createTestClockCustomer(clockId, email);
+
+  const contact = await client.contact.create({
+    email,
+    firstname: 'Test',
+    lastname: 'Clock',
+  });
+  onTestFinished(() => client.contact.delete(contact.id));
+
+  await useClockCustomer(contact.id, customerId);
+
+  return { contactId: contact.id, clockId, customerId, email };
+}
+
+/**
+ * Make the payment flow use a customer that follows a test clock. The flow
+ * only keeps a customer whose payment method stays the same
+ */
+export async function useClockCustomer(
+  contactId: string,
+  customerId: string
+): Promise<void> {
+  await query(
+    'UPDATE contact_contribution SET method = $1, "customerId" = $2 WHERE "contactId" = $3',
+    [PaymentMethod.StripeCard, customerId, contactId]
+  );
+}
+
+async function startFlow(path: string, body: object): Promise<string> {
+  const { data: flow } =
+    await client.contact.contribution.fetch.post<PaymentFlowResult>(path, {
+      ...body,
+      paymentMethod: PaymentMethod.StripeCard,
+      completeUrl,
+    });
+  if (!flow.clientSecret) {
+    throw new Error('Payment flow has no client secret');
+  }
+  return flow.clientSecret;
+}
+
+/**
+ * Start the setup of a card contribution
+ * @returns The setup intent's client secret
+ */
+export async function startContribution(
+  contactId: string,
+  form: ContributionForm
+): Promise<string> {
+  return await startFlow(`/${contactId}/contribution`, {
+    payFee: false,
+    prorate: false,
+    ...form,
+  });
+}
+
+export async function completeContribution(
+  contactId: string,
+  paymentFlowId: string
+): Promise<ContactContributionData> {
+  const { data } = await client.contact.contribution.fetch.post<
+    Serial<ContactContributionData>
+  >(`/${contactId}/contribution/complete`, { paymentFlowId });
+  return ContactContributionClient.deserialize(data);
+}
+
+export async function updateContribution(
+  contactId: string,
+  form: ContributionForm
+): Promise<ContactContributionData> {
+  const { data } = await client.contact.contribution.fetch.patch<
+    Serial<ContactContributionData>
+  >(`/${contactId}/contribution`, { payFee: false, prorate: false, ...form });
+  return ContactContributionClient.deserialize(data);
+}
+
+export async function getContribution(
+  contactId: string
+): Promise<ContactContributionData> {
+  const { data } = await client.contact.contribution.fetch.get<
+    Serial<ContactContributionData>
+  >(`/${contactId}/contribution`);
+  return ContactContributionClient.deserialize(data);
+}
+
+/**
+ * Start a one-time card payment
+ * @returns The setup intent's client secret
+ */
+export async function startPayment(
+  contactId: string,
+  amount: number,
+  payFee = false
+): Promise<string> {
+  return await startFlow(`/${contactId}/payment`, { amount, payFee });
+}
+
+export async function completePayment(
+  contactId: string,
+  paymentFlowId: string
+): Promise<void> {
+  await client.contact.payment.fetch.post(`/${contactId}/payment/complete`, {
+    paymentFlowId,
+  });
+}
+
+/**
+ * Start replacing the saved payment method with another card
+ * @returns The setup intent's client secret
+ */
+export async function startPaymentMethodUpdate(
+  contactId: string
+): Promise<string> {
+  const { data: flow } =
+    await client.contact.paymentMethod.fetch.put<PaymentFlowResult>(
+      `/${contactId}/payment-method`,
+      { completeUrl }
+    );
+  if (!flow.clientSecret) {
+    throw new Error('Payment flow has no client secret');
+  }
+  return flow.clientSecret;
+}
+
+export async function completePaymentMethodUpdate(
+  contactId: string,
+  paymentFlowId: string
+): Promise<ContactContributionData> {
+  const { data } = await client.contact.paymentMethod.fetch.post<
+    Serial<ContactContributionData>
+  >(`/${contactId}/payment-method/complete`, { paymentFlowId });
+  return ContactContributionClient.deserialize(data);
+}
+
+/** The contribution state the API doesn't expose */
+export async function getContributionRow(
+  contactId: string
+): Promise<ContributionRow> {
+  const [row] = await query<ContributionRow>(
+    'SELECT * FROM contact_contribution WHERE "contactId" = $1',
+    [contactId]
+  );
+  return row;
+}
+
+/** Wait until the contact's payments, oldest first, have the given statuses */
+export async function waitForPayments(
+  contactId: string,
+  statuses: PaymentStatus[]
+): Promise<GetPaymentData[]> {
+  return await waitFor(`payments to be ${statuses.join(', ')}`, async () => {
+    const { items } = await client.contact.payment.list(contactId);
+    items.sort((a, b) => +a.chargeDate - +b.chargeDate);
+    return items.length === statuses.length &&
+      items.every((payment, i) => payment.status === statuses[i])
+      ? items
+      : undefined;
+  });
+}
+
+/**
+ * Create a contact who contributes with a card and whose first payment has
+ * been recorded
+ * @param daysAgo How long ago the contribution started
+ */
+export async function createContributor(
+  amount: number,
+  period: ContributionPeriod,
+  daysAgo = 0
+): Promise<ClockContributor> {
+  const contact = await createClockContact(daysAgo);
+  const contribution = await completeContribution(
+    contact.contactId,
+    await confirmSetupIntent(
+      await startContribution(contact.contactId, { amount, period }),
+      'pm_card_visa'
+    )
+  );
+  await waitForPayments(contact.contactId, [PaymentStatus.Successful]);
+
+  if (daysAgo) {
+    await advanceTestClockToNow(contact.clockId);
+  }
+
+  return { ...contact, contribution };
+}
