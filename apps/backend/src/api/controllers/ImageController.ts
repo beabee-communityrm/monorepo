@@ -35,7 +35,6 @@ export class ImageController {
    * Upload a new image
    */
   @Post('/')
-  @Authorized()
   @UseBefore(
     RateLimit({
       guest: { points: 5, duration: 60 * 60 },
@@ -121,7 +120,8 @@ export class ImageController {
       'Content-Disposition': `inline; filename="${metadata.filename || id}"`,
       'Cache-Control': 'public, max-age=86400',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "img-src 'self'",
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       'X-Frame-Options': 'SAMEORIGIN',
     });
 

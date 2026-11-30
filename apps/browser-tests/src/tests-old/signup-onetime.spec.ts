@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { cardInfo, oneTimeSignUp } from "@beabee/test-utils/test-data";
+import { clearRateLimits } from "../utils/fixtures";
 
 const firstName: string = oneTimeSignUp.firstName;
 const lastName: string = oneTimeSignUp.lastName;
@@ -130,6 +131,7 @@ test("Join Flow", async ({ page, browserName }) => {
   });
 
   await test.step("Check contribution", async () => {
+    await clearRateLimits(page.request);
     await page.goto("/auth/login");
     await page.locator('input[name="email"]').fill(emailAddress);
     await page.locator('input[name="password"]').fill(testPw);

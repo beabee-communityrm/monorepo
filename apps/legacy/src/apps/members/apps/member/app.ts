@@ -5,6 +5,8 @@ import { Contact, ResetSecurityFlow } from '@beabee/core/models';
 import ContactsService from '@beabee/core/services/ContactsService';
 import OptionsService from '@beabee/core/services/OptionsService';
 import PaymentService from '@beabee/core/services/PaymentService';
+import { canChangeCredentials } from '@beabee/core/utils/auth';
+import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { wrapAsync } from '@beabee/core/utils/express';
 
 import express, { type Express } from 'express';
@@ -12,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'path';
 
 import { isAdmin } from '#core/middleware';
-import { canSuperAdmin } from '#core/utils/auth';
+import { AuthenticationStatus, canSuperAdmin } from '#core/utils/auth';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -73,7 +75,10 @@ app.post(
   wrapAsync(async (req, res) => {
     const contact = req.model as Contact;
 
-    if (!req.body.action.startsWith('save-') && !canSuperAdmin(req)) {
+    if (
+      !req.body.action.startsWith('save-') &&
+      canSuperAdmin(req) !== AuthenticationStatus.LOGGED_IN
+    ) {
       req.flash('error', '403');
       res.redirect(req.baseUrl);
       return;
@@ -90,6 +95,19 @@ app.post(
         break;
       }
       case 'save-contact':
+        if (
+          req.body.email &&
+          normalizeEmailAddress(req.body.email) !== contact.email &&
+          !canChangeCredentials(
+            req.user?.id,
+            req.user?.activeRoles ?? [],
+            contact
+          )
+        ) {
+          req.flash('error', '403');
+          res.redirect(req.baseUrl);
+          return;
+        }
         await ContactsService.updateContact(contact, {
           email: req.body.email,
         });

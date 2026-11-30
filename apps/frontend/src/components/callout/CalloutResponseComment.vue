@@ -37,7 +37,11 @@
       @submit="handleEditSubmit"
       @cancel="formVisible = false"
     />
-    <div v-else class="content-message" v-html="currentComment.text" />
+    <div
+      v-else
+      class="content-message"
+      v-html="sanitizeHtml(currentComment.text)"
+    />
 
     <AppConfirmDialog
       :open="showDeleteModal"
@@ -63,6 +67,7 @@ import {
   AppButtonGroup,
   AppConfirmDialog,
   formatLocale,
+  sanitizeHtml,
 } from '@beabee/vue';
 
 import { faPencil, faTrash } from '@fortawesome/free-solid-svg-icons';

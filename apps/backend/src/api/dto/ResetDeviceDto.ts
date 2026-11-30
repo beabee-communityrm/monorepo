@@ -1,16 +1,17 @@
 import { RESET_SECURITY_FLOW_TYPE } from '@beabee/beabee-common';
 
-import { IsEmail, IsIn, Validate } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Validate } from 'class-validator';
 
 import IsPassword from '#api/validators/IsPassword';
-import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 
 export class CreateResetDeviceDto {
   @IsEmail()
   email!: string;
 
-  @IsTrustedUrl()
-  resetUrl!: string;
+  /** Accepted for older clients, not used */
+  @IsOptional()
+  @IsString()
+  resetUrl?: string;
 
   /** In the future, we might want to add more types of reset flows */
   @IsIn([RESET_SECURITY_FLOW_TYPE.TOTP])

@@ -1,8 +1,50 @@
-import { GetContactWith } from '@beabee/beabee-common';
-import { ApiError, ContactClient } from '@beabee/client';
+import {
+  CONTACT_MFA_TYPE,
+  GetContactWith,
+  type RoleType,
+  RoleTypeData,
+} from '@beabee/beabee-common';
+import { ApiError, BeabeeClient, ContactClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { Secret, TOTP } from 'otpauth';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { query } from '#utils/db.ts';
+
+const password = 'testPassword123!';
+
+/**
+ * Log in with a password outside the client, whose cookie store is shared
+ * between all instances in a process
+ * @returns The session cookie
+ */
+async function login(email: string): Promise<string> {
+  const res = await fetch(`${api.host}${api.path}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  expect(res.ok).toBe(true);
+  return res.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(';')[0])
+    .join('; ');
+}
+
+/** Send a request with a session cookie */
+function sessionFetch(
+  cookie: string,
+  method: string,
+  path: string,
+  body?: object
+): Promise<Response> {
+  return fetch(`${api.host}${api.path}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: body && JSON.stringify(body),
+  });
+}
 
 describe('Contact API', () => {
   let contactClient: ContactClient;
@@ -138,6 +180,132 @@ describe('Contact API', () => {
         contactClient.delete(testContactId)
       ).resolves.toBeUndefined();
       await expect(contactClient.get(testContactId)).rejects.toThrow();
+    });
+  });
+
+  describe('credentials of admins', () => {
+    const contactIds: string[] = [];
+    let adminId: string;
+    let superadminId: string;
+    let memberId: string;
+    let superadminCookie: string;
+
+    async function createContact(): Promise<{ id: string; email: string }> {
+      const contact = await contactClient.create({
+        email: `test-cred-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`,
+        firstname: 'Test',
+        lastname: 'Credentials',
+        password,
+      });
+      contactIds.push(contact.id);
+      return contact;
+    }
+
+    async function grantSuperadmin(contactId: string): Promise<void> {
+      await query(
+        `INSERT INTO contact_role ("contactId", type) VALUES ($1, 'superadmin')`,
+        [contactId]
+      );
+    }
+
+    beforeAll(async () => {
+      const admin = await createContact();
+      adminId = admin.id;
+      const totp = new TOTP({ secret: Secret.fromBase32('JBSWY3DPEHPK3PXP') });
+      await contactClient.mfa.create(adminId, {
+        type: CONTACT_MFA_TYPE.TOTP,
+        secret: 'JBSWY3DPEHPK3PXP',
+        token: totp.generate(),
+      });
+      await contactClient.role.update(adminId, RoleTypeData.ADMIN, {
+        dateAdded: new Date(),
+        dateExpires: null,
+      });
+
+      superadminId = (await createContact()).id;
+      await grantSuperadmin(superadminId);
+
+      memberId = (await createContact()).id;
+
+      const superadminCaller = await createContact();
+      await grantSuperadmin(superadminCaller.id);
+      superadminCookie = await login(superadminCaller.email);
+    });
+
+    afterAll(async () => {
+      for (const id of contactIds) {
+        await contactClient.delete(id);
+      }
+    });
+
+    it('an admin cannot change the email or password of an admin', async () => {
+      for (const id of [adminId, superadminId]) {
+        await expect(
+          contactClient.update(id, { email: `changed-${id}@example.com` })
+        ).rejects.toMatchObject({ httpCode: 401 });
+        await expect(
+          contactClient.update(id, { password: 'changedPassword123!' })
+        ).rejects.toMatchObject({ httpCode: 401 });
+      }
+    });
+
+    it("an admin cannot delete an admin's MFA", async () => {
+      await expect(
+        contactClient.mfa.delete(adminId, { type: CONTACT_MFA_TYPE.TOTP })
+      ).rejects.toMatchObject({ httpCode: 401 });
+      expect(await contactClient.mfa.get(adminId)).toBeTruthy();
+    });
+
+    it('an admin can change the email and password of a member', async () => {
+      const email = `changed-${memberId}@example.com`;
+      const updated = await contactClient.update(memberId, {
+        email,
+        password: 'changedPassword123!',
+      });
+      expect(updated.email).toBe(email);
+    });
+
+    it("a superadmin can change an admin's email", async () => {
+      const email = `changed-${adminId}@example.com`;
+      const res = await sessionFetch(
+        superadminCookie,
+        'PATCH',
+        `/contact/${adminId}`,
+        { email }
+      );
+      expect(res.status).toBe(200);
+      expect((await contactClient.get(adminId)).email).toBe(email);
+    });
+
+    it('an admin cannot grant superadmin when creating a contact', async () => {
+      const contact = (role: RoleType) => ({
+        email: `test-cred-${role}-${Date.now()}@example.com`,
+        firstname: 'Test',
+        lastname: 'Credentials',
+        roles: [{ role, dateAdded: new Date(), dateExpires: null }],
+      });
+
+      await expect(
+        contactClient.create(contact('superadmin'))
+      ).rejects.toMatchObject({ httpCode: 401 });
+
+      const admin = await contactClient.create(contact('admin'));
+      contactIds.push(admin.id);
+      expect(admin.activeRoles).toContain('admin');
+    });
+
+    it('an admin needs a token to delete their own MFA by ID', async () => {
+      const ownClient = new BeabeeClient({
+        host: api.host,
+        path: api.path,
+        token: testUser.apiKey,
+        headers: { 'x-contact-id': adminId },
+      });
+
+      await expect(
+        ownClient.contact.mfa.delete(adminId, { type: CONTACT_MFA_TYPE.TOTP })
+      ).rejects.toMatchObject({ httpCode: 400 });
+      expect(await contactClient.mfa.get(adminId)).toBeTruthy();
     });
   });
 });

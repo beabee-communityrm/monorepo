@@ -198,7 +198,7 @@ meta:
             <b> • {{ item.latestComment.contact.displayName }}:{{ ' ' }}</b>
             <span
               class="inline-block italic"
-              v-html="item.latestComment.text"
+              v-html="sanitizeHtml(item.latestComment.text)"
             ></span>
           </div>
         </div>
@@ -224,6 +224,7 @@ import {
   AppSelect,
   AppTime,
   addNotification,
+  sanitizeHtml,
 } from '@beabee/vue';
 
 import {

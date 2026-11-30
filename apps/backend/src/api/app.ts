@@ -35,7 +35,12 @@ function authorizationChecker(
   action: { request: Request },
   roles: RoleType[]
 ): boolean {
-  return roles.every((r) => action.request.auth?.roles.includes(r));
+  const auth = action.request.auth;
+  return (
+    !!auth &&
+    auth.method !== 'none' &&
+    roles.every((r) => auth.roles.includes(r))
+  );
 }
 
 const app = express();

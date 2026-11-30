@@ -6,7 +6,7 @@
   >
     <div
       class="content-message font-normal text-body-80"
-      v-html="callout.thanksText"
+      v-html="sanitizeHtml(callout.thanksText)"
     />
     <p
       v-if="
@@ -27,7 +27,7 @@ import {
   CalloutResponseMode,
   type GetCalloutDataWith,
 } from '@beabee/beabee-common';
-import { AppMessageBox } from '@beabee/vue';
+import { AppMessageBox, sanitizeHtml } from '@beabee/vue';
 
 import { faThumbsUp } from '@fortawesome/free-solid-svg-icons';
 import { useI18n } from 'vue-i18n';

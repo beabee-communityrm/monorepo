@@ -2,12 +2,21 @@ import {
   CONTACT_MFA_TYPE,
   CreateContactMfaData,
   DeleteContactMfaData,
+  LOGIN_CODES,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { Secret, TOTP } from 'otpauth';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 
 describe('ContactMfa API', () => {
   let client: BeabeeClient;
@@ -160,5 +169,80 @@ describe('ContactMfa API', () => {
         expect(error.httpCode).toBe(400);
       }
     });
+  });
+});
+
+describe('Login with MFA', () => {
+  const adminClient = new BeabeeClient({
+    host: api.host,
+    path: api.path,
+    token: testUser.apiKey,
+  });
+  const client = new BeabeeClient({ host: api.host, path: api.path });
+  const passwordTries = Number(process.env.BEABEE_PASSWORDTRIES) || 3;
+  const password = 'testPassword123!';
+  const secret = 'JBSWY3DPEHPK3PXP';
+  const totp = new TOTP({ secret: Secret.fromBase32(secret) });
+  // A code from long ago is outside the accepted window
+  const wrongCode = () => totp.generate({ timestamp: Date.now() - 3600000 });
+  let contactId: string;
+  let email: string;
+
+  beforeEach(async () => {
+    email = `test-mfa-login-${Date.now()}@example.com`;
+    const contact = await adminClient.contact.create({
+      email,
+      firstname: 'Test',
+      lastname: 'MFA Login',
+      password,
+    });
+    contactId = contact.id;
+    await adminClient.contact.mfa.create(contactId, {
+      type: CONTACT_MFA_TYPE.TOTP,
+      secret,
+      token: totp.generate(),
+    });
+  });
+
+  afterEach(async () => {
+    try {
+      await client.auth.logout();
+    } catch {
+      // Not logged in
+    }
+    await adminClient.contact.delete(contactId);
+  });
+
+  it('locks the account after too many wrong codes', async () => {
+    for (let i = 0; i < passwordTries; i++) {
+      await expect(
+        client.auth.login({ email, password, token: wrongCode() })
+      ).rejects.toMatchObject({ code: LOGIN_CODES.INVALID_TOKEN });
+    }
+
+    await expect(
+      client.auth.login({ email, password, token: totp.generate() })
+    ).rejects.toMatchObject({ code: LOGIN_CODES.LOCKED });
+  });
+
+  it('keeps failed tries after a correct password without a correct code', async () => {
+    for (let i = 0; i < passwordTries - 2; i++) {
+      await expect(
+        client.auth.login({ email, password: 'wrongPassword123!' })
+      ).rejects.toMatchObject({ code: LOGIN_CODES.LOGIN_FAILED });
+    }
+    await expect(client.auth.login({ email, password })).rejects.toMatchObject({
+      code: LOGIN_CODES.REQUIRES_2FA,
+    });
+    await expect(
+      client.auth.login({ email, password, token: wrongCode() })
+    ).rejects.toMatchObject({ code: LOGIN_CODES.INVALID_TOKEN });
+    await expect(
+      client.auth.login({ email, password: 'wrongPassword123!' })
+    ).rejects.toMatchObject({ code: LOGIN_CODES.LOGIN_FAILED });
+
+    await expect(
+      client.auth.login({ email, password, token: totp.generate() })
+    ).rejects.toMatchObject({ code: LOGIN_CODES.LOCKED });
   });
 });

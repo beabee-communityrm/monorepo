@@ -42,9 +42,11 @@ import {
   QueryParams,
   Req,
   Res,
+  UseBefore,
 } from 'routing-controllers';
 
 import { CurrentAuth } from '#api/decorators/CurrentAuth';
+import { RateLimit } from '#api/decorators/RateLimit';
 import {
   GetAuthInfoDto,
   LoginDto,
@@ -83,6 +85,13 @@ function resolveNext(next = '/'): string {
 export class AuthController {
   @OnUndefined(204)
   @Post('/login')
+  @UseBefore(
+    // 10 logins per minute per IP
+    RateLimit({
+      guest: { points: 10, duration: 60, keyPrefix: 'login' },
+      user: { points: 10, duration: 60, keyPrefix: 'login' },
+    })
+  )
   async login(
     @Req() req: Request,
     @Res() res: Response,
@@ -106,10 +115,16 @@ export class AuthController {
             }
           }
 
-          // Unknown errors
+          // Unknown errors. Only a locked account gets its own code, so a
+          // wrong password and an unknown address look the same.
           if (err || !user) {
             return reject(
-              new UnauthorizedError(LOGIN_CODES.LOGIN_FAILED, info?.message)
+              new UnauthorizedError(
+                info?.message === LOGIN_CODES.LOCKED
+                  ? LOGIN_CODES.LOCKED
+                  : LOGIN_CODES.LOGIN_FAILED,
+                info?.message
+              )
             );
           }
 

@@ -8,6 +8,8 @@ export default defineConfig({
 
     environment: 'node',
 
+    setupFiles: ['src/setup.ts'],
+
     // Tests share one running stack, so state one file changes (e.g. the
     // newsletter groups) must not leak into another file mid-run
     fileParallelism: false,

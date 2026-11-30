@@ -29,7 +29,10 @@ meta:
           <AppShareBox :url="`${env.appUrl}/crowdnewsroom/${callout.slug}`" />
         </div>
         <img class="mb-6 w-full" :src="imageUrl" />
-        <div class="content-message mb-6 text-lg" v-html="callout.intro" />
+        <div
+          class="content-message mb-6 text-lg"
+          v-html="sanitizeHtml(callout.intro)"
+        />
       </template>
 
       <CalloutLoginPrompt v-if="showLoginPrompt" />
@@ -95,6 +98,7 @@ import {
   AppTitle,
   addNotification,
   formatLocale,
+  sanitizeHtml,
 } from '@beabee/vue';
 
 import { faBullhorn, faInfoCircle } from '@fortawesome/free-solid-svg-icons';

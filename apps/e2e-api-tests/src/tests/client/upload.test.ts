@@ -9,7 +9,7 @@ import { api, testUser } from '@beabee/test-utils/test-data';
 
 import * as fs from 'fs';
 import { resolve } from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestFile } from '#utils/file.ts';
 
@@ -18,7 +18,7 @@ import { FIXTURE_PATH } from '../../env';
 describe('Upload API', () => {
   let client: BeabeeClient;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     client = new BeabeeClient({
       host: api.host,
       path: api.path,
@@ -32,8 +32,7 @@ describe('Upload API', () => {
     });
   });
 
-  // Add afterEach to logout after every test in this suite
-  afterEach(async () => {
+  afterAll(async () => {
     try {
       await client.auth.logout();
     } catch (error) {
@@ -85,6 +84,19 @@ describe('Upload API', () => {
       expect(response.path).toBeDefined();
       expect(response.hash).toBeDefined();
       expect(response.filename).toBe('400x600.svg');
+    });
+
+    it('should serve an uploaded SVG with a sandboxing policy', async () => {
+      const svgPath = resolve(FIXTURE_PATH, '400x600.svg');
+      const svgFile = createTestFile(svgPath, 'image/svg+xml');
+
+      const { url } = await client.upload.uploadFile(svgFile);
+      const response = await fetch(url);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-security-policy')).toContain(
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+      );
     });
 
     it('should throw an error for unsupported file types', async () => {
