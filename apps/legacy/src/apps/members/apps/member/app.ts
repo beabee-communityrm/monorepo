@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'path';
 
 import { isAdmin } from '#core/middleware';
-import { canSuperAdmin } from '#core/utils/auth';
+import { AuthenticationStatus, canSuperAdmin } from '#core/utils/auth';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -75,7 +75,10 @@ app.post(
   wrapAsync(async (req, res) => {
     const contact = req.model as Contact;
 
-    if (!req.body.action.startsWith('save-') && !canSuperAdmin(req)) {
+    if (
+      !req.body.action.startsWith('save-') &&
+      canSuperAdmin(req) !== AuthenticationStatus.LOGGED_IN
+    ) {
       req.flash('error', '403');
       res.redirect(req.baseUrl);
       return;
