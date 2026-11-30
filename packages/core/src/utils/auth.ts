@@ -1,11 +1,11 @@
-import { LOGIN_CODES } from '@beabee/beabee-common';
+import { LOGIN_CODES, RoleType } from '@beabee/beabee-common';
 
 import crypto from 'node:crypto';
 import { Secret, TOTP } from 'otpauth';
 
 import config from '#config/config';
 import { log as mainLogger } from '#logging';
-import { Password } from '#models/index';
+import { Contact, Password } from '#models/index';
 
 const log = mainLogger.child({ app: 'auth-utils' });
 
@@ -145,4 +145,24 @@ export async function isValidPassword(
   return !!passwordData.salt && hash === passwordData.hash
     ? LOGIN_CODES.LOGGED_IN
     : LOGIN_CODES.LOGIN_FAILED;
+}
+
+/**
+ * Whether the caller may change the email address, password, MFA or login
+ * methods of the target contact: those of another admin only a superadmin
+ * may change
+ * @param callerContactId The caller's own contact, if any
+ * @param callerRoles The caller's active roles
+ * @param target The contact to change
+ */
+export function canChangeCredentials(
+  callerContactId: string | undefined,
+  callerRoles: RoleType[],
+  target: Contact
+): boolean {
+  return (
+    callerContactId === target.id ||
+    !target.activeRoles.includes('admin') ||
+    callerRoles.includes('superadmin')
+  );
 }

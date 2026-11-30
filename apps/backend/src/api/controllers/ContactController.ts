@@ -91,6 +91,7 @@ import ContactRoleTransformer from '#api/transformers/ContactRoleTransformer';
 import ContactTransformer from '#api/transformers/ContactTransformer';
 import PaymentTransformer from '#api/transformers/PaymentTransformer';
 import {
+  assertCanChangeCredentials,
   assertFreshOidcLogin,
   assertOidcAuthEnabled,
   assertPasswordAuthEnabled,
@@ -109,6 +110,13 @@ export class ContactController {
       throw new BadRequestError(
         'Cannot set a password when OIDC login is enabled'
       );
+    }
+
+    if (
+      data.roles?.some((role) => role.role === 'superadmin') &&
+      !auth.roles.includes('superadmin')
+    ) {
+      throw new UnauthorizedError();
     }
 
     const contact = await ContactsService.createContact(
@@ -330,19 +338,21 @@ export class ContactController {
 
   /**
    * Remove one of a contact's login methods at the identity provider.
-   * Members need a fresh login there first; admins act on other contacts
-   * directly, as with MFA.
+   * Your own contact needs a fresh login there first; admins act on other
+   * contacts directly, as with MFA.
    * @param target The target contact
    */
   @OnUndefined(204)
   @Delete('/:id/auth-methods/:methodId')
   async deleteContactAuthMethod(
     @Req() req: Request,
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    @Params() { id, methodId }: ContactAuthMethodParams
+    @Params() { methodId }: ContactAuthMethodParams
   ): Promise<void> {
     assertOidcAuthEnabled();
-    if (id === 'me') {
+    assertCanChangeCredentials(auth, target);
+    if (target.id === auth.contact?.id) {
       assertFreshOidcLogin(req);
     }
     await IdpService.removeAuthMethod(target, methodId);
@@ -369,10 +379,12 @@ export class ContactController {
   @OnUndefined(201)
   @Post('/:id/mfa')
   async createContactMfa(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @Body() data: CreateContactMfaDto,
     @TargetUser() target: Contact
   ): Promise<void> {
     assertPasswordAuthEnabled();
+    assertCanChangeCredentials(auth, target);
     await ContactMfaService.create(target, data);
   }
 
@@ -380,17 +392,17 @@ export class ContactController {
    * Delete contact multi factor authentication
    * @param target The target contact
    * @param data The data to delete the contact multi factor authentication
-   * @param id The contact id
    */
   @OnUndefined(201)
   @Delete('/:id/mfa')
   async deleteContactMfa(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    @Body() data: DeleteContactMfaDto,
-    @Params() { id }: { id: string }
+    @Body() data: DeleteContactMfaDto
   ): Promise<void> {
     assertPasswordAuthEnabled();
-    if (id === 'me') {
+    assertCanChangeCredentials(auth, target);
+    if (target.id === auth.contact?.id) {
       if (!data.token) {
         throw new BadRequestError('Token is required to delete own MFA');
       }
