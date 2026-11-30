@@ -154,6 +154,11 @@ export class GetContactDto extends BaseContactDto {
   @IsIn(RoleTypes, { each: true })
   activeRoles!: RoleType[];
 
+  /** Only on the caller's own contact */
+  @IsOptional()
+  @IsBoolean()
+  hasPassword?: boolean;
+
   @IsOptional()
   @IsString()
   idpSubject?: string | null;
@@ -188,6 +193,11 @@ export class UpdateContactDto extends BaseContactDto {
   @IsOptional()
   @Validate(IsPassword)
   password?: string;
+
+  /** Needed to change your own email address or password */
+  @IsOptional()
+  @IsString()
+  currentPassword?: string;
 
   @IsOptional()
   @ValidateNested()

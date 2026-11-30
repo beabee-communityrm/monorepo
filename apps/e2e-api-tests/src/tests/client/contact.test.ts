@@ -3,7 +3,7 @@ import {
   GetContactWith,
   RoleTypeData,
 } from '@beabee/beabee-common';
-import { ApiError, ContactClient } from '@beabee/client';
+import { ApiError, BeabeeClient, ContactClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { Secret, TOTP } from 'otpauth';
@@ -274,6 +274,136 @@ describe('Contact API', () => {
       );
       expect(res.status).toBe(200);
       expect((await contactClient.get(adminId)).email).toBe(email);
+    });
+  });
+
+  describe('own email address and password', () => {
+    const contactIds: string[] = [];
+
+    async function createContact(
+      withPassword = true
+    ): Promise<{ id: string; email: string }> {
+      const contact = await contactClient.create({
+        email: `test-own-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`,
+        firstname: 'Test',
+        lastname: 'Own',
+        ...(withPassword && { password }),
+      });
+      contactIds.push(contact.id);
+      return contact;
+    }
+
+    afterAll(async () => {
+      for (const id of contactIds) {
+        await contactClient.delete(id);
+      }
+    });
+
+    it('needs the current password to change the password', async () => {
+      const contact = await createContact();
+      const cookie = await login(contact.email);
+      const newPassword = 'changedPassword123!';
+
+      for (const currentPassword of [undefined, 'wrongPassword123!']) {
+        const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
+          password: newPassword,
+          currentPassword,
+        });
+        expect(res.status).toBe(401);
+      }
+
+      const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
+        password: newPassword,
+        currentPassword: password,
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('needs the current password to change the email address', async () => {
+      const contact = await createContact();
+      const cookie = await login(contact.email);
+      const email = `changed-${contact.email}`;
+
+      for (const currentPassword of [undefined, 'wrongPassword123!']) {
+        const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
+          email,
+          currentPassword,
+        });
+        expect(res.status).toBe(401);
+      }
+
+      const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
+        email,
+        currentPassword: password,
+      });
+      expect(res.status).toBe(200);
+      expect((await contactClient.get(contact.id)).email).toBe(email);
+    });
+
+    it('needs no current password to change the name', async () => {
+      const contact = await createContact();
+      const cookie = await login(contact.email);
+
+      const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
+        email: contact.email,
+        firstname: 'Renamed',
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('needs no current password to set the first password', async () => {
+      const contact = await createContact(false);
+      const ownClient = new BeabeeClient({
+        host: api.host,
+        path: api.path,
+        token: testUser.apiKey,
+        headers: { 'x-contact-id': contact.id },
+      });
+
+      await expect(
+        ownClient.contact.update('me', { password })
+      ).resolves.toBeDefined();
+    });
+
+    it("logs the contact's other sessions out on a password change", async () => {
+      const contact = await createContact();
+      const cookie = await login(contact.email);
+      const otherCookie = await login(contact.email);
+
+      const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
+        password: 'changedPassword123!',
+        currentPassword: password,
+      });
+      expect(res.status).toBe(200);
+
+      expect((await sessionFetch(cookie, 'GET', '/contact/me')).status).toBe(
+        200
+      );
+      expect(
+        (await sessionFetch(otherCookie, 'GET', '/contact/me')).status
+      ).toBe(401);
+    });
+
+    it("logs the contact's sessions out on a password reset", async () => {
+      const contact = await createContact();
+      const cookie = await login(contact.email);
+
+      await sessionFetch('', 'POST', '/reset-password', {
+        email: contact.email,
+        resetUrl: `${api.host}/auth/reset-password`,
+      });
+      const [flow] = await query<{ id: string }>(
+        'SELECT id FROM reset_security_flow WHERE "contactId" = $1',
+        [contact.id]
+      );
+      const res = await sessionFetch('', 'PUT', `/reset-password/${flow.id}`, {
+        password: 'changedPassword123!',
+      });
+      expect(res.status).toBe(204);
+
+      expect((await sessionFetch(cookie, 'GET', '/contact/me')).status).toBe(
+        401
+      );
     });
   });
 });

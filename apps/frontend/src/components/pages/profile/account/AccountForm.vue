@@ -31,6 +31,20 @@
         </UFormField>
 
         <UFormField
+          v-if="needsCurrentPassword"
+          :label="t('form.currentPassword')"
+          required
+          name="currentPassword"
+        >
+          <UInput
+            v-model="currentPassword"
+            type="password"
+            autocomplete="current-password"
+            class="w-full"
+          />
+        </UFormField>
+
+        <UFormField
           v-if="accountContent?.showOrganisationName"
           :label="t('adminSettings.general.organisationName')"
           name="organisation"
@@ -129,7 +143,12 @@
 
 <script lang="ts" setup>
 import type { ContentData } from '@beabee/beabee-common';
-import { GetContactWith, toPhoneNumber } from '@beabee/beabee-common';
+import {
+  GetContactWith,
+  LOGIN_CODES,
+  toPhoneNumber,
+} from '@beabee/beabee-common';
+import { UnauthorizedError } from '@beabee/client';
 import {
   AppFormSkeleton,
   AppSectionCard,
@@ -139,12 +158,16 @@ import {
 
 import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { z } from 'zod';
 
 import { useApiSubmit } from '#composables/useApiSubmit';
+import { generalContent } from '#store';
 import { client } from '#utils/api';
 
 const { t, locale } = useI18n();
+const route = useRoute();
+const router = useRouter();
 
 const loading = ref(true);
 const accountContent = ref<ContentData<'join/setup'> | null>(null);
@@ -170,6 +193,16 @@ const countryItems = computed(() => getCountryItems(locale.value));
 /** Snapshot of the last-saved (or initially loaded) values, for Cancel */
 const savedData = reactive({ ...data });
 
+const hasPassword = ref(false);
+const currentPassword = ref('');
+const needsCurrentPassword = computed(
+  () =>
+    hasPassword.value &&
+    !generalContent.value.oidcEnabled &&
+    data.emailAddress.trim().toLowerCase() !==
+      savedData.emailAddress.trim().toLowerCase()
+);
+
 onMounted(async () => {
   const [content, join, contact] = await Promise.all([
     client.content.get('join/setup'),
@@ -194,7 +227,18 @@ onMounted(async () => {
   });
 
   Object.assign(savedData, data);
+  hasPassword.value = !!contact.hasPassword;
   loading.value = false;
+
+  // Back from the fresh login: finish the email change confirmed before it
+  const changeEmail = route.query.changeEmail;
+  if (typeof changeEmail === 'string') {
+    router.replace({ query: { ...route.query, changeEmail: undefined } });
+    await client.contact.update('me', { email: changeEmail });
+    data.emailAddress = savedData.emailAddress = changeEmail
+      .trim()
+      .toLowerCase();
+  }
 });
 
 // Incomplete phone number validation
@@ -268,33 +312,62 @@ const dirty = computed(
 
 const { submit: handleSave } = useApiSubmit(
   async () => {
-    await client.contact.update('me', {
-      email: data.emailAddress,
-      firstname: data.firstName,
-      lastname: data.lastName,
-      profile: {
-        organisation: data.organisation,
-        telephone: data.telephone,
-        // Only update opt in if it's visible
-        ...(accountContent.value?.showMailOptIn && {
-          deliveryOptIn: data.deliveryOptIn,
-        }),
-        deliveryAddress: {
-          line1: data.addressLine1,
-          line2: data.addressLine2,
-          city: data.cityOrTown,
-          postcode: data.postCode,
-          country: data.country,
-        },
-      },
-    });
+    try {
+      await updateContact();
+    } catch (err) {
+      if (
+        err instanceof UnauthorizedError &&
+        err.code === LOGIN_CODES.FRESH_LOGIN_REQUIRED
+      ) {
+        window.location.href = client.auth.getLoginUrl(
+          `${route.path}?changeEmail=${encodeURIComponent(data.emailAddress)}`,
+          undefined,
+          'login'
+        );
+        return;
+      }
+      throw err;
+    }
     Object.assign(savedData, data);
+    currentPassword.value = '';
   },
-  { successMessage: () => t('form.saved') }
+  {
+    successMessage: () => t('form.saved'),
+    errorMessages: () => ({
+      [LOGIN_CODES.LOGIN_FAILED]: t('form.errors.currentPassword.invalid'),
+    }),
+  }
 );
+
+async function updateContact(): Promise<void> {
+  await client.contact.update('me', {
+    email: data.emailAddress,
+    firstname: data.firstName,
+    lastname: data.lastName,
+    ...(needsCurrentPassword.value && {
+      currentPassword: currentPassword.value,
+    }),
+    profile: {
+      organisation: data.organisation,
+      telephone: data.telephone,
+      // Only update opt in if it's visible
+      ...(accountContent.value?.showMailOptIn && {
+        deliveryOptIn: data.deliveryOptIn,
+      }),
+      deliveryAddress: {
+        line1: data.addressLine1,
+        line2: data.addressLine2,
+        city: data.cityOrTown,
+        postcode: data.postCode,
+        country: data.country,
+      },
+    },
+  });
+}
 
 function handleCancel() {
   Object.assign(data, savedData);
+  currentPassword.value = '';
   formRef.value?.clear();
 }
 </script>

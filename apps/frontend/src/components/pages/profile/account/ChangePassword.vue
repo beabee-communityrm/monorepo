@@ -5,6 +5,20 @@
       :title="t('accountPage.loginDetail-nuxt')"
     >
       <UFormField
+        v-if="hasPassword"
+        :label="t('form.currentPassword')"
+        required
+        name="currentPassword"
+      >
+        <UInput
+          v-model="state.currentPassword"
+          type="password"
+          autocomplete="current-password"
+          class="w-full"
+        />
+      </UFormField>
+
+      <UFormField
         :label="t('form.newPassword')"
         required
         name="password"
@@ -82,7 +96,7 @@
   </UForm>
 </template>
 <script lang="ts" setup>
-import { isPassword } from '@beabee/beabee-common';
+import { LOGIN_CODES, isPassword } from '@beabee/beabee-common';
 import { AppSectionCard } from '@beabee/vue';
 
 import { computed, reactive, ref, useTemplateRef } from 'vue';
@@ -90,11 +104,18 @@ import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 
 import { useApiSubmit } from '#composables/useApiSubmit';
+import { currentUser } from '#store';
 import { client } from '#utils/api';
 
 const { t } = useI18n();
 
-const state = reactive({ password: '', confirmPassword: '' });
+const state = reactive({
+  currentPassword: '',
+  password: '',
+  confirmPassword: '',
+});
+// A snapshot, as a failed attempt answers 401, which clears currentUser
+const hasPassword = ref(!!currentUser.value?.hasPassword);
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
 
@@ -121,6 +142,7 @@ const formRef = useTemplateRef('formRef');
 const schema = computed(() =>
   z
     .object({
+      currentPassword: z.string(),
       password: z
         .string()
         .refine(isValidPassword, { error: t('form.errors.password.password') }),
@@ -138,17 +160,39 @@ const schema = computed(() =>
 
 const { submit: doSubmit } = useApiSubmit(
   async () => {
-    await client.contact.update('me', { password: state.password });
+    await client.contact.update('me', {
+      password: state.password,
+      ...(hasPassword.value && { currentPassword: state.currentPassword }),
+    });
+    hasPassword.value = true;
+    state.currentPassword = '';
     state.password = '';
     state.confirmPassword = '';
     formRef.value?.clear();
   },
-  { successMessage: () => t('accountPage.savedPassword') }
+  {
+    successMessage: () => t('accountPage.savedPassword'),
+    errorMessages: () => ({
+      [LOGIN_CODES.LOGIN_FAILED]: t('form.errors.currentPassword.invalid'),
+    }),
+  }
 );
 
 async function handleSubmit() {
-  if (!state.password || !state.confirmPassword) {
+  if (
+    (hasPassword.value && !state.currentPassword) ||
+    !state.password ||
+    !state.confirmPassword
+  ) {
     formRef.value?.setErrors([
+      ...(hasPassword.value && !state.currentPassword
+        ? [
+            {
+              name: 'currentPassword',
+              message: t('form.errors.password.required'),
+            },
+          ]
+        : []),
       ...(!state.password
         ? [{ name: 'password', message: t('form.errors.password.required') }]
         : []),
@@ -168,6 +212,7 @@ async function handleSubmit() {
 }
 
 function handleCancel() {
+  state.currentPassword = '';
   state.password = '';
   state.confirmPassword = '';
   formRef.value?.clear();

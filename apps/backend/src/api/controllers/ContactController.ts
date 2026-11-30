@@ -244,11 +244,12 @@ export class ContactController {
    */
   @Patch('/:id')
   async updateContact(
+    @Req() req: Request,
     @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
     @PartialBody() data: UpdateContactDto // Should be Partial<UpdateContactDto>
   ): Promise<GetContactDto | undefined> {
-    return await ContactTransformer.updateOneByContact(auth, target, data);
+    return await ContactTransformer.updateOneByContact(req, auth, target, data);
   }
 
   @Delete('/:id')

@@ -12,7 +12,7 @@ import {
 
 import { FindManyOptions, FindOneOptions, FindOptionsWhere, In } from 'typeorm';
 
-import { getRepository, runTransaction } from '#database';
+import { dataSource, getRepository, runTransaction } from '#database';
 import {
   CantUpdateContributionError,
   DuplicateEmailError,
@@ -589,6 +589,19 @@ class ContactsService {
   }
 
   /**
+   * Log the contact out everywhere by deleting their sessions from the
+   * session store, where passport keeps the contact ID
+   * @param contact The contact
+   * @param keepSessionId A session to keep, e.g. the one of the request
+   */
+  async endSessions(contact: Contact, keepSessionId?: string): Promise<void> {
+    await dataSource.query(
+      `DELETE FROM session WHERE sess->'passport'->>'user' = $1 AND sid IS DISTINCT FROM $2`,
+      [contact.id, keepSessionId ?? null]
+    );
+  }
+
+  /**
    * Starts the reset password flow.
    * This is mostly used after the user has clicked on the forgot password the link on the login page.
    * @param email The email of the contact
@@ -685,6 +698,8 @@ class ContactsService {
 
     // Stop all other reset flows if they exist
     await ResetSecurityFlowService.deleteAll(rpFlow.contact);
+
+    await this.endSessions(rpFlow.contact);
 
     return rpFlow.contact;
   }

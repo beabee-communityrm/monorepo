@@ -1577,6 +1577,7 @@
     },
     "cityOrTown": "Ville",
     "country": "",
+    "currentPassword": "Mot de passe actuel",
     "deliveryOptIn": "",
     "description": "Description",
     "email": "E-mail",
@@ -1626,6 +1627,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "Le mot de passe actuel est incorrect"
       },
       "description": {
         "maxLength": "",
