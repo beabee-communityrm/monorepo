@@ -11,7 +11,6 @@ import {
 } from 'typeorm';
 
 import { Contact } from './Contact.js';
-import { Password } from './Password.js';
 import { PaymentFlow } from './PaymentFlow.js';
 
 @Entity()
@@ -24,9 +23,6 @@ export class SignupFlow {
 
   @Column()
   email!: string;
-
-  @Column(() => Password)
-  password!: Password;
 
   @Column({ type: String, nullable: true })
   loginUrl!: string | null;

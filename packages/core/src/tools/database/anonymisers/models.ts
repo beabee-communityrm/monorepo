@@ -555,7 +555,6 @@ export const paymentFlowAnonymiser = createModelAnonymiser(PaymentFlow, {
 export const signupFlowAnonymiser = createModelAnonymiser(SignupFlow, {
   id: () => uuidv4(),
   email: () => chance.email({ domain: 'fake.beabee.io', length: 10 }),
-  password: () => Password.none,
   loginUrl: () => 'https://fake.beabee.io/login',
   setPasswordUrl: () => 'https://fake.beabee.io/set-password',
   confirmUrl: () => 'https://fake.beabee.io/confirm',

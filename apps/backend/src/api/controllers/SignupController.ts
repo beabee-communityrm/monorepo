@@ -1,8 +1,6 @@
 import { BadRequestError, NotFoundError } from '@beabee/core/errors';
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
-import { Password } from '@beabee/core/models';
 import SignupService from '@beabee/core/services/SignupService';
-import { generatePassword } from '@beabee/core/utils/auth';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
 import { plainToInstance } from 'class-transformer';
@@ -49,17 +47,8 @@ export class SignupController {
       );
     }
 
-    if (data.password && isOidcEnabled()) {
-      throw new BadRequestError(
-        'Cannot set a password when OIDC login is enabled'
-      );
-    }
-
     const signupForm = {
       email: data.email,
-      password: data.password
-        ? await generatePassword(data.password)
-        : Password.none,
       confirmUrl: data.confirmUrl ?? null,
       loginUrl: data.loginUrl ?? null,
       setPasswordUrl: data.setPasswordUrl ?? null,
@@ -134,7 +123,7 @@ export class SignupController {
     @Req() req: Request,
     @Body() { joinFlowId }: SignupConfirmEmailParams
   ): Promise<ConfirmSignupResultDto> {
-    const result = await SignupService.finalizeSignup(joinFlowId, true);
+    const result = await SignupService.finalizeSignup(joinFlowId);
     if (!result) {
       throw new NotFoundError();
     }

@@ -14,7 +14,7 @@ import { getRepository } from '#database';
 import { DuplicateEmailError, NotFoundError } from '#errors/index';
 import { isOidcEnabled } from '#lib/oidc';
 import { log as mainLogger } from '#logging';
-import { Contact, Password, PaymentFlow, SignupFlow } from '#models/index';
+import { Contact, PaymentFlow, SignupFlow } from '#models/index';
 import ContactsService from '#services/ContactsService';
 import EmailService from '#services/EmailService';
 import IdpService from '#services/IdpService';
@@ -29,7 +29,6 @@ const log = mainLogger.child({ app: 'signup-service' });
 
 interface SignupData {
   email: string;
-  password: Password;
   loginUrl: string | null;
   setPasswordUrl: string | null;
   confirmUrl: string | null;
@@ -48,7 +47,7 @@ interface SignupData {
 class SignupService {
   /**
    * Starts a simple registration flow without payment, sending a confirmation email
-   * @param signupData - Basic user information (email and password)
+   * @param signupData - Basic user information
    * @returns Promise that resolves when the flow is started
    */
   async startSimpleSignup(signupData: SignupData): Promise<void> {
@@ -118,7 +117,7 @@ class SignupService {
       // being processed elsewhere, probably because the user opened the URL
       // twice accidentally. Don't send the confirmation email though as
       // otherwise that will be sent twice
-      if (!(await this.finalizeSignup(signupFlow.id, false))) {
+      if (!(await this.finalizeSignup(signupFlow.id))) {
         return;
       }
     }
@@ -207,15 +206,10 @@ class SignupService {
   /**
    * Finalizes a signup flow after email confirmation, creating the contact
    * @param signupFlowId - The ID of the signup flow to finalize
-   * @param emailConfirmed - Whether the caller has proven access to the
-   * flow's email address
    * @returns The created contact, where to send them next, when the flow
    * was finalized and whether confirming logs the contact in
    */
-  async finalizeSignup(
-    signupFlowId: string,
-    emailConfirmed: boolean
-  ): Promise<
+  async finalizeSignup(signupFlowId: string): Promise<
     | {
         contact: Contact;
         clientSecret?: string;
@@ -321,9 +315,6 @@ class SignupService {
       contact = await ContactsService.createContact(
         {
           email: signupFlow.email,
-          // A password only counts once the address is confirmed
-          ...(emailConfirmed &&
-            signupFlow.password.hash && { password: signupFlow.password }),
           ...(firstname && { firstname }),
           ...(lastname && { lastname }),
         },
