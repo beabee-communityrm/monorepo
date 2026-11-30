@@ -1,12 +1,12 @@
 h4 Contribution
 dl.dl-horizontal
 	dt Type
-	dd= member.contributionType || '–'
-	if member.contributionType
+	dd= contribution.type || '–'
+	if contribution.type
 		dt Amount
 		dd
-			= member.contributionDescription
-		case member.contributionType
+			= contribution.description
+		case contribution.type
 			when 'Automatic'
 				include automatic.pug
 			when 'Manual'

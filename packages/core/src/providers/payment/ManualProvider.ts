@@ -51,11 +51,11 @@ export class ManualProvider extends PaymentProvider {
     return {
       paymentSource: {
         method: null,
-        ...(this.data.customerId && {
-          reference: this.data.customerId,
+        ...(this.account.customerId && {
+          reference: this.account.customerId,
         }),
-        ...(this.data.mandateId && {
-          source: this.data.mandateId,
+        ...(this.account.mandateId && {
+          source: this.account.mandateId,
         }),
       },
     };

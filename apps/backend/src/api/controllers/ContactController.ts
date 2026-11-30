@@ -559,7 +559,7 @@ export class ContactController {
     // payment details (e.g. new card)
     const paymentMethod =
       data.paymentMethod ||
-      (await PaymentService.getContribution(target)).method;
+      (await PaymentService.getAccounts(target)).find((a) => a.method)?.method;
     if (!paymentMethod) {
       throw new NoPaymentMethodError();
     }

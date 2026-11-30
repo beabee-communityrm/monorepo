@@ -145,9 +145,9 @@ async function setContributionData(contact: Contact, row: SteadyRow) {
  * @returns
  */
 async function updateExistingContact(contact: Contact, row: SteadyRow) {
-  if (contact.contributionType !== ContributionType.Manual) {
+  if (contact.contribution.type !== ContributionType.Manual) {
     console.error(
-      `${contact.email} has contribution type ${contact.contributionType}, can't update`
+      `${contact.email} has contribution type ${contact.contribution.type}, can't update`
     );
     return;
   }
@@ -157,8 +157,10 @@ async function updateExistingContact(contact: Contact, row: SteadyRow) {
     return;
   }
 
+  await ContactsService.updateContactContribution(contact, {
+    monthlyAmount: row.plan_monthly_amount_cents / 100,
+  });
   await ContactsService.updateContact(contact, {
-    contributionMonthlyAmount: row.plan_monthly_amount_cents / 100,
     firstname: row.first_name,
     lastname: row.last_name,
   });

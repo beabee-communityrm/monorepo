@@ -1,22 +1,31 @@
-import {
-  ContributionPeriod,
-  ContributionType,
-  NewsletterStatus,
-} from '@beabee/beabee-common';
+import { ContributionPeriod, NewsletterStatus } from '@beabee/beabee-common';
 
 import { sub } from 'date-fns/sub';
 import { describe, expect, it } from 'vitest';
 
 import {
   Contact,
+  ContactContribution,
   ContactNewsletter,
   ContactProfile,
   ContactRole,
   Password,
 } from '#models/index';
 import type { ContactNewsletterUpdates } from '#type/index';
+import { PaymentProviderName } from '#type/payment-provider-name';
 
 import { convertContactToNlUpdate } from './newsletter';
+
+function createContribution(
+  contribution: Partial<ContactContribution> = {}
+): ContactContribution {
+  return Object.assign(new ContactContribution(), {
+    provider: null,
+    period: null,
+    monthlyAmount: null,
+    ...contribution,
+  });
+}
 
 // Helper function to create a mock contact
 function createMockContact(
@@ -33,9 +42,7 @@ function createMockContact(
     password: Password.none,
     joined: new Date('2023-01-01'),
     lastSeen: new Date('2023-12-01'),
-    contributionType: ContributionType.None,
-    contributionPeriod: null,
-    contributionMonthlyAmount: null,
+    contribution: createContribution(),
     referralCode: 'REF123',
     pollsCode: 'POLL456',
     roles: [],
@@ -267,9 +274,11 @@ describe('convertContactToNlUpdate', () => {
           status: NewsletterStatus.Subscribed,
         },
         {
-          contributionType: ContributionType.Automatic,
-          contributionMonthlyAmount: 25.5,
-          contributionPeriod: ContributionPeriod.Monthly,
+          contribution: createContribution({
+            provider: PaymentProviderName.Stripe,
+            monthlyAmount: 25.5,
+            period: ContributionPeriod.Monthly,
+          }),
         }
       );
 
@@ -284,11 +293,7 @@ describe('convertContactToNlUpdate', () => {
         {
           status: NewsletterStatus.Subscribed,
         },
-        {
-          contributionType: ContributionType.None,
-          contributionMonthlyAmount: null,
-          contributionPeriod: null,
-        }
+        {}
       );
 
       const result = convertContactToNlUpdate(contact);
@@ -380,9 +385,6 @@ describe('convertContactToNlUpdate', () => {
           lastname: '',
           referralCode: null,
           pollsCode: null,
-          contributionType: ContributionType.None,
-          contributionMonthlyAmount: null,
-          contributionPeriod: null,
         }
       );
 

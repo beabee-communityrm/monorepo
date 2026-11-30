@@ -12,8 +12,40 @@ import { setYear } from 'date-fns/setYear';
 import { sub } from 'date-fns/sub';
 
 import config from '#config/config';
-import { Contact } from '#models/index';
+import { Contact, ContactPaymentAccount } from '#models/index';
 import { PaymentFlowForm, UpdateContributionForm } from '#type/index';
+import { PaymentProviderName } from '#type/payment-provider-name';
+
+/**
+ * Get the provider that handles a payment method
+ *
+ * @param method The payment method
+ * @returns The provider
+ */
+export function getPaymentProviderName(
+  method: PaymentMethod
+): PaymentProviderName.Stripe | PaymentProviderName.GoCardless {
+  return method === PaymentMethod.GoCardlessDirectDebit
+    ? PaymentProviderName.GoCardless
+    : PaymentProviderName.Stripe;
+}
+
+/**
+ * Get the subscription that collects a contact's contribution through an
+ * account. A subscription belongs to the provider that collects the
+ * contribution, the contact's other accounts have none
+ *
+ * @param account The account, with its contact
+ * @returns The subscription ID, if the account has one
+ */
+export function getAccountSubscriptionId(
+  account: ContactPaymentAccount
+): string | null {
+  const contribution = account.contact.contribution;
+  return contribution.provider === account.provider
+    ? contribution.subscriptionId
+    : null;
+}
 
 /**
  * Calculate the equivalent monthly amount from a given amount and period
@@ -94,7 +126,7 @@ export function calcRenewalDate(
 ): Date | undefined {
   if (
     !contact.membership?.isActive ||
-    contact.contributionType === ContributionType.None
+    contact.contribution.type === ContributionType.None
   ) {
     return;
   }
@@ -106,7 +138,7 @@ export function calcRenewalDate(
   if (contact.membership.dateExpires) {
     // Simple case, use their expiry date
     renewalDate = sub(contact.membership.dateExpires, config.gracePeriod);
-  } else if (contact.contributionPeriod === ContributionPeriod.Annually) {
+  } else if (contact.contribution.period === ContributionPeriod.Annually) {
     // Annual contribution, calculate based on their start date
     const thisYear = getYear(now);
     // Find the next time their renewal occurs (either later this year or next year)
@@ -122,7 +154,7 @@ export function calcRenewalDate(
   // manual contributors had their expiry date set arbritarily in the future
   const maxDate = addMonths(
     now,
-    contact.contributionPeriod === ContributionPeriod.Annually ? 12 : 1
+    contact.contribution.period === ContributionPeriod.Annually ? 12 : 1
   );
   return renewalDate > maxDate ? maxDate : renewalDate;
 }

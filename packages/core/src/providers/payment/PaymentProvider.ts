@@ -1,7 +1,11 @@
 import { ContactContributionData, PaymentMethod } from '@beabee/beabee-common';
 
 import { getRepository } from '#database';
-import { Contact, ContactContribution } from '#models/index';
+import {
+  Contact,
+  ContactContribution,
+  ContactPaymentAccount,
+} from '#models/index';
 import {
   CompletedPaymentFlow,
   PaymentFlowForm,
@@ -15,20 +19,40 @@ import {
  */
 export abstract class PaymentProvider {
   protected readonly data: ContactContribution;
+  protected readonly account: ContactPaymentAccount;
   protected readonly contact: Contact;
   protected readonly method: PaymentMethod;
 
-  constructor(data: ContactContribution) {
+  /**
+   * @param contact The contact
+   * @param data The contact's contribution
+   * @param account The contact's account with this provider
+   */
+  constructor(
+    contact: Contact,
+    data: ContactContribution,
+    account: ContactPaymentAccount
+  ) {
+    this.contact = contact;
     this.data = data;
-    this.contact = data.contact;
-    this.method = data.method as PaymentMethod;
+    this.account = account;
+    this.method = account.method as PaymentMethod;
   }
 
   /**
-   * Updates the contribution data in the database
+   * Updates the contribution and account data in the database. The account is
+   * only updated, never created, so one removed in the meantime stays removed
    */
   protected async updateData() {
-    await getRepository(ContactContribution).update(this.contact.id, this.data);
+    await getRepository(ContactContribution).update(this.contact.id, {
+      subscriptionId: this.data.subscriptionId,
+      payFee: this.data.payFee,
+      nextAmount: this.data.nextAmount,
+    });
+    await getRepository(ContactPaymentAccount).update(
+      { contactId: this.contact.id, provider: this.account.provider },
+      { customerId: this.account.customerId, mandateId: this.account.mandateId }
+    );
   }
 
   /**

@@ -8,10 +8,11 @@ import { StripeWebhookEventHandler } from './stripe-webhook-event-handler.js';
 
 const contact = Object.assign(new Contact(), { id: 'contact-1' });
 
-function createContribution(
-  nextAmount: ContactContribution['nextAmount']
-): ContactContribution {
-  return Object.assign(new ContactContribution(), { contact, nextAmount });
+function createContact(nextAmount: ContactContribution['nextAmount']): Contact {
+  contact.contribution = Object.assign(new ContactContribution(), {
+    nextAmount,
+  });
+  return contact;
 }
 
 function createSubscription(
@@ -45,11 +46,14 @@ describe('StripeWebhookEventHandler', () => {
   const cancelContactContribution = vi
     .spyOn(ContactsService, 'cancelContactContribution')
     .mockResolvedValue();
-  const updateContact = vi
-    .spyOn(ContactsService, 'updateContact')
+  const updateContactContribution = vi
+    .spyOn(ContactsService, 'updateContactContribution')
     .mockResolvedValue();
   const updateData = vi.spyOn(PaymentService, 'updateData').mockResolvedValue();
-  const getContributionBy = vi.spyOn(PaymentService, 'getContributionBy');
+  const getContactBySubscription = vi.spyOn(
+    PaymentService,
+    'getContactBySubscription'
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -57,7 +61,7 @@ describe('StripeWebhookEventHandler', () => {
 
   describe('customer.subscription.deleted', () => {
     it('sends the payment failed email when Stripe cancelled for failed payments', async () => {
-      getContributionBy.mockResolvedValue(createContribution(null));
+      getContactBySubscription.mockResolvedValue(createContact(null));
 
       await StripeWebhookEventHandler.handleEvent(
         createEvent(
@@ -79,7 +83,7 @@ describe('StripeWebhookEventHandler', () => {
     });
 
     it('sends the cancelled email for any other cancellation', async () => {
-      getContributionBy.mockResolvedValue(createContribution(null));
+      getContactBySubscription.mockResolvedValue(createContact(null));
 
       await StripeWebhookEventHandler.handleEvent(
         createEvent(
@@ -107,8 +111,8 @@ describe('StripeWebhookEventHandler', () => {
     } as Stripe.Subscription.PendingUpdate;
 
     it('activates the next amount when a pending update was applied', async () => {
-      getContributionBy.mockResolvedValue(
-        createContribution({ chargeable: 18000, monthly: 15, pending: true })
+      getContactBySubscription.mockResolvedValue(
+        createContact({ chargeable: 18000, monthly: 15, pending: true })
       );
 
       await StripeWebhookEventHandler.handleEvent(
@@ -121,15 +125,15 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContact).toHaveBeenCalledWith(contact, {
-        contributionMonthlyAmount: 15,
+      expect(updateContactContribution).toHaveBeenCalledWith(contact, {
+        monthlyAmount: 15,
       });
       expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
     });
 
     it('clears the next amount when a pending update expired unpaid', async () => {
-      getContributionBy.mockResolvedValue(
-        createContribution({ chargeable: 18000, monthly: 15, pending: true })
+      getContactBySubscription.mockResolvedValue(
+        createContact({ chargeable: 18000, monthly: 15, pending: true })
       );
 
       await StripeWebhookEventHandler.handleEvent(
@@ -138,13 +142,13 @@ describe('StripeWebhookEventHandler', () => {
         })
       );
 
-      expect(updateContact).not.toHaveBeenCalled();
+      expect(updateContactContribution).not.toHaveBeenCalled();
       expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
     });
 
     it('keeps a scheduled next amount when a pending update expired', async () => {
-      getContributionBy.mockResolvedValue(
-        createContribution({ chargeable: 18000, monthly: 15 })
+      getContactBySubscription.mockResolvedValue(
+        createContact({ chargeable: 18000, monthly: 15 })
       );
 
       await StripeWebhookEventHandler.handleEvent(
@@ -153,13 +157,13 @@ describe('StripeWebhookEventHandler', () => {
         })
       );
 
-      expect(updateContact).not.toHaveBeenCalled();
+      expect(updateContactContribution).not.toHaveBeenCalled();
       expect(updateData).not.toHaveBeenCalled();
     });
 
     it('ignores an update that is still pending', async () => {
-      getContributionBy.mockResolvedValue(
-        createContribution({ chargeable: 18000, monthly: 15 })
+      getContactBySubscription.mockResolvedValue(
+        createContact({ chargeable: 18000, monthly: 15 })
       );
 
       await StripeWebhookEventHandler.handleEvent(
@@ -170,7 +174,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContact).not.toHaveBeenCalled();
+      expect(updateContactContribution).not.toHaveBeenCalled();
       expect(updateData).not.toHaveBeenCalled();
     });
   });

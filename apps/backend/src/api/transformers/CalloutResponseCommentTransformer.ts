@@ -18,7 +18,7 @@ import { SelectQueryBuilder } from 'typeorm';
 import { GetCalloutResponseCommentDto } from '#api/dto/CalloutResponseCommentDto';
 import { BaseTransformer } from '#api/transformers/BaseTransformer';
 import ContactTransformer, {
-  loadContactRoles,
+  loadContactRelations,
 } from '#api/transformers/ContactTransformer';
 import { getReviewerRules } from '#api/utils/callouts';
 
@@ -76,7 +76,7 @@ class CalloutResponseCommentTransformer extends BaseTransformer<
   protected async modifyItems(
     comments: CalloutResponseComment[]
   ): Promise<void> {
-    await loadContactRoles(comments.map((c) => c.contact));
+    await loadContactRelations(comments.map((c) => c.contact));
   }
 
   /**

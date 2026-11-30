@@ -30,6 +30,7 @@ import {
   Contact,
   ContactContribution,
   ContactMfa,
+  ContactPaymentAccount,
   ContactProfile,
   ContactRole,
   ContactTagAssignment,
@@ -51,14 +52,12 @@ import NewsletterService from '#services/NewsletterService';
 import PaymentService from '#services/PaymentService';
 import ResetSecurityFlowService from '#services/ResetSecurityFlowService';
 import { ContactNewsletterUpdates } from '#type/contact-newsletter-updates';
+import { PaymentProviderName } from '#type/payment-provider-name';
 import { UpdateContributionResult } from '#type/update-contribution-result';
 import { generatePassword, isValidPassword } from '#utils/auth';
 import { generateContactCode } from '#utils/contact';
 import { isDuplicateIndex } from '#utils/db';
 import { normalizeEmailAddress } from '#utils/email';
-
-export type PartialContact = Pick<Contact, 'email' | 'contributionType'> &
-  Partial<Contact>;
 
 interface ForceUpdateContribution {
   type: ContributionType.Manual | ContributionType.None;
@@ -121,7 +120,6 @@ class ContactsService {
         password: Password.none,
         firstname: '',
         lastname: '',
-        contributionType: ContributionType.None,
         ...partialContact,
         email: normalizeEmailAddress(partialContact.email),
       });
@@ -203,19 +201,9 @@ class ContactsService {
 
     const updatedFields = Object.keys(updates) as (keyof Contact)[];
 
-    // Contact fields that correspond to contribution changes
-    // No contact/contacProfile update events are logged for these fields
-    const contributionFields: (keyof Contact)[] = [
-      'contributionType',
-      'contributionPeriod',
-      'contributionMonthlyAmount',
-    ];
-
     const contactChanged = updatedFields.some(
       (field) =>
-        !contributionFields.includes(field) &&
-        updates[field] !== undefined &&
-        updates[field] !== contact[field]
+        updates[field] !== undefined && updates[field] !== contact[field]
     );
 
     try {
@@ -378,6 +366,23 @@ class ContactsService {
   }
 
   /**
+   * Update who collects a contact's contribution, its period or its amount,
+   * and sync the change to the newsletter
+   *
+   * @param contact The contact
+   * @param updates The updates to apply to the contribution
+   */
+  async updateContactContribution(
+    contact: Contact,
+    updates: Partial<
+      Pick<ContactContribution, 'provider' | 'period' | 'monthlyAmount'>
+    >
+  ): Promise<void> {
+    await PaymentService.updateData(contact, updates);
+    await NewsletterService.upsertContact(contact);
+  }
+
+  /**
    * Updates a contact's contribution and adjusts their role accordingly.
    *
    * @param contact  The contact
@@ -389,14 +394,17 @@ class ContactsService {
   ): Promise<void> {
     log.info('Updated contribution for ' + contact.id, result);
 
-    const wasManual = contact.contributionType === ContributionType.Manual;
+    const wasManual = contact.contribution.type === ContributionType.Manual;
 
-    await this.updateContact(contact, {
-      contributionType: ContributionType.Automatic,
-      contributionPeriod: result.form.period,
-      ...(result.startNow && {
-        contributionMonthlyAmount: result.form.monthlyAmount,
-      }),
+    // The provider holding the saved payment method collects the contribution
+    const account = (await PaymentService.getAccounts(contact)).find(
+      (a) => a.method
+    );
+
+    await this.updateContactContribution(contact, {
+      ...(account && { provider: account.provider }),
+      period: result.form.period,
+      ...(result.startNow && { monthlyAmount: result.form.monthlyAmount }),
     });
 
     await this.extendContactRole(contact, 'member', result.expiryDate);
@@ -480,6 +488,9 @@ class ContactsService {
       await em
         .getRepository(ContactContribution)
         .delete({ contactId: contact.id });
+      await em
+        .getRepository(ContactPaymentAccount)
+        .delete({ contactId: contact.id });
 
       // 9. Segment contacts
       await em.getRepository(SegmentContact).delete({ contactId: contact.id });
@@ -538,7 +549,7 @@ class ContactsService {
     contact: Contact,
     data: ForceUpdateContribution
   ): Promise<void> {
-    if (contact.contributionType === ContributionType.Automatic) {
+    if (contact.contribution.type === ContributionType.Automatic) {
       throw new CantUpdateContributionError();
     }
 
@@ -548,16 +559,24 @@ class ContactsService {
         ? data.amount / (data.period === ContributionPeriod.Annually ? 12 : 1)
         : null;
 
-    await this.updateContact(contact, {
-      contributionType: data.type,
-      contributionPeriod: period,
-      contributionMonthlyAmount: monthlyAmount,
+    await this.updateContactContribution(contact, {
+      provider:
+        data.type === ContributionType.Manual
+          ? PaymentProviderName.Manual
+          : null,
+      period,
+      monthlyAmount,
     });
 
-    await PaymentService.updateData(contact, {
-      mandateId: data.source || null,
-      customerId: data.reference || null,
-    });
+    // A manual account only exists to hold a source or a reference
+    if (data.source || data.reference) {
+      await PaymentService.updateAccount(contact, PaymentProviderName.Manual, {
+        mandateId: data.source || null,
+        customerId: data.reference || null,
+      });
+    } else {
+      await PaymentService.deleteAccount(contact, PaymentProviderName.Manual);
+    }
 
     await ActivityService.addEvent({
       eventType: ActivityEventType.ContactContributionUpdated,

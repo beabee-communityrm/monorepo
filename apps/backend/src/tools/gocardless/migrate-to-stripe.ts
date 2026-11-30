@@ -1,10 +1,11 @@
-import { PaymentMethod, PaymentStatus } from '@beabee/beabee-common';
+import { PaymentStatus } from '@beabee/beabee-common';
 import config from '@beabee/core/config';
 import { createQueryBuilder, getRepository } from '@beabee/core/database';
 import { stripe, stripeTypeToPaymentMethod } from '@beabee/core/lib/stripe';
-import { Contact, ContactContribution, Payment } from '@beabee/core/models';
+import { Contact, Payment } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
 import PaymentService from '@beabee/core/services/PaymentService';
+import { PaymentProviderName } from '@beabee/core/type';
 
 import { parse } from 'csv-parse';
 import { add } from 'date-fns/add';
@@ -75,8 +76,8 @@ runApp(async () => {
     .innerJoinAndSelect(
       'contact.contribution',
       'cc',
-      'cc.cancelledAt IS NULL AND cc.method = :method',
-      { method: PaymentMethod.GoCardlessDirectDebit }
+      'cc.cancelledAt IS NULL AND cc.provider = :provider',
+      { provider: PaymentProviderName.GoCardless }
     )
     .getMany();
 
@@ -93,19 +94,22 @@ runApp(async () => {
     const contactPayments = payments.filter((p) => p.contactId === contact.id);
 
     const contribution = contact.contribution;
+    const account = (await PaymentService.getAccounts(contact)).find(
+      (a) => a.provider === PaymentProviderName.GoCardless
+    );
 
     const migrationRow = migrationData.find(
-      (row) => row.old_customer_id === contribution.customerId
+      (row) => row.old_customer_id === account?.customerId
     );
 
     if (!migrationRow) {
       console.error('ERROR: Contact has no migration row', contact.email);
-    } else if (migrationRow.old_source_id !== contribution.mandateId) {
+    } else if (migrationRow.old_source_id !== account?.mandateId) {
       console.error(
         "ERROR: mandate ID doesn't match one in database",
         contact.email,
         migrationRow.old_source_id,
-        contribution.mandateId
+        account?.mandateId
       );
     } else if (contactPayments.length > 0) {
       console.error(
@@ -113,10 +117,7 @@ runApp(async () => {
         contact.email,
         contactPayments.length
       );
-    } else if (
-      !contact.contributionPeriod ||
-      !contact.contributionMonthlyAmount
-    ) {
+    } else if (!contribution.period || !contribution.monthlyAmount) {
       console.error(
         "ERROR: Contact doesn't have a contribution amount or period"
       );
@@ -137,10 +138,22 @@ runApp(async () => {
         // We do this directly rather than using updatePaymentMethod as it's not
         // meant for updating payment methods that are already associated with
         // the customer in Stripe
-        await getRepository(ContactContribution).update(contact.id, {
-          method: stripeTypeToPaymentMethod(migrationRow.type),
-          customerId: migrationRow.customer_id,
-          mandateId: migrationRow.source_id,
+        await PaymentService.updateAccount(
+          contact,
+          PaymentProviderName.GoCardless,
+          { method: null }
+        );
+        await PaymentService.updateAccount(
+          contact,
+          PaymentProviderName.Stripe,
+          {
+            method: stripeTypeToPaymentMethod(migrationRow.type),
+            customerId: migrationRow.customer_id,
+            mandateId: migrationRow.source_id,
+          }
+        );
+        await PaymentService.updateData(contact, {
+          provider: PaymentProviderName.Stripe,
           subscriptionId: null,
           payFee: null,
           nextAmount: null,
@@ -154,8 +167,8 @@ runApp(async () => {
 
         // Recreate the contribution
         await PaymentService.processUpdateContribution(contact, {
-          monthlyAmount: contact.contributionMonthlyAmount,
-          period: contact.contributionPeriod,
+          monthlyAmount: contribution.monthlyAmount,
+          period: contribution.period,
           payFee: false,
           prorate: false,
         });

@@ -6,6 +6,7 @@ import { log as mainLogger } from '@beabee/core/logging';
 import { Payment } from '@beabee/core/models';
 import ContactsService from '@beabee/core/services/ContactsService';
 import PaymentService from '@beabee/core/services/PaymentService';
+import { PaymentProviderName } from '@beabee/core/type';
 
 import type {
   Payment as GCPayment,
@@ -105,8 +106,8 @@ async function confirmPayment(payment: Payment): Promise<void> {
 
   const contribution = await PaymentService.getContribution(payment.contact);
   if (payment.amount === contribution.nextAmount?.chargeable) {
-    await ContactsService.updateContact(payment.contact, {
-      contributionMonthlyAmount: contribution.nextAmount?.monthly,
+    await ContactsService.updateContactContribution(payment.contact, {
+      monthlyAmount: contribution.nextAmount.monthly,
     });
     await PaymentService.updateData(payment.contact, { nextAmount: null });
   }
@@ -199,13 +200,10 @@ export async function cancelSubscription(
 ): Promise<void> {
   log.info('Cancel subscription ' + subscriptionId);
 
-  const contribution = await PaymentService.getContributionBy(
-    'subscriptionId',
-    subscriptionId
-  );
-  if (contribution) {
+  const contact = await PaymentService.getContactBySubscription(subscriptionId);
+  if (contact) {
     await ContactsService.cancelContactContribution(
-      contribution.contact,
+      contact,
       'cancelled-contribution'
     );
   } else {
@@ -214,17 +212,22 @@ export async function cancelSubscription(
 }
 
 export async function cancelMandate(mandateId: string): Promise<void> {
-  const contribution = await PaymentService.getContributionBy(
+  const contact = await PaymentService.getContactByAccount(
+    PaymentProviderName.GoCardless,
     'mandateId',
     mandateId
   );
-  if (contribution) {
+  if (contact) {
     log.info('Cancel mandate ' + mandateId, {
-      contactId: contribution.contact.id,
+      contactId: contact.id,
       mandateId,
     });
 
-    await PaymentService.updateData(contribution.contact, { mandateId: null });
+    await PaymentService.updateAccount(
+      contact,
+      PaymentProviderName.GoCardless,
+      { mandateId: null }
+    );
   } else {
     log.info('Unlinked mandate ' + mandateId);
   }
@@ -241,20 +244,21 @@ async function findOrCreatePayment(
     return payment;
   }
 
-  const contribution = await PaymentService.getContributionBy(
+  const contact = await PaymentService.getContactByAccount(
+    PaymentProviderName.GoCardless,
     'mandateId',
     gcPayment.links!.mandate!
   );
 
   // If not found then the mandate wasn't created by us
-  if (contribution) {
+  if (contact) {
     log.info('Create payment ' + gcPayment.id, {
-      contactId: contribution.contact.id,
+      contactId: contact.id,
       gcPaymentId: gcPayment.id,
     });
     const newPayment = new Payment();
     newPayment.id = gcPayment.id!;
-    newPayment.contact = contribution.contact;
+    newPayment.contact = contact;
     if (gcPayment.links?.subscription) {
       newPayment.subscriptionId = gcPayment.links.subscription;
     }

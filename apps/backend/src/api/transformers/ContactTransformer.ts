@@ -2,7 +2,12 @@ import { GetContactWith, Rule, RuleGroup } from '@beabee/beabee-common';
 import { createQueryBuilder, getRepository } from '@beabee/core/database';
 import { BadRequestError, UnauthorizedError } from '@beabee/core/errors';
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
-import { CalloutReviewer, Contact, ContactRole } from '@beabee/core/models';
+import {
+  CalloutReviewer,
+  Contact,
+  ContactContribution,
+  ContactRole,
+} from '@beabee/core/models';
 import ContactsService from '@beabee/core/services/ContactsService';
 import IdpService from '@beabee/core/services/IdpService';
 import NewsletterService from '@beabee/core/services/NewsletterService';
@@ -146,6 +151,16 @@ class ContactTransformer extends BaseContactTransformer<
           .orderBy(`"${query.sort}"`, query.order || 'ASC', 'NULLS LAST');
         break;
 
+      case 'contributionMonthlyAmount':
+        qb.leftJoin(
+          ContactContribution,
+          'cc',
+          `cc.contactId = ${fieldPrefix}id`
+        )
+          .addSelect('cc.monthlyAmount', 'contributionMonthlyAmount')
+          .orderBy(`"${query.sort}"`, query.order || 'ASC', 'NULLS LAST');
+        break;
+
       // Always put empty first/last names at the bottom
       case 'firstname':
       case 'lastname':
@@ -172,7 +187,7 @@ class ContactTransformer extends BaseContactTransformer<
     contacts: Contact[],
     query: ListContactsDto
   ): Promise<void> {
-    await loadContactRoles(contacts);
+    await loadContactRelations(contacts);
 
     if (contacts.length > 0) {
       if (query.with?.includes(GetContactWith.Contribution)) {
@@ -367,21 +382,29 @@ class ContactTransformer extends BaseContactTransformer<
 }
 
 /**
- * Loads roles for an array of contacts.
- * Used to populate the roles relationship after the main query.
+ * Loads the roles and contribution for an array of contacts, the relations a
+ * query builder leaves out but that are otherwise loaded with every contact.
  *
- * @param contacts - Array of contacts to load roles for
+ * @param contacts - Array of contacts to load the relations for
  */
-export async function loadContactRoles(contacts: Contact[]): Promise<void> {
+export async function loadContactRelations(contacts: Contact[]): Promise<void> {
   if (contacts.length > 0) {
+    const ids = contacts.map((t) => t.id);
     // Load roles after to ensure offset/limit work
     const roles = await createQueryBuilder(ContactRole, 'cr')
-      .where('cr.contactId IN (:...ids)', {
-        ids: contacts.map((t) => t.id),
-      })
+      .where('cr.contactId IN (:...ids)', { ids })
       .getMany();
+    const contributions = await getRepository(ContactContribution).findBy({
+      contactId: In(ids),
+    });
     for (const contact of contacts) {
       contact.roles = roles.filter((p) => p.contactId === contact.id);
+      const contribution = contributions.find(
+        (c) => c.contactId === contact.id
+      );
+      if (contribution) {
+        contact.contribution = contribution;
+      }
     }
   }
 }

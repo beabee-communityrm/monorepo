@@ -14,7 +14,6 @@ import {
   createClockContact,
   getContributionRow,
   startContribution,
-  useClockCustomer,
   waitForPayments,
 } from '#utils/stripe-contact.ts';
 import {
@@ -41,8 +40,6 @@ async function createManualContributor(daysLeft: number) {
     dateAdded: new Date(),
     dateExpires,
   });
-  // Setting a manual contribution replaces the customer with its reference
-  await useClockCustomer(contact.contactId, contact.customerId);
 
   return { ...contact, dateExpires };
 }
