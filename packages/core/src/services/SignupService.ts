@@ -30,8 +30,6 @@ interface SignupData {
   email: string;
   password: Password;
   loginUrl: string | null;
-  setPasswordUrl: string | null;
-  confirmUrl: string | null;
   postConfirmUrl: string | null;
   origin: ContactOriginData | null;
   newsletterStatus: NewsletterStatus | null;
@@ -164,11 +162,7 @@ class SignupService {
           'email-exists-set-password',
           contact,
           {
-            spLink:
-              (signupFlow.setPasswordUrl ??
-                config.audience + '/auth/set-password') +
-              '/' +
-              rpFlow.id,
+            spLink: config.audience + '/auth/set-password/' + rpFlow.id,
           }
         );
       }
@@ -195,10 +189,7 @@ class SignupService {
         {
           firstName,
           lastName,
-          confirmLink:
-            (signupFlow.confirmUrl ?? config.audience + '/join/confirm-email') +
-            '/' +
-            signupFlow.id,
+          confirmLink: config.audience + '/join/confirm-email/' + signupFlow.id,
         }
       );
     }

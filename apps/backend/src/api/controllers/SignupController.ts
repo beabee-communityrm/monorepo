@@ -60,9 +60,7 @@ export class SignupController {
       password: data.password
         ? await generatePassword(data.password)
         : Password.none,
-      confirmUrl: data.confirmUrl ?? null,
       loginUrl: data.loginUrl ?? null,
-      setPasswordUrl: data.setPasswordUrl ?? null,
       postConfirmUrl: data.postConfirmUrl ?? null,
       origin: data.origin || null,
       newsletterStatus: data.newsletterStatus ?? null,
