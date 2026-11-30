@@ -17,7 +17,7 @@ Environment variable documentation is organized by location and purpose:
 ### Quick Reference (Example Files)
 
 - **`.env.example`** - Simplified overview with required/optional indicators
-- **`.env.test.example`** - Test environment overrides
+- **`.env.test`** - Test stack settings, loaded after `.env`
 
 ### This Guide
 
@@ -31,29 +31,31 @@ When adding or updating environment variables:
 
 ## Environment Files
 
-The project uses two main environment files, each serving a specific purpose:
+The project uses these environment files:
 
-| File        | Purpose                      | Git Status   | Example File        |
-| ----------- | ---------------------------- | ------------ | ------------------- |
-| `.env`      | Main development environment | `.gitignore` | `.env.example`      |
-| `.env.test` | Local testing environment    | `.gitignore` | `.env.test.example` |
+| File              | Purpose                                         | Git Status   | Example File   |
+| ----------------- | ----------------------------------------------- | ------------ | -------------- |
+| `.env`            | Main development environment                    | `.gitignore` | `.env.example` |
+| `.env.test`       | Test stack settings, loaded after `.env`        | committed    |                |
+| `.env.test.local` | Your own changes to the test stack, loaded last | `.gitignore` |                |
 
-All environment files are excluded from version control (`.gitignore`) to prevent sensitive data from being committed. Instead, example files with the `.example` suffix are checked into the repository.
+`.env` holds your keys and is excluded from version control; `.env.example` is its checked-in template.
+
+`.env.test` is checked in and holds no secrets. It sets only what the test stack needs to differ from `.env`: its own ports, the values the tests rely on, and settings that keep tests off real services whatever `.env` configures (database, email, login, identity provider, contact sync, file storage). Everything else, such as the Stripe test keys, comes from `.env`. An integration that can be switched on in `.env` needs a line in `.env.test` that switches it off.
+
+`.env.test.local` is optional. Use it to run a second test stack next to the first, with its own `COMPOSE_PROJECT_NAME`, ports and `BEABEE_AUDIENCE`.
 
 ## Initial Setup
 
 ### Bootstrapping Environment Files
 
-Run the bootstrap script to copy example files to their active counterparts:
+Run the bootstrap script to create your `.env` from its template:
 
 ```bash
 yarn bootstrap
 ```
 
-This command copies:
-
-- `.env.example` → `.env`
-- `.env.test.example` → `.env.test`
+This command copies `.env.example` → `.env`, unless `.env` exists.
 
 ### Required Configuration
 
@@ -199,7 +201,7 @@ Environment variables are comprehensively documented in the TypeScript source fi
 For a simplified overview, see the example files:
 
 1. **[`.env.example`](../.env.example)** - Main development environment
-2. **[`.env.test.example`](../.env.test.example)** - Test environment overrides
+2. **[`.env.test`](../.env.test)** - Test stack settings
 
 ### Variable Categories
 

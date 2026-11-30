@@ -1,5 +1,10 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { loadEnv } from './load-env';
+
+// The stack's ports and database URL come from the root env files
+loadEnv();
+
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],

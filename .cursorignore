@@ -1,5 +1,4 @@
 .env
 .env.remote
-.env.test
+.env.test.local
 !.env.example
-!.env.test.example

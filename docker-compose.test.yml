@@ -1,3 +1,10 @@
+# .env.test.local is optional and holds the values of a second local stack
+x-test-env: &test-env
+  - .env
+  - .env.test
+  - path: .env.test.local
+    required: false
+
 services:
   db:
     extends:
@@ -17,25 +24,19 @@ services:
     extends:
       file: docker-compose.yml
       service: api_app
-    env_file:
-      - .env
-      - .env.test
+    env_file: *test-env
 
   webhook_app:
     extends:
       file: docker-compose.yml
       service: webhook_app
-    env_file:
-      - .env
-      - .env.test
+    env_file: *test-env
 
   cron_app:
     extends:
       file: docker-compose.yml
       service: cron_app
-    env_file:
-      - .env
-      - .env.test
+    env_file: *test-env
 
   minio:
     extends:
@@ -64,9 +65,7 @@ services:
     extends:
       file: docker-compose.yml
       service: migration
-    env_file:
-      - .env
-      - .env.test
+    env_file: *test-env
 
   stripe_cli:
     extends:
