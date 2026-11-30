@@ -410,8 +410,9 @@ class ContactsService {
     await this.extendContactRole(contact, 'member', result.expiryDate);
 
     // If this contribution update was a conversion from manual to automatic then
-    // send the user a confirmation email
+    // the manual account goes and the user gets a confirmation email
     if (wasManual) {
+      await PaymentService.deleteAccount(contact, PaymentProviderName.Manual);
       await EmailService.sendTemplateToContact('manual-to-automatic', contact);
     }
   }
