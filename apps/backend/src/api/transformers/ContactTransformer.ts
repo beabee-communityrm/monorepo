@@ -10,11 +10,10 @@ import PaymentService from '@beabee/core/services/PaymentService';
 import { AuthInfo } from '@beabee/core/type';
 import { QueryDeepPartialEntity } from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
-import { normalizeEmailAddress } from '@beabee/core/utils/email';
+import { isNewEmailAddress } from '@beabee/core/utils/email';
 import { batchSelect, batchUpdate } from '@beabee/core/utils/rules';
 
 import { TransformPlainToInstance } from 'class-transformer';
-import { Request } from 'express';
 import { In, SelectQueryBuilder } from 'typeorm';
 
 import {
@@ -28,10 +27,7 @@ import {
 import { BaseContactTransformer } from '#api/transformers/BaseContactTransformer';
 import ContactProfileTransformer from '#api/transformers/ContactProfileTransformer';
 import ContactRoleTransformer from '#api/transformers/ContactRoleTransformer';
-import {
-  assertCanChangeCredentials,
-  assertOwnCredentialChange,
-} from '#api/utils/auth';
+import { assertCanChangeCredentials } from '#api/utils/auth';
 
 import contactTagTransformer from './ContactTagTransformer.js';
 
@@ -228,7 +224,6 @@ class ContactTransformer extends BaseContactTransformer<
    * @throws UnauthorizedError if user lacks permission for profile updates
    */
   async updateOneByContact(
-    req: Request,
     auth: AuthInfo,
     target: Contact,
     data: Partial<UpdateContactDto>
@@ -239,18 +234,8 @@ class ContactTransformer extends BaseContactTransformer<
       );
     }
 
-    const emailChanged =
-      !!data.email && normalizeEmailAddress(data.email) !== target.email;
-    if (data.password || emailChanged) {
+    if (data.password || isNewEmailAddress(target.email, data.email)) {
       assertCanChangeCredentials(auth, target);
-      if (auth.contact?.id === target.id) {
-        await assertOwnCredentialChange(
-          req,
-          target,
-          data.currentPassword,
-          emailChanged
-        );
-      }
     }
 
     if (data.email || data.firstname || data.lastname || data.password) {
@@ -262,10 +247,6 @@ class ContactTransformer extends BaseContactTransformer<
           password: await generatePassword(data.password),
         }),
       });
-    }
-
-    if (data.password) {
-      await ContactsService.endSessions(target, req.sessionID);
     }
 
     if (data.profile) {

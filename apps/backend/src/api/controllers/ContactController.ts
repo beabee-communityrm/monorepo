@@ -18,6 +18,7 @@ import PaymentFlowService from '@beabee/core/services/PaymentFlowService';
 import PaymentService from '@beabee/core/services/PaymentService';
 import { AuthInfo } from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
+import { isNewEmailAddress } from '@beabee/core/utils/email';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
 import { plainToInstance } from 'class-transformer';
@@ -94,6 +95,7 @@ import {
   assertCanChangeCredentials,
   assertFreshOidcLogin,
   assertOidcAuthEnabled,
+  assertOwnCredentialChange,
   assertPasswordAuthEnabled,
 } from '#api/utils/auth';
 
@@ -256,7 +258,27 @@ export class ContactController {
     @TargetUser() target: Contact,
     @PartialBody() data: UpdateContactDto // Should be Partial<UpdateContactDto>
   ): Promise<GetContactDto | undefined> {
-    return await ContactTransformer.updateOneByContact(req, auth, target, data);
+    const emailChanged = isNewEmailAddress(target.email, data.email);
+    if ((data.password || emailChanged) && auth.contact?.id === target.id) {
+      await assertOwnCredentialChange(
+        req,
+        target,
+        data.currentPassword,
+        emailChanged
+      );
+    }
+
+    const contact = await ContactTransformer.updateOneByContact(
+      auth,
+      target,
+      data
+    );
+
+    if (data.password) {
+      await ContactsService.endSessions(target, req.sessionID);
+    }
+
+    return contact;
   }
 
   @Delete('/:id')

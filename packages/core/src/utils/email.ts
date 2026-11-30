@@ -12,6 +12,20 @@ export function normalizeEmailAddress(email: string): string {
 }
 
 /**
+ * Whether an email address sent for a contact differs from the one they have
+ *
+ * @param current The contact's current, normalised email address
+ * @param email The email address sent, if any
+ * @returns True if an email address was sent and it differs once normalised
+ */
+export function isNewEmailAddress(
+  current: string,
+  email: string | undefined
+): boolean {
+  return !!email && normalizeEmailAddress(email) !== current;
+}
+
+/**
  * Extract the domain part of an email address (the part after the @).
  *
  * @param email The email address
