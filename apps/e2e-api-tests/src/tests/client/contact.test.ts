@@ -309,7 +309,7 @@ describe('Contact API', () => {
     });
   });
 
-  describe('own email address and password', () => {
+  describe('own password', () => {
     const contactIds: string[] = [];
 
     async function createContact(
@@ -349,27 +349,6 @@ describe('Contact API', () => {
         currentPassword: password,
       });
       expect(res.status).toBe(200);
-    });
-
-    it('needs the current password to change the email address', async () => {
-      const contact = await createContact();
-      const cookie = await login(contact.email);
-      const email = `changed-${contact.email}`;
-
-      for (const currentPassword of [undefined, 'wrongPassword123!']) {
-        const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
-          email,
-          currentPassword,
-        });
-        expect(res.status).toBe(401);
-      }
-
-      const res = await sessionFetch(cookie, 'PATCH', '/contact/me', {
-        email,
-        currentPassword: password,
-      });
-      expect(res.status).toBe(200);
-      expect((await contactClient.get(contact.id)).email).toBe(email);
     });
 
     it('needs no current password to change the name', async () => {

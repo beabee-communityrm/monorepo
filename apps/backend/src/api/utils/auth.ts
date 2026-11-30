@@ -37,35 +37,27 @@ export function assertCanChangeCredentials(
 }
 
 /**
- * Changing your own email address or password needs your current password,
- * unless you have none yet. Under OIDC Login only the email address can
- * change here, and that needs a fresh login at the IdP.
- * @param req The request
+ * Setting your own password needs your current one, unless you have none
+ * yet. OIDC Login has no local password, so there is nothing to check.
  * @param contact The caller's own contact
  * @param currentPassword The current password the caller sent
- * @param emailChanged Whether the email address changes
  */
-export async function assertOwnCredentialChange(
-  req: Request,
+export async function assertCurrentPassword(
   contact: Contact,
-  currentPassword: string | undefined,
-  emailChanged: boolean
+  currentPassword: string | undefined
 ): Promise<void> {
-  if (isOidcEnabled()) {
-    if (emailChanged) {
-      assertFreshOidcLogin(req);
-    }
-  } else if (contact.password.hash) {
-    if (!currentPassword) {
-      throw new UnauthorizedError(LOGIN_CODES.LOGIN_FAILED);
-    }
-    const code = await isValidPassword(contact.password, currentPassword);
-    if (code !== LOGIN_CODES.LOGGED_IN) {
-      await ContactsService.incrementPasswordTries(contact);
-      throw new UnauthorizedError(code);
-    }
-    await ContactsService.resetPasswordTries(contact);
+  if (isOidcEnabled() || !contact.password.hash) {
+    return;
   }
+  if (!currentPassword) {
+    throw new UnauthorizedError(LOGIN_CODES.LOGIN_FAILED);
+  }
+  const code = await isValidPassword(contact.password, currentPassword);
+  if (code !== LOGIN_CODES.LOGGED_IN) {
+    await ContactsService.incrementPasswordTries(contact);
+    throw new UnauthorizedError(code);
+  }
+  await ContactsService.resetPasswordTries(contact);
 }
 
 /** The browser-facing OIDC routes don't exist on Local Login instances */

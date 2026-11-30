@@ -6,7 +6,7 @@ import type {
 
 export interface UpdateContactData extends Partial<ContactData> {
   password?: string;
-  /** Needed to change your own email address or password */
+  /** Needed to change your own password */
   currentPassword?: string;
   profile?: UpdateContactProfileData;
   newsletter?: UpdateContactNewsletterData;

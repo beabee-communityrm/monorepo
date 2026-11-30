@@ -194,7 +194,7 @@ export class UpdateContactDto extends BaseContactDto {
   @Validate(IsPassword)
   password?: string;
 
-  /** Needed to change your own email address or password */
+  /** Needed to change your own password */
   @IsOptional()
   @IsString()
   currentPassword?: string;

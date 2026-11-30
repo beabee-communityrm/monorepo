@@ -2,9 +2,6 @@
   <AppApiForm
     :button-text="t('form.saveChanges')"
     :success-text="t('form.updated')"
-    :error-text="{
-      [LOGIN_CODES.LOGIN_FAILED]: t('form.errors.currentPassword.invalid'),
-    }"
     @submit="handleSubmit"
   >
     <AppHeading>{{ t('accountPage.contactInformation') }}</AppHeading>
@@ -15,17 +12,6 @@
       v-model:last-name="data.lastName"
       :optional-names="isAdmin"
     />
-
-    <div v-if="needsCurrentPassword" class="mb-3">
-      <AppInput
-        v-model="data.currentPassword"
-        type="password"
-        name="currentPassword"
-        autocomplete="current-password"
-        required
-        :label="t('form.currentPassword')"
-      />
-    </div>
 
     <div class="mb-3">
       <AppInput
@@ -122,22 +108,15 @@
   </AppApiForm>
 </template>
 <script lang="ts" setup>
-import {
-  GetContactWith,
-  LOGIN_CODES,
-  NewsletterStatus,
-} from '@beabee/beabee-common';
-import { UnauthorizedError } from '@beabee/client';
+import { GetContactWith, NewsletterStatus } from '@beabee/beabee-common';
 import { AppAddress, AppInput } from '@beabee/vue';
 import { AppCheckbox, AppNotification, AppRadioGroup } from '@beabee/vue';
 import { AppHeading } from '@beabee/vue';
 
 import { computed, reactive, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
 
 import AppApiForm from '#components/forms/AppApiForm.vue';
-import { generalContent } from '#store';
 import { client } from '#utils/api';
 
 import ContactBasicFields from './ContactBasicFields.vue';
@@ -148,8 +127,6 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
 
 const isAdmin = computed(() => props.id !== 'me');
 
@@ -157,9 +134,6 @@ const accountContent = await client.content.get('join/setup');
 const joinContent = await client.content.get('join');
 
 const currentNewsletterStatus = ref(NewsletterStatus.None);
-const savedEmail = ref('');
-// Only set on your own contact
-const hasPassword = ref(false);
 
 const data = reactive({
   emailAddress: '',
@@ -175,15 +149,7 @@ const data = reactive({
   country: '',
   organisation: '',
   vatNumber: '',
-  currentPassword: '',
 });
-
-const needsCurrentPassword = computed(
-  () =>
-    hasPassword.value &&
-    !generalContent.value.oidcEnabled &&
-    data.emailAddress.trim().toLowerCase() !== savedEmail.value
-);
 
 watch(
   toRef(props, 'id'),
@@ -194,9 +160,6 @@ watch(
     ]);
 
     data.emailAddress = contact.email;
-    savedEmail.value = contact.email;
-    hasPassword.value = !!contact.hasPassword;
-    data.currentPassword = '';
     data.firstName = contact.firstname;
     data.lastName = contact.lastname;
     data.telephone = contact.profile.telephone;
@@ -213,14 +176,6 @@ watch(
     data.cityOrTown = address?.city || '';
     data.postCode = address?.postcode || '';
     data.country = address?.country || '';
-
-    // Back from the fresh login: finish the email change confirmed before it
-    const changeEmail = route.query.changeEmail;
-    if (typeof changeEmail === 'string') {
-      router.replace({ query: { ...route.query, changeEmail: undefined } });
-      await client.contact.update(id, { email: changeEmail });
-      data.emailAddress = savedEmail.value = changeEmail.trim().toLowerCase();
-    }
   },
   { immediate: true }
 );
@@ -232,42 +187,10 @@ async function handleSubmit() {
       ? NewsletterStatus.Unsubscribed
       : NewsletterStatus.Subscribed);
 
-  try {
-    await updateContact(newNewsletterStatus);
-  } catch (err) {
-    if (
-      err instanceof UnauthorizedError &&
-      err.code === LOGIN_CODES.FRESH_LOGIN_REQUIRED
-    ) {
-      window.location.href = client.auth.getLoginUrl(
-        `${route.path}?changeEmail=${encodeURIComponent(data.emailAddress)}`,
-        undefined,
-        'login'
-      );
-      return;
-    }
-    throw err;
-  }
-
-  savedEmail.value = data.emailAddress.trim().toLowerCase();
-  data.currentPassword = '';
-
-  if (newNewsletterStatus) {
-    currentNewsletterStatus.value = newNewsletterStatus;
-    data.newsletterToggle = false;
-  }
-}
-
-async function updateContact(
-  newNewsletterStatus: NewsletterStatus | false
-): Promise<void> {
   await client.contact.update(props.id, {
     email: data.emailAddress,
     firstname: data.firstName,
     lastname: data.lastName,
-    ...(needsCurrentPassword.value && {
-      currentPassword: data.currentPassword,
-    }),
     // Only update newsletter status if the checkbox was ticked
     ...(newNewsletterStatus && {
       newsletter: { status: newNewsletterStatus },
@@ -288,5 +211,10 @@ async function updateContact(
       organisation: data.organisation,
     },
   });
+
+  if (newNewsletterStatus) {
+    currentNewsletterStatus.value = newNewsletterStatus;
+    data.newsletterToggle = false;
+  }
 }
 </script>

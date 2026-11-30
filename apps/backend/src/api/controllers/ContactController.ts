@@ -18,7 +18,6 @@ import PaymentFlowService from '@beabee/core/services/PaymentFlowService';
 import PaymentService from '@beabee/core/services/PaymentService';
 import { AuthInfo } from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
-import { isNewEmailAddress } from '@beabee/core/utils/email';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
 import { plainToInstance } from 'class-transformer';
@@ -93,9 +92,9 @@ import ContactTransformer from '#api/transformers/ContactTransformer';
 import PaymentTransformer from '#api/transformers/PaymentTransformer';
 import {
   assertCanChangeCredentials,
+  assertCurrentPassword,
   assertFreshOidcLogin,
   assertOidcAuthEnabled,
-  assertOwnCredentialChange,
   assertPasswordAuthEnabled,
 } from '#api/utils/auth';
 
@@ -258,14 +257,8 @@ export class ContactController {
     @TargetUser() target: Contact,
     @PartialBody() data: UpdateContactDto // Should be Partial<UpdateContactDto>
   ): Promise<GetContactDto | undefined> {
-    const emailChanged = isNewEmailAddress(target.email, data.email);
-    if ((data.password || emailChanged) && auth.contact?.id === target.id) {
-      await assertOwnCredentialChange(
-        req,
-        target,
-        data.currentPassword,
-        emailChanged
-      );
+    if (data.password && auth.contact?.id === target.id) {
+      await assertCurrentPassword(target, data.currentPassword);
     }
 
     const contact = await ContactTransformer.updateOneByContact(

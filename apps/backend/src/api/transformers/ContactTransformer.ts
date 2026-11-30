@@ -10,7 +10,7 @@ import PaymentService from '@beabee/core/services/PaymentService';
 import { AuthInfo } from '@beabee/core/type';
 import { QueryDeepPartialEntity } from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
-import { isNewEmailAddress } from '@beabee/core/utils/email';
+import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { batchSelect, batchUpdate } from '@beabee/core/utils/rules';
 
 import { TransformPlainToInstance } from 'class-transformer';
@@ -234,7 +234,10 @@ class ContactTransformer extends BaseContactTransformer<
       );
     }
 
-    if (data.password || isNewEmailAddress(target.email, data.email)) {
+    if (
+      data.password ||
+      (data.email && normalizeEmailAddress(data.email) !== target.email)
+    ) {
       assertCanChangeCredentials(auth, target);
     }
 
