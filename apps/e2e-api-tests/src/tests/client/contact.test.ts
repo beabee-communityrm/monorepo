@@ -1,9 +1,10 @@
 import {
   CONTACT_MFA_TYPE,
   GetContactWith,
+  type RoleType,
   RoleTypeData,
 } from '@beabee/beabee-common';
-import { ApiError, ContactClient } from '@beabee/client';
+import { ApiError, BeabeeClient, ContactClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { Secret, TOTP } from 'otpauth';
@@ -274,6 +275,37 @@ describe('Contact API', () => {
       );
       expect(res.status).toBe(200);
       expect((await contactClient.get(adminId)).email).toBe(email);
+    });
+
+    it('an admin cannot grant superadmin when creating a contact', async () => {
+      const contact = (role: RoleType) => ({
+        email: `test-cred-${role}-${Date.now()}@example.com`,
+        firstname: 'Test',
+        lastname: 'Credentials',
+        roles: [{ role, dateAdded: new Date(), dateExpires: null }],
+      });
+
+      await expect(
+        contactClient.create(contact('superadmin'))
+      ).rejects.toMatchObject({ httpCode: 401 });
+
+      const admin = await contactClient.create(contact('admin'));
+      contactIds.push(admin.id);
+      expect(admin.activeRoles).toContain('admin');
+    });
+
+    it('an admin needs a token to delete their own MFA by ID', async () => {
+      const ownClient = new BeabeeClient({
+        host: api.host,
+        path: api.path,
+        token: testUser.apiKey,
+        headers: { 'x-contact-id': adminId },
+      });
+
+      await expect(
+        ownClient.contact.mfa.delete(adminId, { type: CONTACT_MFA_TYPE.TOTP })
+      ).rejects.toMatchObject({ httpCode: 400 });
+      expect(await contactClient.mfa.get(adminId)).toBeTruthy();
     });
   });
 });

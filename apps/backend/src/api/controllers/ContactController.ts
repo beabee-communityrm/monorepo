@@ -112,6 +112,13 @@ export class ContactController {
       );
     }
 
+    if (
+      data.roles?.some((role) => role.role === 'superadmin') &&
+      !auth.roles.includes('superadmin')
+    ) {
+      throw new UnauthorizedError();
+    }
+
     const contact = await ContactsService.createContact(
       {
         email: data.email,
@@ -331,8 +338,8 @@ export class ContactController {
 
   /**
    * Remove one of a contact's login methods at the identity provider.
-   * Members need a fresh login there first; admins act on other contacts
-   * directly, as with MFA.
+   * Your own contact needs a fresh login there first; admins act on other
+   * contacts directly, as with MFA.
    * @param target The target contact
    */
   @OnUndefined(204)
@@ -341,11 +348,11 @@ export class ContactController {
     @Req() req: Request,
     @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    @Params() { id, methodId }: ContactAuthMethodParams
+    @Params() { methodId }: ContactAuthMethodParams
   ): Promise<void> {
     assertOidcAuthEnabled();
     assertCanChangeCredentials(auth, target);
-    if (id === 'me') {
+    if (target.id === auth.contact?.id) {
       assertFreshOidcLogin(req);
     }
     await IdpService.removeAuthMethod(target, methodId);
@@ -385,19 +392,17 @@ export class ContactController {
    * Delete contact multi factor authentication
    * @param target The target contact
    * @param data The data to delete the contact multi factor authentication
-   * @param id The contact id
    */
   @OnUndefined(201)
   @Delete('/:id/mfa')
   async deleteContactMfa(
     @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    @Body() data: DeleteContactMfaDto,
-    @Params() { id }: { id: string }
+    @Body() data: DeleteContactMfaDto
   ): Promise<void> {
     assertPasswordAuthEnabled();
     assertCanChangeCredentials(auth, target);
-    if (id === 'me') {
+    if (target.id === auth.contact?.id) {
       if (!data.token) {
         throw new BadRequestError('Token is required to delete own MFA');
       }
