@@ -1,14 +1,15 @@
 import { IsEmail, IsOptional, IsString, Validate } from 'class-validator';
 
 import IsPassword from '#api/validators/IsPassword';
-import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 
 export class CreateResetPasswordDto {
   @IsEmail()
   email!: string;
 
-  @IsTrustedUrl()
-  resetUrl!: string;
+  /** Accepted for older clients, not used */
+  @IsOptional()
+  @IsString()
+  resetUrl?: string;
 }
 
 export class UpdateResetPasswordDto {
