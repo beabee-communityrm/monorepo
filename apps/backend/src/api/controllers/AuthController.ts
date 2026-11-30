@@ -86,9 +86,10 @@ export class AuthController {
   @OnUndefined(204)
   @Post('/login')
   @UseBefore(
+    // 10 logins per minute per IP
     RateLimit({
-      guest: { points: 10, duration: 60 }, // 10 logins per minute per IP
-      user: { points: 10, duration: 60 },
+      guest: { points: 10, duration: 60, keyPrefix: 'login' },
+      user: { points: 10, duration: 60, keyPrefix: 'login' },
     })
   )
   async login(

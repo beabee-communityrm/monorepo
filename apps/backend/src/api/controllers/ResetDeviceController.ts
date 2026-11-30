@@ -25,9 +25,10 @@ export class ResetDeviceController {
   @OnUndefined(204)
   @Post()
   @UseBefore(
+    // 5 resets per minute per IP
     RateLimit({
-      guest: { points: 5, duration: 60 }, // 5 resets per minute per IP
-      user: { points: 5, duration: 60 },
+      guest: { points: 5, duration: 60, keyPrefix: 'reset-device' },
+      user: { points: 5, duration: 60, keyPrefix: 'reset-device' },
     })
   )
   async create(@Body() data: CreateResetDeviceDto): Promise<void> {
@@ -38,9 +39,10 @@ export class ResetDeviceController {
   @OnUndefined(204)
   @Put('/:id')
   @UseBefore(
+    // 10 attempts per minute per IP
     RateLimit({
-      guest: { points: 10, duration: 60 }, // 10 attempts per minute per IP
-      user: { points: 10, duration: 60 },
+      guest: { points: 10, duration: 60, keyPrefix: 'reset-device-done' },
+      user: { points: 10, duration: 60, keyPrefix: 'reset-device-done' },
     })
   )
   async complete(

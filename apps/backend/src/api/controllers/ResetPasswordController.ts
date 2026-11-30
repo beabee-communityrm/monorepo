@@ -26,9 +26,10 @@ export class ResetPasswordController {
   @OnUndefined(204)
   @Post()
   @UseBefore(
+    // 5 resets per minute per IP
     RateLimit({
-      guest: { points: 5, duration: 60 }, // 5 resets per minute per IP
-      user: { points: 5, duration: 60 },
+      guest: { points: 5, duration: 60, keyPrefix: 'reset-pw' },
+      user: { points: 5, duration: 60, keyPrefix: 'reset-pw' },
     })
   )
   async create(@Body() data: CreateResetPasswordDto): Promise<void> {
@@ -39,17 +40,18 @@ export class ResetPasswordController {
   @OnUndefined(204)
   @Put('/:id')
   @UseBefore(
+    // 10 attempts per minute per IP
     RateLimit({
-      guest: { points: 10, duration: 60 }, // 10 attempts per minute per IP
-      user: { points: 10, duration: 60 },
+      guest: { points: 10, duration: 60, keyPrefix: 'reset-pw-done' },
+      user: { points: 10, duration: 60, keyPrefix: 'reset-pw-done' },
     }),
     // 5 attempts per 15 minutes per reset link, from any address
     RateLimit(
       {
-        guest: { points: 5, duration: 15 * 60 },
-        user: { points: 5, duration: 15 * 60 },
+        guest: { points: 5, duration: 15 * 60, keyPrefix: 'reset-pw-link' },
+        user: { points: 5, duration: 15 * 60, keyPrefix: 'reset-pw-link' },
       },
-      (req) => String(req.params.id)
+      { key: (req) => String(req.params.id) }
     )
   )
   async complete(

@@ -398,10 +398,17 @@ export class ContactController {
   @OnUndefined(201)
   @Delete('/:id/mfa')
   @UseBefore(
-    RateLimit({
-      guest: { points: 5, duration: 15 * 60 }, // 5 removals per 15 minutes
-      user: { points: 5, duration: 15 * 60 },
-    })
+    // 5 removals of your own MFA per 15 minutes; only those check a code
+    RateLimit(
+      {
+        guest: { points: 5, duration: 15 * 60, keyPrefix: 'mfa-delete' },
+        user: { points: 5, duration: 15 * 60, keyPrefix: 'mfa-delete' },
+      },
+      {
+        when: (req) =>
+          req.params.id === 'me' || req.params.id === req.auth?.contact?.id,
+      }
+    )
   )
   async deleteContactMfa(
     @CurrentAuth({ required: true }) auth: AuthInfo,
