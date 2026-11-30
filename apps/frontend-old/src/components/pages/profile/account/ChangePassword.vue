@@ -79,7 +79,6 @@ const saved = ref(false);
 const password = ref('');
 const confirmPassword = ref('');
 const currentPassword = ref('');
-// A snapshot, as a failed attempt answers 401, which clears currentUser
 const hasPassword = ref(!!currentUser.value?.hasPassword);
 
 async function handleFormSubmit() {

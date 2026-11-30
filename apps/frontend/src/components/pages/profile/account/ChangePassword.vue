@@ -114,7 +114,6 @@ const state = reactive({
   password: '',
   confirmPassword: '',
 });
-// A snapshot, as a failed attempt answers 401, which clears currentUser
 const hasPassword = ref(!!currentUser.value?.hasPassword);
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
