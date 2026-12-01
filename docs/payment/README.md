@@ -31,7 +31,13 @@ contact saved one, a payment method. Every manual contributor has a manual
 account, and nobody else does. It holds the reference and the source an admin
 can enter; both are optional. An account at a payment provider needs no
 contribution: a contact who gave a one-time donation has an account and
-nothing else. At most one of a contact's accounts has a saved payment method.
+nothing else.
+
+An account at a payment provider also records the kind of payment method
+saved with it, such as card or direct debit. At most one of a contact's
+accounts has one, which the database enforces: saving a payment method with
+one provider clears the kind from any other account. The kind stays when the
+payment method itself is removed, as it is on cancelling.
 
 **Contribution.** The amount is stored per month. The period is monthly or
 annually; an annual contribution is charged twelve times the monthly amount

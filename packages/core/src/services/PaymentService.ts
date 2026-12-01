@@ -5,8 +5,11 @@ import {
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
+  PaymentMethod,
   PaymentSource,
 } from '@beabee/beabee-common';
+
+import { Not } from 'typeorm';
 
 import { getRepository, runTransaction } from '#database';
 import { CantUpdateContributionError } from '#errors/index';
@@ -137,14 +140,42 @@ class PaymentService {
   async updateAccount(
     contact: Contact,
     provider: PaymentProviderName,
-    updates: Partial<
-      Pick<ContactPaymentAccount, 'customerId' | 'mandateId' | 'method'>
-    >
+    updates: Partial<Pick<ContactPaymentAccount, 'customerId' | 'mandateId'>>
   ): Promise<void> {
     await getRepository(ContactPaymentAccount).save({
       contactId: contact.id,
       provider,
       ...updates,
+    });
+  }
+
+  /**
+   * Make an account the one that holds the contact's payment method. Only one
+   * account per contact can, so every other account loses its method first
+   *
+   * @param contact The contact
+   * @param provider The provider of the account
+   * @param method The kind of payment method
+   * @param updates Other updates to apply to the account
+   */
+  async setAccountMethod(
+    contact: Contact,
+    provider: PaymentProviderName,
+    method: PaymentMethod,
+    updates: Partial<
+      Pick<ContactPaymentAccount, 'customerId' | 'mandateId'>
+    > = {}
+  ): Promise<void> {
+    await runTransaction(async (em) => {
+      await em
+        .getRepository(ContactPaymentAccount)
+        .update(
+          { contactId: contact.id, provider: Not(provider) },
+          { method: null }
+        );
+      await em
+        .getRepository(ContactPaymentAccount)
+        .save({ contactId: contact.id, provider, method, ...updates });
     });
   }
 
@@ -241,15 +272,13 @@ class PaymentService {
       });
       await current.cancelContribution(false);
 
-      // The old account stays as the contact's identity at that provider
-      if (oldAccount && oldAccount !== account) {
-        await this.updateAccount(contact, oldAccount.provider, {
-          method: null,
-        });
-      }
+      // The old account stays as the contact's identity at that provider,
+      // without its method
+      await this.setAccountMethod(contact, newProvider, newMethod, {
+        mandateId: null,
+      });
       account.method = newMethod;
       account.mandateId = null;
-      await getRepository(ContactPaymentAccount).save(account);
 
       // Clear the old payment data, the new provider now collects a
       // contribution that a provider collected before

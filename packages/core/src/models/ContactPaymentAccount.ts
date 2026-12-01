@@ -1,6 +1,6 @@
 import { PaymentMethod } from '@beabee/beabee-common';
 
-import { Column, Entity, ManyToOne, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, PrimaryColumn } from 'typeorm';
 
 import type { PaymentProviderName } from '#type/payment-provider-name';
 
@@ -8,6 +8,7 @@ import { type Contact } from './index.js';
 
 /** A contact's identity at one payment provider */
 @Entity()
+@Index(['contactId'], { unique: true, where: '"method" IS NOT NULL' })
 export class ContactPaymentAccount {
   @PrimaryColumn()
   contactId!: string;
@@ -25,7 +26,11 @@ export class ContactPaymentAccount {
   @Column({ type: String, nullable: true })
   mandateId!: string | null;
 
-  /** Only one of a contact's accounts has a saved payment method */
+  /**
+   * The kind of payment method saved with this account. Only one of a
+   * contact's accounts has one, the code that picks a contact's provider
+   * relies on it
+   */
   @Column({ type: String, nullable: true })
   method!: PaymentMethod | null;
 }

@@ -73,6 +73,10 @@ export class SplitPaymentAccounts1796042538775 implements MigrationInterface {
     );
 
     await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_26f91e6cc82f45db73c7b38aa2" ON "contact_payment_account" ("contactId") WHERE "method" IS NOT NULL`
+    );
+
+    await queryRunner.query(
       `ALTER TABLE "contact_contribution" ADD "provider" character varying`
     );
     await queryRunner.query(

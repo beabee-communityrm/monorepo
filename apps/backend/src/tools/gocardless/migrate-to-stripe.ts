@@ -138,16 +138,11 @@ runApp(async () => {
         // We do this directly rather than using updatePaymentMethod as it's not
         // meant for updating payment methods that are already associated with
         // the customer in Stripe
-        await PaymentService.updateAccount(
-          contact,
-          PaymentProviderName.GoCardless,
-          { method: null }
-        );
-        await PaymentService.updateAccount(
+        await PaymentService.setAccountMethod(
           contact,
           PaymentProviderName.Stripe,
+          stripeTypeToPaymentMethod(migrationRow.type),
           {
-            method: stripeTypeToPaymentMethod(migrationRow.type),
             customerId: migrationRow.customer_id,
             mandateId: migrationRow.source_id,
           }
