@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   DataSource,
   EntityManager,
@@ -61,13 +62,42 @@ export function createQueryBuilder<Entity extends ObjectLiteral>(
   }
 }
 
+// Twice the longest measured Postgres primary switchover
+const CONNECT_RETRY_MS = 60_000;
+
+const TRANSIENT_ERROR_CODES = [
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+  'ENOTFOUND',
+  '57P03', // cannot_connect_now
+  '57P01', // admin_shutdown
+];
+
+function isTransientError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    TRANSIENT_ERROR_CODES.includes(String(error.code))
+  );
+}
+
 export async function connect(): Promise<void> {
-  try {
-    await dataSource.initialize();
-    log.info('Connected to database');
-  } catch (error) {
-    log.error('Error connecting to database', error);
-    process.exit(1);
+  const deadline = Date.now() + CONNECT_RETRY_MS;
+  for (let delay = 1000; ; delay = Math.min(delay * 2, 10_000)) {
+    try {
+      await dataSource.initialize();
+      log.info('Connected to database');
+      return;
+    } catch (error) {
+      if (!isTransientError(error) || Date.now() + delay > deadline) {
+        log.error('Error connecting to database', error);
+        process.exit(1);
+      }
+      log.warning(`Database unreachable, retrying in ${delay / 1000}s`, error);
+      await sleep(delay);
+    }
   }
 }
 
