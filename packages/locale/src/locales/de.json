@@ -1908,6 +1908,13 @@
     "text": "Text",
     "title": "Überschrift"
   },
+  "matomoConsent": {
+    "accept": "Akzeptieren",
+    "decline": "Ablehnen",
+    "label": "Cookie-Einwilligung",
+    "settings": "Cookie-Einstellungen",
+    "text": "Wir zählen die Besuche auf dieser Website mit Matomo, ohne Cookies. Mit Ihrer Einwilligung verwendet Matomo zusätzlich Cookies, um Ihren Browser bei späteren Besuchen wiederzuerkennen, und verknüpft Ihre Besuche mit Ihrem Konto, wenn Sie eingeloggt sind."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {
