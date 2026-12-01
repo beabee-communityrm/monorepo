@@ -16,6 +16,7 @@ export * from './join-form-data';
 export * from './lazy-query';
 export * from './locale-prop';
 export * from './map';
+export * from './matomo';
 export * from './navigation';
 export * from './notification';
 export * from './paginated';
