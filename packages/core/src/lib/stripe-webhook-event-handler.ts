@@ -331,6 +331,7 @@ export class StripeWebhookEventHandler {
     invoice: Stripe.Invoice
   ): Promise<void> {
     const contribution = await this.getContributionFromInvoice(invoice);
+    if (!contribution) return;
 
     const intent =
       typeof invoice.payment_intent === 'string'
@@ -347,13 +348,13 @@ export class StripeWebhookEventHandler {
 
     await ActivityService.addEvent({
       eventType: ActivityEventType.ContactPaymentFailed,
-      targetId: contribution?.contact.id || null,
+      targetId: contribution.contact.id,
       metadata: { paymentId: invoice.id },
     });
 
     // For now only handle one-time payment invoices
     // TODO: Consider handling subscription invoices too
-    if (!isOneTimePaymentInvoice(invoice) || !contribution) {
+    if (!isOneTimePaymentInvoice(invoice)) {
       return;
     }
 
