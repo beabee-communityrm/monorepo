@@ -19,9 +19,10 @@ PATH=/usr/local/bin:/usr/bin:/bin
 # Health check every 15 minutes at :05/:20/:35/:50 (kept off the sync minutes)
 5-59/15 * * * * su node -c 'cron-run health yarn backend-cli health all --notify --actor cron' > /proc/1/fd/1 2>&1
 
-# Hourly cron jobs
-10 * * * * su node -c 'cron-run newsletter-active-member-tag yarn backend-cli sync newsletter-service active-member-tag --since PT1H10M --danger --actor cron' > /proc/1/fd/1 2>&1
-25 * * * * su node -c 'cron-run newsletter-reconcile yarn backend-cli sync newsletter-service reconcile --report --since PT1H10M --fix status groups --danger --actor cron' > /proc/1/fd/1 2>&1
+# Hourly cron jobs. The --since windows span three runs, so a run also covers
+# up to two runs before it that failed or never started.
+10 * * * * su node -c 'cron-run newsletter-active-member-tag yarn backend-cli sync newsletter-service active-member-tag --since PT3H10M --danger --actor cron' > /proc/1/fd/1 2>&1
+25 * * * * su node -c 'cron-run newsletter-reconcile yarn backend-cli sync newsletter-service reconcile --report --since PT3H10M --fix status groups --danger --actor cron' > /proc/1/fd/1 2>&1
 40 * * * * su node -c 'cron-run newsletter-refresh-cached-groups yarn backend-cli sync newsletter-service refresh-cached-groups --danger --actor cron' > /proc/1/fd/1 2>&1
 
 # Daily cron jobs

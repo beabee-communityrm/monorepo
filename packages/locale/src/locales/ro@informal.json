@@ -1570,6 +1570,7 @@
     },
     "cityOrTown": "",
     "country": "",
+    "currentPassword": "Parola actuală",
     "deliveryOptIn": "",
     "description": "",
     "email": "E-mail",
@@ -1619,6 +1620,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "Parola actuală este incorectă"
       },
       "description": {
         "maxLength": "",

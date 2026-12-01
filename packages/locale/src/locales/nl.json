@@ -1573,6 +1573,7 @@
     },
     "cityOrTown": "Stad",
     "country": "",
+    "currentPassword": "Huidig wachtwoord",
     "deliveryOptIn": "Opt-in levering",
     "description": "Beschrijving",
     "email": "E-mail",
@@ -1622,6 +1623,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "Het huidige wachtwoord is onjuist"
       },
       "description": {
         "maxLength": "",

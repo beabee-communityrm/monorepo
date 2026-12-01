@@ -1571,6 +1571,7 @@
     },
     "cityOrTown": "Ort",
     "country": "Land",
+    "currentPassword": "Aktuelles Passwort",
     "deliveryOptIn": "Einverständnis zur Postsendung",
     "description": "Bezeichnung",
     "email": "E-Mail",
@@ -1620,6 +1621,9 @@
       },
       "country": {
         "required": "Land benötigt"
+      },
+      "currentPassword": {
+        "invalid": "Das aktuelle Passwort ist falsch"
       },
       "description": {
         "maxLength": "Die maximale Länge von {max} Zeichen wurde überschritten",

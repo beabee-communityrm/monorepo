@@ -1570,6 +1570,7 @@
     },
     "cityOrTown": "City/Town",
     "country": "Country",
+    "currentPassword": "Current password",
     "deliveryOptIn": "Delivery opt-in",
     "description": "Description",
     "email": "Email",
@@ -1619,6 +1620,9 @@
       },
       "country": {
         "required": "Country is required"
+      },
+      "currentPassword": {
+        "invalid": "The current password is incorrect"
       },
       "description": {
         "maxLength": "Maximum length of {max} characters exceeded",

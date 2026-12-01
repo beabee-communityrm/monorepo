@@ -1571,6 +1571,7 @@
     },
     "cityOrTown": "Ciudad/Localidad",
     "country": "",
+    "currentPassword": "Contraseña actual",
     "deliveryOptIn": "Aceptar envíos",
     "description": "Descripción",
     "email": "Correo electrónico",
@@ -1620,6 +1621,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "La contraseña actual no es correcta"
       },
       "description": {
         "maxLength": "Se ha superado la longitud máxima de {max} caracteres",

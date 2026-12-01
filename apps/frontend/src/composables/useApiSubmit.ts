@@ -10,6 +10,8 @@ export interface UseApiSubmitOptions {
    * success notification entirely.
    */
   successMessage?: () => string;
+  /** Error messages for API error codes, passed to `extractErrorText` */
+  errorMessages?: () => Record<string, string>;
 }
 
 /**
@@ -31,7 +33,7 @@ export function useApiSubmit(
       }
     } catch (err) {
       addNotification({
-        title: extractErrorText(err),
+        title: extractErrorText(err, opts.errorMessages?.()),
         variant: 'error',
       });
     }
