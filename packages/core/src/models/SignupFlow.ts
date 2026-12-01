@@ -47,7 +47,7 @@ export class SignupFlow {
   @ManyToOne('Contact', { nullable: true })
   contact!: Contact | null;
 
-  /** When the flow was finalized; null on a finalized flow means long ago */
+  /** When the flow's email address was first confirmed */
   @Column({ type: Date, nullable: true })
   confirmedAt!: Date | null;
 

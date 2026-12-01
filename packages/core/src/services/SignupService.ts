@@ -194,11 +194,32 @@ class SignupService {
       );
     }
   }
+
   /**
-   * Finalizes a signup flow after email confirmation, creating the contact
+   * Confirms the email address of a signup flow, finalizing the flow if a
+   * payment hasn't already. The first confirmation sets the time from which
+   * the confirmation link logs in.
+   * @param signupFlowId - The ID of the signup flow to confirm
+   * @returns The finalized signup, see `finalizeSignup`
+   */
+  async confirmSignup(
+    signupFlowId: string
+  ): ReturnType<SignupService['finalizeSignup']> {
+    const finalized = await this.finalizeSignup(signupFlowId);
+    if (!finalized || finalized.confirmedAt) {
+      return finalized;
+    }
+
+    const confirmedAt = new Date();
+    await getRepository(SignupFlow).update(signupFlowId, { confirmedAt });
+    return { ...finalized, confirmedAt };
+  }
+
+  /**
+   * Finalizes a signup flow, creating the contact
    * @param signupFlowId - The ID of the signup flow to finalize
-   * @returns The created contact, where to send them next, when the flow
-   * was finalized and whether confirming logs the contact in
+   * @returns The created contact, where to send them next, when the email
+   * address was confirmed and whether confirming logs the contact in
    */
   async finalizeSignup(signupFlowId: string): Promise<
     | {
@@ -346,17 +367,15 @@ class SignupService {
       await EmailService.sendTemplateToContact('welcome', contact);
     }
 
-    const confirmedAt = new Date();
     await getRepository(SignupFlow).update(signupFlow.id, {
       contactId: contact.id,
-      confirmedAt,
       loginOnConfirm,
     });
 
     return {
       contact,
       postConfirmUrl: signupFlow.postConfirmUrl,
-      confirmedAt,
+      confirmedAt: null,
       loginOnConfirm,
       ...(clientSecret && { clientSecret }),
     };
