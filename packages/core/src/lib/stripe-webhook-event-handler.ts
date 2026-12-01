@@ -331,6 +331,12 @@ export class StripeWebhookEventHandler {
     invoice: Stripe.Invoice
   ): Promise<void> {
     const contribution = await this.getContributionFromInvoice(invoice);
+    if (!contribution) {
+      log.info(
+        `Ignoring failed payment for invoice ${invoice.id} with unknown customer`
+      );
+      return;
+    }
 
     const intent =
       typeof invoice.payment_intent === 'string'
@@ -347,7 +353,7 @@ export class StripeWebhookEventHandler {
 
     await ActivityService.addEvent({
       eventType: ActivityEventType.ContactPaymentFailed,
-      targetId: contribution?.contact.id || null,
+      targetId: contribution.contact.id,
       metadata: { paymentId: invoice.id },
     });
 
@@ -357,20 +363,22 @@ export class StripeWebhookEventHandler {
       return;
     }
 
+    // The event holds the invoice as it was when the event was created, so a
+    // redelivered or second failure event would still see it as open
+    const { status } = await stripe.invoices.retrieve(invoice.id);
+
     // At the moment just marks as uncollectible straight away and therefore
     // cancels any retry schedule. This could change in the future if it is
     // supported
-    if (invoice.status !== 'uncollectible') {
+    if (status === 'open') {
       log.info(`Marking invoice ${invoice.id} as uncollectible `);
       await stripe.invoices.markUncollectible(invoice.id);
 
-      if (contribution) {
-        await EmailService.sendTemplateToContact(
-          'one-time-donation-failed',
-          contribution.contact,
-          { amount: invoice.total / 100 }
-        );
-      }
+      await EmailService.sendTemplateToContact(
+        'one-time-donation-failed',
+        contribution.contact,
+        { amount: invoice.total / 100 }
+      );
     }
   }
 
@@ -391,7 +399,7 @@ export class StripeWebhookEventHandler {
         metadata: null,
       });
     } else {
-      log.info('Ignoring invoice with unknown customer ' + invoice.id);
+      log.info(`Ignoring voided invoice ${invoice.id} with unknown customer`);
     }
   }
 
@@ -413,7 +421,9 @@ export class StripeWebhookEventHandler {
         metadata: { paymentId: invoice.id },
       });
     } else {
-      log.info('Ignoring invoice with unknown customer ' + invoice.id);
+      log.info(
+        `Ignoring uncollectible invoice ${invoice.id} with unknown customer`
+      );
     }
   }
 
