@@ -51,7 +51,7 @@
     "date-fns": "^4.4.0",
     "express": "^5.3.0",
     "express-session": "^1.19.0",
-    "gocardless-nodejs": "^4.8.2",
+    "gocardless-nodejs": "^11.5.0",
     "jsvat-next": "^3.0.4",
     "moment": "^2.31.0",
     "passport": "^0.7.0",

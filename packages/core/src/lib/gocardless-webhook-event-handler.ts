@@ -4,7 +4,7 @@ import type { Event } from 'gocardless-nodejs';
 import {
   EventResourceType,
   PaymentStatus,
-} from 'gocardless-nodejs/types/Types.js';
+} from 'gocardless-nodejs/types/Types';
 
 import { getRepository } from '#database';
 import { log as mainLogger } from '#logging';
