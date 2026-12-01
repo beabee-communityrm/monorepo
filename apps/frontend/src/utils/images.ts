@@ -52,17 +52,12 @@ export function svgToDataURL(svgString: string): Promise<string> {
  * @param pngDataUrl
  * @returns image element or ImageBitmap
  */
-export function loadImageFromDataURLToMap(
+export async function loadImageFromDataURLToMap(
   mapInstance: Map,
   pngDataUrl: string
-) {
-  return new Promise<HTMLImageElement | ImageBitmap | null | undefined>(
-    (resolve, reject) => {
-      mapInstance.loadImage(pngDataUrl, (error, image) =>
-        error ? reject(error) : resolve(image)
-      );
-    }
-  );
+): Promise<HTMLImageElement | ImageBitmap> {
+  const { data } = await mapInstance.loadImage(pngDataUrl);
+  return data;
 }
 
 /**

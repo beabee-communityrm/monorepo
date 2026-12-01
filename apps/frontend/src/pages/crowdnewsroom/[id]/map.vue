@@ -198,7 +198,6 @@ import { library } from '@beabee/vue/plugins/icons';
 
 import { faInfoCircle, faPlus, fas } from '@fortawesome/free-solid-svg-icons';
 import { GeocodingControl } from '@maptiler/geocoding-control/maplibregl';
-import '@maptiler/geocoding-control/style.css';
 import {
   type GeoJSONSource,
   type LngLatLike,
@@ -242,7 +241,6 @@ import { AddressFormatter } from '#lib/address.formatter';
 import { currentLocaleConfig } from '#lib/i18n';
 import { isEmbed } from '#store';
 import type {
-  GeocodePickEvent,
   GetCalloutResponseMapDataWithAddress,
   MapClusterFeature,
   MapPointFeature,
@@ -620,27 +618,27 @@ function handleClusterClick(cluster: MapClusterFeature) {
   if (!map.value || !mapSchema) return; // Can't actually happen
 
   const source = map.value.getSource(SOURCE_IDS.RESPONSES) as GeoJSONSource;
-  source.getClusterExpansionZoom(cluster.properties.cluster_id, (err, zoom) => {
-    if (err || zoom == null) {
+  source
+    .getClusterExpansionZoom(cluster.properties.cluster_id)
+    .then((zoom) => {
+      // Maximum zoom level, open first response
+      if (zoom >= mapSchema.maxZoom) {
+        router.push({
+          ...route,
+          hash: HASH_PREFIX + cluster.properties.first_response,
+        });
+        // Zoom to the cluster
+      } else {
+        map.value!.easeTo({
+          center: cluster.geometry.coordinates as LngLatLike,
+          zoom: zoom + 1,
+        });
+      }
+    })
+    .catch((err) => {
       // eslint-disable-next-line no-console
       console.error('Failed to get cluster expansion zoom:', err);
-      return;
-    }
-
-    // Maximum zoom level, open first response
-    if (zoom >= mapSchema.maxZoom) {
-      router.push({
-        ...route,
-        hash: HASH_PREFIX + cluster.properties.first_response,
-      });
-      // Zoom to the cluster
-    } else {
-      map.value!.easeTo({
-        center: cluster.geometry.coordinates as LngLatLike,
-        zoom: zoom + 1,
-      });
-    }
-  });
+    });
 }
 
 /**
@@ -723,10 +721,7 @@ async function handleLoad({ map: mapInstance }: { map: Map }) {
     watch(
       () => currentLocaleConfig.value.baseLocale,
       (newLocale) => {
-        geocodeControl.setOptions({
-          apiKey: env.maptilerKey, // Incorrect type means we have to pass this again
-          language: newLocale,
-        });
+        geocodeControl.setOptions({ language: newLocale });
       }
     );
 
@@ -734,10 +729,9 @@ async function handleLoad({ map: mapInstance }: { map: Map }) {
      * Handle the pick event from the geocoding control
      * The pick event is triggered when the user clicks on a address in the search results
      */
-    geocodeControl.addEventListener('pick', (e: Event) => {
-      const event = e as GeocodePickEvent;
-      geocodeLocation.value = event.detail
-        ? [event.detail.center[0], event.detail.center[1]]
+    geocodeControl.on('pick', ({ feature }) => {
+      geocodeLocation.value = feature
+        ? [feature.center[0], feature.center[1]]
         : undefined;
     });
 
