@@ -214,6 +214,27 @@ class SignupService {
   }
 
   /**
+   * Confirms the email address of a signup flow, finalizing the flow if a
+   * payment hasn't already. The first confirmation sets the time from which
+   * the confirmation link logs in.
+   * @param signupFlowId - The ID of the signup flow to confirm
+   * @returns The finalized signup, or nothing if its payment flow is being
+   * completed elsewhere
+   */
+  async confirmSignup(
+    signupFlowId: string
+  ): Promise<FinalizedSignup | undefined> {
+    const finalized = await this.finalizeSignup(signupFlowId);
+    if (!finalized || finalized.confirmedAt) {
+      return finalized;
+    }
+
+    const confirmedAt = new Date();
+    await getRepository(SignupFlow).update(signupFlowId, { confirmedAt });
+    return { ...finalized, confirmedAt };
+  }
+
+  /**
    * Finalizes a signup flow: completes its payment flow and creates the
    * contact, or attaches the signup to the contact that has the email address
    * @param signupFlowId - The ID of the signup flow to finalize
@@ -300,17 +321,15 @@ class SignupService {
       await EmailService.sendTemplateToContact('welcome', contact);
     }
 
-    const confirmedAt = new Date();
     await getRepository(SignupFlow).update(signupFlow.id, {
       contactId: contact.id,
-      confirmedAt,
       loginOnConfirm,
     });
 
     return {
       contact,
       postConfirmUrl: signupFlow.postConfirmUrl,
-      confirmedAt,
+      confirmedAt: null,
       loginOnConfirm,
       ...(clientSecret && { clientSecret }),
     };
