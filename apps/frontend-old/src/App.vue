@@ -1,4 +1,6 @@
 <template>
+  <TheMatomoConsent />
+
   <LayoutApp />
 
   <AppNotificationContainer
@@ -9,6 +11,7 @@
 <script lang="ts" setup>
 import { AppNotificationContainer } from '@beabee/vue';
 
+import TheMatomoConsent from './components/TheMatomoConsent.vue';
 import LayoutApp from './layouts/layout-App.vue';
 import { isEmbed } from './store';
 </script>
