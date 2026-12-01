@@ -353,24 +353,26 @@ export class StripeWebhookEventHandler {
 
     // For now only handle one-time payment invoices
     // TODO: Consider handling subscription invoices too
-    if (!isOneTimePaymentInvoice(invoice)) {
+    if (!isOneTimePaymentInvoice(invoice) || !contribution) {
       return;
     }
+
+    // The event holds the invoice as it was when the event was created, so a
+    // redelivered or second failure event would still see it as open
+    const { status } = await stripe.invoices.retrieve(invoice.id);
 
     // At the moment just marks as uncollectible straight away and therefore
     // cancels any retry schedule. This could change in the future if it is
     // supported
-    if (invoice.status !== 'uncollectible') {
+    if (status === 'open') {
       log.info(`Marking invoice ${invoice.id} as uncollectible `);
       await stripe.invoices.markUncollectible(invoice.id);
 
-      if (contribution) {
-        await EmailService.sendTemplateToContact(
-          'one-time-donation-failed',
-          contribution.contact,
-          { amount: invoice.total / 100 }
-        );
-      }
+      await EmailService.sendTemplateToContact(
+        'one-time-donation-failed',
+        contribution.contact,
+        { amount: invoice.total / 100 }
+      );
     }
   }
 
