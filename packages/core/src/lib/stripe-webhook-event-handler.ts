@@ -331,7 +331,12 @@ export class StripeWebhookEventHandler {
     invoice: Stripe.Invoice
   ): Promise<void> {
     const contribution = await this.getContributionFromInvoice(invoice);
-    if (!contribution) return;
+    if (!contribution) {
+      log.info(
+        `Ignoring failed payment for invoice ${invoice.id} with unknown customer`
+      );
+      return;
+    }
 
     const intent =
       typeof invoice.payment_intent === 'string'
@@ -394,7 +399,7 @@ export class StripeWebhookEventHandler {
         metadata: null,
       });
     } else {
-      log.info('Ignoring invoice with unknown customer ' + invoice.id);
+      log.info(`Ignoring voided invoice ${invoice.id} with unknown customer`);
     }
   }
 
@@ -416,7 +421,9 @@ export class StripeWebhookEventHandler {
         metadata: { paymentId: invoice.id },
       });
     } else {
-      log.info('Ignoring invoice with unknown customer ' + invoice.id);
+      log.info(
+        `Ignoring uncollectible invoice ${invoice.id} with unknown customer`
+      );
     }
   }
 
