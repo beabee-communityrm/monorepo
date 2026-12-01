@@ -5,7 +5,9 @@
 -->
 <template>
   <aside
-    v-if="matomoEnabled && generalContentLoaded && matomoConsent === null"
+    v-if="matomoEnabled && generalContentLoaded && matomoConsentOpen"
+    ref="banner"
+    tabindex="-1"
     :aria-label="t('matomoConsent.label')"
     class="fixed inset-x-4 bottom-4 z-50 sm:left-auto sm:max-w-md"
   >
@@ -32,16 +34,26 @@
 </template>
 
 <script lang="ts" setup>
+import { nextTick, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import {
   declineMatomoConsent,
   giveMatomoConsent,
-  matomoConsent,
+  matomoConsentOpen,
   matomoEnabled,
 } from '../lib/matomo';
 import { generalContent } from '../store';
 import { generalContentLoaded } from '../store/generalContent';
 
 const { t } = useI18n();
+
+const banner = useTemplateRef('banner');
+
+watch(matomoConsentOpen, async (open) => {
+  if (open) {
+    await nextTick();
+    banner.value?.focus();
+  }
+});
 </script>

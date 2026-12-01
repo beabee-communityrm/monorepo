@@ -25,14 +25,14 @@ export const matomoEnabled = !!env.matomoUrl && !!env.matomoSiteId;
 /** The visitor's answer to the consent banner, `null` until they answer */
 export const matomoConsent = ref<MatomoConsent | null>(readConsent());
 
-function storeConsent(consent: MatomoConsent | null) {
+/** Whether the banner shows: until the first answer, and when opened from "Cookie settings" */
+export const matomoConsentOpen = ref(matomoConsent.value === null);
+
+function storeConsent(consent: MatomoConsent) {
   matomoConsent.value = consent;
+  matomoConsentOpen.value = false;
   try {
-    if (consent) {
-      localStorage.setItem(CONSENT_KEY, consent);
-    } else {
-      localStorage.removeItem(CONSENT_KEY);
-    }
+    localStorage.setItem(CONSENT_KEY, consent);
   } catch {
     // Storage can be blocked, e.g. in an iframe: the answer lasts this page load
   }
@@ -57,17 +57,19 @@ export function giveMatomoConsent(): void {
   pushUserId();
 }
 
-/** Keeps tracking cookieless and stops the banner showing */
+/** Keeps tracking cookieless, undoing an earlier yes */
 export function declineMatomoConsent(): void {
+  if (matomoConsent.value === 'given') {
+    push('forgetCookieConsentGiven');
+    push('disableBrowserFeatureDetection');
+    push('resetUserId');
+  }
   storeConsent('declined');
 }
 
-/** Deletes Matomo's cookies, clears the User ID and shows the banner again */
-export function resetMatomoConsent(): void {
-  storeConsent(null);
-  push('forgetCookieConsentGiven');
-  push('disableBrowserFeatureDetection');
-  push('resetUserId');
+/** Shows the banner again, keeping the current answer until a new one */
+export function openMatomoConsent(): void {
+  matomoConsentOpen.value = true;
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {
