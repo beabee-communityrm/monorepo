@@ -13,7 +13,13 @@ import {
   CantUpdateNewsletterGroupsError,
 } from '#errors/index';
 import { log as mainLogger } from '#logging';
-import { Callout, Contact, ContactNewsletter, Content } from '#models/index';
+import {
+  Callout,
+  Contact,
+  ContactContribution,
+  ContactNewsletter,
+  Content,
+} from '#models/index';
 import {
   MailchimpProvider,
   NoneProvider,
@@ -32,7 +38,6 @@ import { convertContactToNlUpdate } from '#utils/newsletter';
 
 import emailService from './EmailService.js';
 import optionsService from './OptionsService.js';
-import PaymentService from './PaymentService.js';
 
 const log = mainLogger.child({ app: 'newsletter-service' });
 
@@ -56,8 +61,12 @@ async function contactToNlUpdate(
     );
   }
 
+  // Read here and not through PaymentService: this service must not depend
+  // on it, so that PaymentService can call the newsletter sync
   if (!contact.contribution) {
-    await PaymentService.getContribution(contact);
+    contact.contribution = await getRepository(
+      ContactContribution
+    ).findOneByOrFail({ contactId: contact.id });
   }
 
   return convertContactToNlUpdate(contact, updates, opts);
