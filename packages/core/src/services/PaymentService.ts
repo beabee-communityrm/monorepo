@@ -27,8 +27,12 @@ import {
   StripeProvider,
 } from '#providers/payment/index';
 import ActivityService from '#services/ActivityService';
+import ContactRoleService from '#services/ContactRoleService';
+import EmailService from '#services/EmailService';
+import NewsletterService from '#services/NewsletterService';
 import {
   CompletedPaymentFlow,
+  ForceUpdateContribution,
   PaymentFlowForm,
   UpdateContributionForm,
   UpdateContributionResult,
@@ -136,6 +140,70 @@ class PaymentService {
     if (contact.contribution) {
       Object.assign(contact.contribution, updates);
     }
+  }
+
+  /**
+   * Update who collects a contact's contribution, its period or its amount,
+   * and sync the change to the newsletter
+   *
+   * @param contact The contact
+   * @param updates The updates to apply to the contribution
+   */
+  async updateContribution(
+    contact: Contact,
+    updates: Partial<
+      Pick<ContactContribution, 'provider' | 'period' | 'monthlyAmount'>
+    >
+  ): Promise<void> {
+    await this.updateData(contact, updates);
+    await NewsletterService.upsertContact(contact);
+  }
+
+  /**
+   * TODO: Remove this!
+   * @deprecated This is a temporary method until we rework manual contribution updates
+   * @param contact
+   * @param data
+   */
+  async forceUpdateContribution(
+    contact: Contact,
+    data: ForceUpdateContribution
+  ): Promise<void> {
+    const contribution = await this.getContribution(contact);
+    if (contribution.type === ContributionType.Automatic) {
+      throw new CantUpdateContributionError();
+    }
+
+    const period = data.period && data.amount ? data.period : null;
+    const monthlyAmount =
+      data.period && data.amount
+        ? data.amount / (data.period === ContributionPeriod.Annually ? 12 : 1)
+        : null;
+
+    await this.updateContribution(contact, {
+      provider:
+        data.type === ContributionType.Manual
+          ? PaymentProviderName.Manual
+          : null,
+      period,
+      monthlyAmount,
+    });
+
+    // Every manual contributor has a manual account, nobody else does
+    if (data.type === ContributionType.Manual) {
+      await this.updateAccount(contact, PaymentProviderName.Manual, {
+        mandateId: data.source || null,
+        customerId: data.reference || null,
+      });
+    } else {
+      await this.deleteAccount(contact, PaymentProviderName.Manual);
+    }
+
+    await ActivityService.addEvent({
+      eventType: ActivityEventType.ContactContributionUpdated,
+      targetId: contact.id,
+      metadata: null,
+    });
   }
 
   async updateAccount(
@@ -318,6 +386,10 @@ class PaymentService {
       });
     }
 
+    if (ret) {
+      await this.recordContributionResult(contact, ret);
+    }
+
     return ret;
   }
 
@@ -369,6 +441,8 @@ class PaymentService {
         subscriptionId: contribution.subscriptionId!,
       },
     });
+
+    await this.recordContributionResult(contact, ret);
 
     return ret;
   }
@@ -428,15 +502,25 @@ class PaymentService {
     };
   }
 
+  /**
+   * Cancel a contact's contribution
+   *
+   * @param contact The contact
+   * @param email The email to tell the contact with. Without one, neither the
+   * contact nor the admins are told
+   */
   async cancelContribution(
     contact: Contact,
-    keepMandate = false
+    email?:
+      | 'cancelled-contribution'
+      | 'cancelled-contribution-no-survey'
+      | 'cancelled-contribution-payment-failed'
   ): Promise<void> {
     log.info('Cancel contribution for contact ' + contact.id);
     const provider = await this.currentProvider(contact);
     // Keep subscription ID for activity feed event, the provider clears it
     const subscriptionId = contact.contribution.subscriptionId;
-    await provider.cancelContribution(keepMandate);
+    await provider.cancelContribution(false);
 
     await this.updateData(contact, { cancelledAt: new Date() });
 
@@ -445,6 +529,11 @@ class PaymentService {
       targetId: contact.id,
       metadata: { subscriptionId },
     });
+
+    if (email) {
+      await EmailService.sendTemplateToContact(email, contact);
+      await EmailService.sendTemplateToAdmin('cancelled-member', { contact });
+    }
   }
 
   async getPayments(contact: Contact): Promise<Payment[]> {
@@ -531,6 +620,44 @@ class PaymentService {
         .getRepository(Payment)
         .update({ contactId: contact.id }, { contactId: null });
     });
+  }
+
+  /**
+   * Record a contribution a provider has started or changed: who collects
+   * it, its period and amount, and the membership it pays for
+   *
+   * @param contact The contact
+   * @param result What the provider did
+   */
+  private async recordContributionResult(
+    contact: Contact,
+    result: UpdateContributionResult
+  ): Promise<void> {
+    log.info('Updated contribution for ' + contact.id, result);
+
+    const wasManual = contact.contribution.type === ContributionType.Manual;
+
+    // The provider holding the saved payment method collects the contribution
+    const account = (await this.getAccounts(contact)).find((a) => a.method);
+
+    await this.updateContribution(contact, {
+      ...(account && { provider: account.provider }),
+      period: result.form.period,
+      ...(result.startNow && { monthlyAmount: result.form.monthlyAmount }),
+    });
+
+    await ContactRoleService.extendContactRole(
+      contact,
+      'member',
+      result.expiryDate
+    );
+
+    // If this contribution update was a conversion from manual to automatic then
+    // the manual account goes and the user gets a confirmation email
+    if (wasManual) {
+      await this.deleteAccount(contact, PaymentProviderName.Manual);
+      await EmailService.sendTemplateToContact('manual-to-automatic', contact);
+    }
   }
 
   /**

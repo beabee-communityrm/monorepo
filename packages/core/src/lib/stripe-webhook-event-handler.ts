@@ -10,7 +10,7 @@ import { getRepository } from '../database.js';
 import { log as mainLogger } from '../logging.js';
 import { Contact, Payment } from '../models/index.js';
 import ActivityService from '../services/ActivityService.js';
-import ContactsService from '../services/ContactsService.js';
+import ContactRoleService from '../services/ContactRoleService.js';
 import EmailService from '../services/EmailService.js';
 import PaymentService from '../services/PaymentService.js';
 import { PaymentProviderName } from '../type/payment-provider-name.js';
@@ -127,7 +127,7 @@ export class StripeWebhookEventHandler {
         log.info(
           `Subscription ${subscription.id} never started, revoking membership from ${contact.id}`
         );
-        await ContactsService.revokeContactRole(contact, 'member');
+        await ContactRoleService.revokeContactRole(contact, 'member');
         await PaymentService.updateData(contact, { subscriptionId: null });
         await EmailService.sendTemplateToContact(
           'contribution-didnt-start',
@@ -152,7 +152,7 @@ export class StripeWebhookEventHandler {
           `Pending update for subscription ${subscription.id} ${applied ? 'applied' : 'expired'}`
         );
         if (applied) {
-          await ContactsService.updateContactContribution(contact, {
+          await PaymentService.updateContribution(contact, {
             monthlyAmount: nextAmount.monthly,
           });
         }
@@ -174,7 +174,7 @@ export class StripeWebhookEventHandler {
     );
     if (contact) {
       // Stripe cancels the subscription itself once payment retries are exhausted
-      await ContactsService.cancelContactContribution(
+      await PaymentService.cancelContribution(
         contact,
         subscription.cancellation_details?.reason === 'payment_failed'
           ? 'cancelled-contribution-payment-failed'
@@ -572,7 +572,7 @@ export class StripeWebhookEventHandler {
     contact: Contact,
     line: Stripe.InvoiceLineItem
   ): Promise<void> {
-    await ContactsService.extendContactRole(
+    await ContactRoleService.extendContactRole(
       contact,
       'member',
       add(new Date(line.period.end * 1000), config.gracePeriod)
@@ -580,7 +580,7 @@ export class StripeWebhookEventHandler {
 
     const nextAmount = contact.contribution.nextAmount;
     if (line.amount === nextAmount?.chargeable) {
-      await ContactsService.updateContactContribution(contact, {
+      await PaymentService.updateContribution(contact, {
         monthlyAmount: nextAmount.monthly,
       });
       await PaymentService.updateData(contact, { nextAmount: null });

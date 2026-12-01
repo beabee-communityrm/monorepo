@@ -1,6 +1,6 @@
 import { RoleType } from '@beabee/beabee-common';
 import { Contact } from '@beabee/core/models';
-import ContactsService from '@beabee/core/services/ContactsService';
+import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import { wrapAsync } from '@beabee/core/utils/express';
 
 import express, {
@@ -78,7 +78,7 @@ app.post(
       return;
     }
 
-    await ContactsService.updateContactRole(contact, type, {
+    await ContactRoleService.updateContactRole(contact, type, {
       dateAdded,
       dateExpires,
     });
@@ -123,7 +123,7 @@ app.post(
       return;
     }
 
-    await ContactsService.updateContactRole(contact, roleType, {
+    await ContactRoleService.updateContactRole(contact, roleType, {
       dateAdded,
       dateExpires,
     });
@@ -137,7 +137,7 @@ app.post(
   '/:id/revoke',
   canUpdateRole,
   wrapAsync(async (req, res) => {
-    await ContactsService.revokeContactRole(
+    await ContactRoleService.revokeContactRole(
       req.model as Contact,
       req.params.id as RoleType
     );

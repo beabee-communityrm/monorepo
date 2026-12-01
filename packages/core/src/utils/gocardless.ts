@@ -4,7 +4,7 @@ import { getRepository } from '@beabee/core/database';
 import gocardless, { convertStatus } from '@beabee/core/lib/gocardless';
 import { log as mainLogger } from '@beabee/core/logging';
 import { Payment } from '@beabee/core/models';
-import ContactsService from '@beabee/core/services/ContactsService';
+import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import PaymentService from '@beabee/core/services/PaymentService';
 import { PaymentProviderName } from '@beabee/core/type';
 
@@ -67,11 +67,11 @@ async function cancelPayment(payment: Payment): Promise<void> {
   });
 
   if (expiryDate) {
-    await ContactsService.updateContactRole(payment.contact, 'member', {
+    await ContactRoleService.updateContactRole(payment.contact, 'member', {
       dateExpires: expiryDate,
     });
   } else {
-    await ContactsService.revokeContactRole(payment.contact, 'member');
+    await ContactRoleService.revokeContactRole(payment.contact, 'member');
   }
 }
 
@@ -98,7 +98,7 @@ async function confirmPayment(payment: Payment): Promise<void> {
   //   return;
   // }
 
-  await ContactsService.extendContactRole(
+  await ContactRoleService.extendContactRole(
     payment.contact,
     'member',
     await calcConfirmedPaymentPeriodEnd(payment)
@@ -106,7 +106,7 @@ async function confirmPayment(payment: Payment): Promise<void> {
 
   const contribution = await PaymentService.getContribution(payment.contact);
   if (payment.amount === contribution.nextAmount?.chargeable) {
-    await ContactsService.updateContactContribution(payment.contact, {
+    await PaymentService.updateContribution(payment.contact, {
       monthlyAmount: contribution.nextAmount.monthly,
     });
     await PaymentService.updateData(payment.contact, { nextAmount: null });
@@ -202,10 +202,7 @@ export async function cancelSubscription(
 
   const contact = await PaymentService.getContactBySubscription(subscriptionId);
   if (contact) {
-    await ContactsService.cancelContactContribution(
-      contact,
-      'cancelled-contribution'
-    );
+    await PaymentService.cancelContribution(contact, 'cancelled-contribution');
   } else {
     log.info('Unlink subscription ' + subscriptionId);
   }
