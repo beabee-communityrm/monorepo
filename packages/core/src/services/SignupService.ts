@@ -215,8 +215,8 @@ class SignupService {
 
   /**
    * Confirms the email address of a signup flow, finalizing the flow if a
-   * payment hasn't already. The first confirmation sets the time from which
-   * the confirmation link logs in.
+   * payment hasn't already. The first confirmation settles whether the
+   * confirmation link logs in and sets the time from which it does.
    * @param signupFlowId - The ID of the signup flow to confirm
    * @returns The finalized signup, or nothing if its payment flow is being
    * completed elsewhere
@@ -230,8 +230,15 @@ class SignupService {
     }
 
     const confirmedAt = new Date();
-    await getRepository(SignupFlow).update(signupFlowId, { confirmedAt });
-    return { ...finalized, confirmedAt };
+    // A credential set since the flow was finalized stops the login too
+    const loginOnConfirm =
+      finalized.loginOnConfirm &&
+      !(await this.hasCredential(finalized.contact));
+    await getRepository(SignupFlow).update(signupFlowId, {
+      confirmedAt,
+      loginOnConfirm,
+    });
+    return { ...finalized, confirmedAt, loginOnConfirm };
   }
 
   /**
