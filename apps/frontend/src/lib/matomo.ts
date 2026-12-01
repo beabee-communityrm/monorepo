@@ -1,14 +1,70 @@
+import { ref } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 
-import type { MatomoCommand } from '#type/matomo';
+import type { MatomoCommand, MatomoConsent } from '#type/matomo';
 
 import env from '../env';
+import { currentUser } from '../store';
 import { i18n } from './i18n';
 
 const CAMPAIGN_PARAM = /^(mtm|pk|utm|matomo|piwik)_/;
+const CONSENT_KEY = 'matomo-consent';
+
+function readConsent(): MatomoConsent | null {
+  try {
+    const value = localStorage.getItem(CONSENT_KEY);
+    return value === 'given' || value === 'declined' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The visitor's answer to the consent banner, `null` until they answer */
+export const matomoConsent = ref<MatomoConsent | null>(readConsent());
+
+function storeConsent(consent: MatomoConsent | null) {
+  matomoConsent.value = consent;
+  try {
+    if (consent) {
+      localStorage.setItem(CONSENT_KEY, consent);
+    } else {
+      localStorage.removeItem(CONSENT_KEY);
+    }
+  } catch {
+    // Storage can be blocked, e.g. in an iframe: the answer lasts this page load
+  }
+}
 
 function push(...command: MatomoCommand) {
   window._paq?.push(command);
+}
+
+function pushUserId() {
+  if (matomoConsent.value === 'given' && currentUser.value) {
+    push('setUserId', currentUser.value.id);
+  } else {
+    push('resetUserId');
+  }
+}
+
+/** Turns on Matomo's cookies and the User ID */
+export function giveMatomoConsent(): void {
+  storeConsent('given');
+  push('setCookieConsentGiven');
+  pushUserId();
+}
+
+/** Keeps tracking cookieless and stops the banner showing */
+export function declineMatomoConsent(): void {
+  storeConsent('declined');
+}
+
+/** Deletes Matomo's cookies, clears the User ID and shows the banner again */
+export function resetMatomoConsent(): void {
+  storeConsent(null);
+  push('forgetCookieConsentGiven');
+  push('disableBrowserFeatureDetection');
+  push('resetUserId');
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {
@@ -49,6 +105,9 @@ export function initMatomo(router: Router): void {
   push('setSiteId', env.matomoSiteId);
   push('requireCookieConsent');
   push('disableBrowserFeatureDetection');
+  if (matomoConsent.value === 'given') {
+    push('setCookieConsentGiven');
+  }
 
   const script = document.createElement('script');
   script.async = true;
@@ -73,6 +132,7 @@ export function initMatomo(router: Router): void {
     if (previousUrl) {
       push('setReferrerUrl', previousUrl);
     }
+    pushUserId();
     push('setCustomUrl', pageUrl);
     push('setDocumentTitle', i18n.global.t(to.meta.pageTitle));
     push('trackPageView');
