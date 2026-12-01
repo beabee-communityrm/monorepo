@@ -1907,6 +1907,12 @@
     "text": "Text",
     "title": "Heading"
   },
+  "matomoConsent": {
+    "accept": "Accept",
+    "decline": "Decline",
+    "label": "Cookie consent",
+    "text": "We count visits to this site with Matomo, without cookies. With your consent, Matomo also uses cookies to recognise your browser on later visits, and links your visits to your account when you're logged in."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {

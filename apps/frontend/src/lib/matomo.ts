@@ -19,6 +19,9 @@ function readConsent(): MatomoConsent | null {
   }
 }
 
+/** Whether this instance has Matomo set up */
+export const matomoEnabled = !!env.matomoUrl && !!env.matomoSiteId;
+
 /** The visitor's answer to the consent banner, `null` until they answer */
 export const matomoConsent = ref<MatomoConsent | null>(readConsent());
 
@@ -93,7 +96,7 @@ function trackedUrl(to: RouteLocationNormalized): string {
  * site ID.
  */
 export function initMatomo(router: Router): void {
-  if (!env.matomoUrl || !env.matomoSiteId) {
+  if (!matomoEnabled) {
     return;
   }
 
