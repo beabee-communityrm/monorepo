@@ -17,6 +17,7 @@ export * from './export-type-id.js';
 export * from './file-metadata.js';
 export * from './file-service-config.js';
 export * from './filter-handlers.js';
+export * from './finalized-signup.js';
 export * from './idp-login-action.js';
 export * from './idp-provider.js';
 export * from './image-backfill-result.js';

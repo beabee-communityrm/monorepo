@@ -21,7 +21,11 @@ import IdpService from '#services/IdpService';
 import NewsletterService from '#services/NewsletterService';
 import OptionsService from '#services/OptionsService';
 import PaymentFlowService from '#services/PaymentFlowService';
-import { PaymentFlowForm } from '#type/index';
+import {
+  CompletedPaymentFlowData,
+  FinalizedSignup,
+  PaymentFlowForm,
+} from '#type/index';
 
 import ResetSecurityFlowService from './ResetSecurityFlowService.js';
 
@@ -36,6 +40,20 @@ interface SignupData {
   newsletterGroups: string[] | null;
   firstname: string | null;
   lastname: string | null;
+}
+
+/** The result of a flow that has been finalized, if it has */
+function getFinalizedSignup(
+  signupFlow: SignupFlow
+): FinalizedSignup | undefined {
+  return signupFlow.contact
+    ? {
+        contact: signupFlow.contact,
+        postConfirmUrl: signupFlow.postConfirmUrl,
+        confirmedAt: signupFlow.confirmedAt,
+        loginOnConfirm: signupFlow.loginOnConfirm,
+      }
+    : undefined;
 }
 
 /**
@@ -200,11 +218,12 @@ class SignupService {
    * payment hasn't already. The first confirmation sets the time from which
    * the confirmation link logs in.
    * @param signupFlowId - The ID of the signup flow to confirm
-   * @returns The finalized signup, see `finalizeSignup`
+   * @returns The finalized signup, or nothing if its payment flow is being
+   * completed elsewhere
    */
   async confirmSignup(
     signupFlowId: string
-  ): ReturnType<SignupService['finalizeSignup']> {
+  ): Promise<FinalizedSignup | undefined> {
     const finalized = await this.finalizeSignup(signupFlowId);
     if (!finalized || finalized.confirmedAt) {
       return finalized;
@@ -216,138 +235,73 @@ class SignupService {
   }
 
   /**
-   * Finalizes a signup flow, creating the contact
+   * Finalizes a signup flow: completes its payment flow and creates the
+   * contact, or attaches the signup to the contact that has the email address
    * @param signupFlowId - The ID of the signup flow to finalize
-   * @returns The created contact, where to send them next, when the email
-   * address was confirmed and whether confirming logs the contact in
+   * @returns The finalized signup, or nothing if its payment flow is being
+   * completed elsewhere
    */
-  async finalizeSignup(signupFlowId: string): Promise<
-    | {
-        contact: Contact;
-        clientSecret?: string;
-        postConfirmUrl: string | null;
-        confirmedAt: Date | null;
-        loginOnConfirm: boolean;
-      }
-    | undefined
-  > {
+  async finalizeSignup(
+    signupFlowId: string
+  ): Promise<FinalizedSignup | undefined> {
     const signupFlow = await getRepository(SignupFlow).findOne({
       where: { id: signupFlowId },
       relations: { contact: true, paymentFlow: true },
     });
-
     if (!signupFlow) {
       throw new NotFoundError();
     }
 
-    // This flow has already been finalized
-    if (signupFlow.contact) {
-      return {
-        contact: signupFlow.contact,
-        postConfirmUrl: signupFlow.postConfirmUrl,
-        confirmedAt: signupFlow.confirmedAt,
-        loginOnConfirm: signupFlow.loginOnConfirm,
-      };
+    const finalized = getFinalizedSignup(signupFlow);
+    if (finalized) {
+      return finalized;
     }
 
-    // Use atomic update to prevent multiple simultaneous attempts to finalize
-    // the same flow
-    const res = await getRepository(SignupFlow).update(
+    // Atomic update, so only one request finalizes the flow
+    const lock = await getRepository(SignupFlow).update(
       { id: signupFlow.id, processing: false },
       { processing: true }
     );
-    // Another request is finalizing this flow: answer as it does once it is
-    // done. The lock is never released, so a flow that failed looks the same
-    // as one in progress and the wait has to give up.
-    if (res.affected === 0) {
-      for (let attempt = 0; attempt < 20; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        const finalized = await getRepository(SignupFlow).findOne({
-          where: { id: signupFlow.id },
-          relations: { contact: true },
-        });
-        if (finalized?.contact) {
-          return {
-            contact: finalized.contact,
-            postConfirmUrl: finalized.postConfirmUrl,
-            confirmedAt: finalized.confirmedAt,
-            loginOnConfirm: finalized.loginOnConfirm,
-          };
-        }
-      }
-      throw new Error(`Signup flow ${signupFlow.id} was not finalized in time`);
+    if (lock.affected === 0) {
+      return await this.waitForFinalizedSignup(signupFlow.id);
     }
 
-    let contact = await ContactsService.findOne({
-      where: { email: signupFlow.email },
-      relations: { profile: true, newsletter: true },
-    });
-
-    // Check if contact already exists with active membership
-    if (
-      contact?.membership?.isActive &&
-      signupFlow.paymentFlow?.form.action === 'start-contribution'
-    ) {
-      throw new DuplicateEmailError(contact.email);
-    }
-
+    const existingContact = await this.findExistingContact(signupFlow);
     // Confirming must not log in to an account that has its own credential
-    const loginOnConfirm = !contact || !(await this.hasCredential(contact));
+    const loginOnConfirm =
+      !existingContact || !(await this.hasCredential(existingContact));
 
-    let completedFlow;
-
-    // Groups may have been removed since the flow started, drop unknown IDs
-    const knownGroupIds = OptionsService.getJSON('newsletter-groups').map(
-      (group: BaseNewsletterGroupData) => group.id
-    );
-    const newsletterGroups = signupFlow.newsletterGroups?.filter((id) =>
-      knownGroupIds.includes(id)
-    );
-
-    if (signupFlow.paymentFlow) {
-      completedFlow = await PaymentFlowService.completePaymentFlowAndGetData(
-        signupFlow.paymentFlow
-      );
-      if (!completedFlow) {
-        return;
-      }
+    const completedFlow = signupFlow.paymentFlow
+      ? await PaymentFlowService.completePaymentFlowAndGetData(
+          signupFlow.paymentFlow
+        )
+      : undefined;
+    // A payment flow but nothing came back from the payment provicer
+    if (signupFlow.paymentFlow && !completedFlow) {
+      return;
     }
 
-    if (contact) {
-      // Only an explicit subscription may overwrite an existing contact's preferences
-      if (signupFlow.newsletterStatus === NewsletterStatus.Subscribed) {
-        await NewsletterService.upsertContact(contact, {
-          status: signupFlow.newsletterStatus,
-          ...(newsletterGroups && { groups: newsletterGroups }),
-        });
-      }
-    } else {
-      const firstname = signupFlow.firstname || completedFlow?.data.firstname;
-      const lastname = signupFlow.lastname || completedFlow?.data.lastname;
-      contact = await ContactsService.createContact(
-        {
-          email: signupFlow.email,
-          ...(firstname && { firstname }),
-          ...(lastname && { lastname }),
-        },
-        {
-          ...(completedFlow?.data.vatNumber && {
-            vatNumber: completedFlow.data.vatNumber,
-          }),
-          ...(completedFlow?.data.billingAddress &&
-            OptionsService.getBool('show-mail-opt-in') && {
-              deliveryAddress: completedFlow.data.billingAddress,
-            }),
-        },
-        {
-          status:
-            signupFlow.newsletterStatus ??
-            OptionsService.getText('newsletter-default-status'),
-          ...(newsletterGroups && { groups: newsletterGroups }),
-        },
-        signupFlow.origin
-      );
+    const newsletterGroups = this.getKnownNewsletterGroups(signupFlow);
+
+    // A signup changes none of an existing contact's details, and only an
+    // explicit subscription may overwrite its newsletter preferences
+    if (
+      existingContact &&
+      signupFlow.newsletterStatus === NewsletterStatus.Subscribed
+    ) {
+      await NewsletterService.upsertContact(existingContact, {
+        status: signupFlow.newsletterStatus,
+        ...(newsletterGroups && { groups: newsletterGroups }),
+      });
     }
+
+    const contact =
+      existingContact ??
+      (await this.createContactFromSignup(
+        signupFlow,
+        newsletterGroups,
+        completedFlow?.data
+      ));
 
     const clientSecret = completedFlow
       ? (
@@ -379,6 +333,91 @@ class SignupService {
       loginOnConfirm,
       ...(clientSecret && { clientSecret }),
     };
+  }
+
+  /**
+   * The contact that has the flow's email address, if any
+   * @throws DuplicateEmailError if an active member starts a contribution
+   */
+  private async findExistingContact(
+    signupFlow: SignupFlow
+  ): Promise<Contact | undefined> {
+    const contact = await ContactsService.findOne({
+      where: { email: signupFlow.email },
+      relations: { profile: true, newsletter: true },
+    });
+    if (
+      contact?.membership?.isActive &&
+      signupFlow.paymentFlow?.form.action === 'start-contribution'
+    ) {
+      throw new DuplicateEmailError(contact.email);
+    }
+    return contact;
+  }
+
+  /**
+   * Waits for the request that holds the flow's lock to finalize it. The lock
+   * is never released, so a flow that failed looks the same as one in
+   * progress and the wait has to give up.
+   */
+  private async waitForFinalizedSignup(
+    signupFlowId: string
+  ): Promise<FinalizedSignup> {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const signupFlow = await getRepository(SignupFlow).findOne({
+        where: { id: signupFlowId },
+        relations: { contact: true },
+      });
+      const finalized = signupFlow && getFinalizedSignup(signupFlow);
+      if (finalized) {
+        return finalized;
+      }
+    }
+    throw new Error(`Signup flow ${signupFlowId} was not finalized in time`);
+  }
+
+  /** The flow's newsletter groups that still exist: groups can be removed after a flow starts */
+  private getKnownNewsletterGroups(
+    signupFlow: SignupFlow
+  ): string[] | undefined {
+    const knownGroupIds = OptionsService.getJSON('newsletter-groups').map(
+      (group: BaseNewsletterGroupData) => group.id
+    );
+    return signupFlow.newsletterGroups?.filter((id) =>
+      knownGroupIds.includes(id)
+    );
+  }
+
+  /** Creates the contact for a signup, with the name from its payment if the signup has none */
+  private async createContactFromSignup(
+    signupFlow: SignupFlow,
+    newsletterGroups: string[] | undefined,
+    paymentData: CompletedPaymentFlowData | undefined
+  ): Promise<Contact> {
+    const firstname = signupFlow.firstname || paymentData?.firstname;
+    const lastname = signupFlow.lastname || paymentData?.lastname;
+    return await ContactsService.createContact(
+      {
+        email: signupFlow.email,
+        ...(firstname && { firstname }),
+        ...(lastname && { lastname }),
+      },
+      {
+        ...(paymentData?.vatNumber && { vatNumber: paymentData.vatNumber }),
+        ...(paymentData?.billingAddress &&
+          OptionsService.getBool('show-mail-opt-in') && {
+            deliveryAddress: paymentData.billingAddress,
+          }),
+      },
+      {
+        status:
+          signupFlow.newsletterStatus ??
+          OptionsService.getText('newsletter-default-status'),
+        ...(newsletterGroups && { groups: newsletterGroups }),
+      },
+      signupFlow.origin
+    );
   }
 
   /**
