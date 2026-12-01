@@ -14,10 +14,12 @@ PATH=/usr/local/bin:/usr/bin:/bin
 #      reordering it.
 #
 # Every job runs through cron-run (apps/backend/cron-run), which logs its
-# start, exit code and duration under a job name and run ID.
+# start, exit code and duration under a job name and run ID, and retries a
+# failed command. CRON_RUN_ATTEMPTS=1 turns retries off for a job.
 
-# Health check every 15 minutes at :05/:20/:35/:50 (kept off the sync minutes)
-5-59/15 * * * * su node -c 'cron-run health yarn backend-cli health all --notify --actor cron' > /proc/1/fd/1 2>&1
+# Health check every 15 minutes at :05/:20/:35/:50 (kept off the sync minutes),
+# not retried as the next check comes 15 minutes later anyway
+5-59/15 * * * * su node -c 'CRON_RUN_ATTEMPTS=1 cron-run health yarn backend-cli health all --notify --actor cron' > /proc/1/fd/1 2>&1
 
 # Hourly cron jobs
 10 * * * * su node -c 'cron-run newsletter-active-member-tag yarn backend-cli sync newsletter-service active-member-tag --since PT1H10M --danger --actor cron' > /proc/1/fd/1 2>&1

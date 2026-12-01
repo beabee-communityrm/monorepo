@@ -2,11 +2,16 @@
 # Usage: cron-run <job> <command> [args...]
 #
 # Runs one crontab job as a single traceable run: logs a JSON line when it
-# starts and when it finishes (with exit code and duration), and sets
+# starts and when it finishes (with exit code, attempts and duration), and sets
 # BEABEE_LOGFIELDS so every line the job logs carries the same job and run.
+#
+# A failed command runs again 60 s later, up to CRON_RUN_ATTEMPTS attempts in
+# total (default 3). Only the "finished" line counts as a run in monitoring, so
+# each failed attempt logs an "attempt-failed" line instead.
 
 job=$1
 shift
+max_attempts=${CRON_RUN_ATTEMPTS:-3}
 
 export HOME=/home/node
 cd /opt/apps/backend || exit 1
@@ -21,10 +26,19 @@ export BEABEE_LOGFIELDS="{$fields}"
 echo "{\"app\":\"cron\",$fields,\"level\":\"info\",\"event\":\"started\",\"message\":\"Started $job\"}"
 start=$(date +%s)
 
-"$@"
-code=$?
+attempt=1
+while :; do
+  "$@"
+  code=$?
+  if [ "$code" -eq 0 ] || [ "$attempt" -ge "$max_attempts" ]; then
+    break
+  fi
+  echo "{\"app\":\"cron\",$fields,\"level\":\"warning\",\"event\":\"attempt-failed\",\"attempt\":$attempt,\"exitCode\":$code,\"message\":\"Attempt $attempt of $job failed with exit code $code, retrying in 60s\"}"
+  sleep 60
+  attempt=$((attempt + 1))
+done
 
 level=info
 [ "$code" -ne 0 ] && level=error
-echo "{\"app\":\"cron\",$fields,\"level\":\"$level\",\"event\":\"finished\",\"exitCode\":$code,\"durationSeconds\":$(($(date +%s) - start)),\"message\":\"Finished $job with exit code $code\"}"
+echo "{\"app\":\"cron\",$fields,\"level\":\"$level\",\"event\":\"finished\",\"exitCode\":$code,\"attempts\":$attempt,\"durationSeconds\":$(($(date +%s) - start)),\"message\":\"Finished $job with exit code $code\"}"
 exit "$code"
