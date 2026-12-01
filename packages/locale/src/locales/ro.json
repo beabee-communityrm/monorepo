@@ -1907,6 +1907,13 @@
     "text": "",
     "title": ""
   },
+  "matomoConsent": {
+    "accept": "Accept",
+    "decline": "Refuz",
+    "label": "Consimțământ pentru cookie-uri",
+    "settings": "Setări cookie-uri",
+    "text": "Numărăm vizitele pe acest site cu Matomo, fără cookie-uri. Cu acordul dumneavoastră, Matomo folosește și cookie-uri pentru a vă recunoaște browserul la vizitele următoare și, după conectare, vă asociază vizitele cu contul dumneavoastră."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {

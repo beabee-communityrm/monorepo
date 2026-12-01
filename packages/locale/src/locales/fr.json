@@ -1914,6 +1914,13 @@
     "text": "Texte",
     "title": "Titre"
   },
+  "matomoConsent": {
+    "accept": "Accepter",
+    "decline": "Refuser",
+    "label": "Consentement aux cookies",
+    "settings": "Paramètres des cookies",
+    "text": "Nous comptabilisons les visites sur ce site avec Matomo, sans cookies. Avec votre consentement, Matomo utilise aussi des cookies pour reconnaître votre navigateur lors de vos prochaines visites et, après connexion, associe vos visites à votre compte."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {

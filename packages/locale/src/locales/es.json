@@ -1908,6 +1908,13 @@
     "text": "Texto",
     "title": "Encabezado"
   },
+  "matomoConsent": {
+    "accept": "Aceptar",
+    "decline": "Rechazar",
+    "label": "Consentimiento de cookies",
+    "settings": "Configuración de cookies",
+    "text": "Contamos las visitas a este sitio con Matomo, sin cookies. Si das tu consentimiento, Matomo también usa cookies para reconocer tu navegador en visitas posteriores y vincula tus visitas a tu cuenta cuando has iniciado sesión."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {
