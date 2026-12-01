@@ -108,10 +108,6 @@ export class GetContactContributionDto implements ContactContributionData {
   @IsBoolean()
   payFee?: boolean;
 
-  @IsOptional()
-  @IsBoolean()
-  hasPendingPayment?: boolean;
-
   @IsEnum(MembershipStatus)
   membershipStatus!: MembershipStatus;
 
@@ -142,14 +138,6 @@ export class GetContactDto extends BaseContactDto {
   @IsDate()
   lastSeen?: Date;
 
-  @IsOptional()
-  @IsNumber()
-  contributionAmount?: number;
-
-  @IsOptional()
-  @IsEnum(ContributionPeriod)
-  contributionPeriod?: ContributionPeriod;
-
   @IsArray()
   @IsIn(RoleTypes, { each: true })
   activeRoles!: RoleType[];
@@ -167,6 +155,10 @@ export class GetContactDto extends BaseContactDto {
   @ValidateNested()
   @Type(() => GetContactContributionDto)
   contribution?: GetContactContributionDto;
+
+  @IsOptional()
+  @IsObject() // TODO: validate properly
+  paymentSource?: PaymentSource;
 
   @IsOptional()
   @ValidateNested()

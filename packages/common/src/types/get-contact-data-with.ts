@@ -6,6 +6,7 @@ import type {
   ContactRoleData,
   GetContactData,
   Noop,
+  PaymentSource,
 } from './index.js';
 
 export type GetContactDataWith<With extends GetContactWith | void> =
@@ -14,7 +15,10 @@ export type GetContactDataWith<With extends GetContactWith | void> =
       ? { profile: ContactProfileData }
       : Noop) &
     (GetContactWith.Contribution extends With
-      ? { contribution: ContactContributionData }
+      ? { contribution: Omit<ContactContributionData, 'paymentSource'> }
+      : Noop) &
+    (GetContactWith.PaymentSource extends With
+      ? { paymentSource?: PaymentSource }
       : Noop) &
     (GetContactWith.Newsletter extends With
       ? { newsletter: ContactNewsletterData }

@@ -1398,7 +1398,6 @@
     "dueToRenew": "Votre cotisation sera renouvelée le {renewalDate}.",
     "expired": "Votre cotisation a expiré.",
     "expiredText": "Veuillez envisager de renouveler votre adhésion, même si le montant est le plus bas possible, cela nous aiderait énormément. Merci !",
-    "hasPendingPayment": "Votre paiement est en cours de traitement.",
     "manualPayment": "Vous payez actuellement votre cotisation via {source}. En payant par l'intermédiaire de notre système d'adhésion, vous nous aiderez à connaître le montant de la contribution de nos membres sur lequel nous pouvons compter mois après mois et il vous sera plus facile de gérer votre cotisation.",
     "manualPaymentSource": "un outil tiers",
     "nextAmountChanging": "Votre cotisation passera à {nextAmount} le {renewalDate}.",

@@ -12,6 +12,7 @@ export async function updateCurrentUser(): Promise<void> {
   try {
     currentUser.value = await client.contact.get('me', [
       GetContactWith.IsReviewer,
+      GetContactWith.Contribution,
     ]);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
   } catch (_err) {
@@ -19,8 +20,9 @@ export async function updateCurrentUser(): Promise<void> {
   }
 }
 
-export const currentUser =
-  ref<GetContactDataWith<GetContactWith.IsReviewer> | null>(null);
+export const currentUser = ref<GetContactDataWith<
+  GetContactWith.IsReviewer | GetContactWith.Contribution
+> | null>(null);
 
 export const initCurrentUser = async () => {
   if (currentUser.value !== null) {

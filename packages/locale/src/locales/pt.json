@@ -1394,7 +1394,6 @@
     "dueToRenew": "A tua contribuição vai renovar a {renewalDate}.",
     "expired": "A tua contribuição expirou.",
     "expiredText": "Considera renovar a tua contribuição mensal, nem que seja pelo valor mais baixo. É muito importante para o nosso jornalismo. Obrigado!",
-    "hasPendingPayment": "O teu pagamento está agora a ser processado",
     "manualPayment": "A tua contribuição está a ser paga via {source}. Se começares a pagar através do nosso sistema de contribuições, será mais fácil para ti gerires a tua contribuição mensal e vais ajudar-nos a perceber quanto dinheiro recebemos por mês da nossa Comunidade.",
     "manualPaymentSource": "Uma ferramenta desenvolvida por outra organização",
     "nextAmountChanging": "",

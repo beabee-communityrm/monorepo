@@ -135,10 +135,10 @@ meta:
         </router-link>
       </template>
       <template #value-contributionMonthlyAmount="{ item }">
-        <span v-if="item.contributionAmount" class="whitespace-nowrap">
-          {{ n(item.contributionAmount, 'currency') }}
+        <span v-if="item.contribution.amount" class="whitespace-nowrap">
+          {{ n(item.contribution.amount, 'currency') }}
           {{
-            item.contributionPeriod === ContributionPeriod.Monthly
+            item.contribution.period === ContributionPeriod.Monthly
               ? t('common.perMonth')
               : t('common.perYear')
           }}
@@ -247,7 +247,10 @@ const contactsTable =
   ref<
     Paginated<
       GetContactDataWith<
-        GetContactWith.Profile | GetContactWith.Roles | GetContactWith.Tags
+        | GetContactWith.Profile
+        | GetContactWith.Roles
+        | GetContactWith.Tags
+        | GetContactWith.Contribution
       >
     >
   >();
@@ -420,6 +423,7 @@ async function refreshResponses() {
       GetContactWith.Profile,
       GetContactWith.Roles,
       GetContactWith.Tags,
+      GetContactWith.Contribution,
     ]);
   } catch (err) {
     contactsTable.value = emptyTable();

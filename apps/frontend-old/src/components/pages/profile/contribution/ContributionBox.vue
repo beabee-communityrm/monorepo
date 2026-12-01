@@ -45,11 +45,7 @@
         <p>{{ t('common.thankYou') }}</p>
         <div class="mt-2 text-sm text-body-80">
           <i18n-t
-            v-if="contribution.hasPendingPayment"
-            keypath="contribution.hasPendingPayment"
-          />
-          <i18n-t
-            v-else-if="contribution.renewalDate"
+            v-if="contribution.renewalDate"
             :keypath="
               contribution.type === ContributionType.Automatic
                 ? 'contribution.willRenew'
