@@ -9,6 +9,22 @@ import type { Pool } from 'pg';
 
 const pgSession = _pgSession(session);
 
+/**
+ * Log a contact out everywhere by deleting their sessions from the store's
+ * table, where passport keeps the contact ID
+ * @param contactId The contact's ID
+ * @param keepSessionId A session to keep, e.g. the one of the request
+ */
+export async function endSessions(
+  contactId: string,
+  keepSessionId?: string
+): Promise<void> {
+  await dataSource.query(
+    `DELETE FROM session WHERE sess->'passport'->>'user' = $1 AND sid IS DISTINCT FROM $2`,
+    [contactId, keepSessionId ?? null]
+  );
+}
+
 export default (app: express.Express): void => {
   app.use(
     session({

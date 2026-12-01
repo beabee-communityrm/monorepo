@@ -96,6 +96,7 @@ import {
   assertOidcAuthEnabled,
   assertPasswordAuthEnabled,
 } from '#api/utils/auth';
+import { endSessions } from '#core/lib/sessions';
 
 @JsonController('/contact')
 @Authorized()
@@ -276,7 +277,7 @@ export class ContactController {
     );
 
     if (data.password) {
-      await ContactsService.endSessions(target, req.sessionID);
+      await endSessions(target.id, req.sessionID);
     }
 
     return contact;
