@@ -1,4 +1,4 @@
-import { GetContactWith } from '@beabee/beabee-common';
+import { GetContactWith, LOGIN_CODES } from '@beabee/beabee-common';
 import {
   BadRequestError,
   CantUpdateContributionError,
@@ -98,6 +98,7 @@ import {
   assertOidcAuthEnabled,
   assertPasswordAuthEnabled,
 } from '#api/utils/auth';
+import { endSessions } from '#core/lib/sessions';
 
 @JsonController('/contact')
 @Authorized()
@@ -253,11 +254,35 @@ export class ContactController {
    */
   @Patch('/:id')
   async updateContact(
+    @Req() req: Request,
     @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
     @PartialBody() data: UpdateContactDto // Should be Partial<UpdateContactDto>
   ): Promise<GetContactDto | undefined> {
-    return await ContactTransformer.updateOneByContact(auth, target, data);
+    // Setting your own password needs your current one, once you have one
+    if (
+      data.password &&
+      auth.contact?.id === target.id &&
+      !isOidcEnabled() &&
+      target.password.hash
+    ) {
+      if (!data.currentPassword) {
+        throw new UnauthorizedError(LOGIN_CODES.LOGIN_FAILED);
+      }
+      await ContactsService.assertPassword(target, data.currentPassword);
+    }
+
+    const contact = await ContactTransformer.updateOneByContact(
+      auth,
+      target,
+      data
+    );
+
+    if (data.password) {
+      await endSessions(target.id, req.sessionID);
+    }
+
+    return contact;
   }
 
   @Delete('/:id')

@@ -20,6 +20,7 @@ import {
 } from '#api/dto/ResetPasswordDto';
 import { UUIDParams } from '#api/params/UUIDParams';
 import { assertPasswordAuthEnabled, login } from '#api/utils/auth';
+import { endSessions } from '#core/lib/sessions';
 
 @JsonController('/reset-password')
 export class ResetPasswordController {
@@ -61,6 +62,7 @@ export class ResetPasswordController {
   ): Promise<void> {
     assertPasswordAuthEnabled();
     const contact = await ContactsService.resetPasswordComplete(id, data);
+    await endSessions(contact.id);
     await login(req, contact);
   }
 }

@@ -1573,6 +1573,7 @@
     },
     "cityOrTown": "Місто/селище",
     "country": "Країна",
+    "currentPassword": "Поточний пароль",
     "deliveryOptIn": "Підписка на доставку",
     "description": "Опис",
     "email": "Електронна пошта",
@@ -1622,6 +1623,9 @@
       },
       "country": {
         "required": "Країна обов'язкова"
+      },
+      "currentPassword": {
+        "invalid": "Неправильний поточний пароль"
       },
       "description": {
         "maxLength": "Перевищено максимальну довжину символів ({max})",

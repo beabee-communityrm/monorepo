@@ -63,6 +63,9 @@ class ContactTransformer extends BaseContactTransformer<
       lastname: contact.lastname,
       joined: contact.joined,
       activeRoles: contact.activeRoles,
+      ...(auth.contact?.id === contact.id && {
+        hasPassword: !!contact.password.hash,
+      }),
       ...(contact.lastSeen && {
         lastSeen: contact.lastSeen,
       }),

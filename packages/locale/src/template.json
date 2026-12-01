@@ -1570,6 +1570,7 @@
     },
     "cityOrTown": "",
     "country": "",
+    "currentPassword": "",
     "deliveryOptIn": "",
     "description": "",
     "email": "",
@@ -1619,6 +1620,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": ""
       },
       "description": {
         "maxLength": "",

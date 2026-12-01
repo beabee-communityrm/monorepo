@@ -1573,6 +1573,7 @@
     },
     "cityOrTown": "Città",
     "country": "",
+    "currentPassword": "Password attuale",
     "deliveryOptIn": "Consenso alla consegna",
     "description": "Descrizione",
     "email": "Email",
@@ -1622,6 +1623,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "La password attuale non è corretta"
       },
       "description": {
         "maxLength": "Lunghezza massima di {max} caratteri superata",

@@ -1573,6 +1573,7 @@
     },
     "cityOrTown": "",
     "country": "",
+    "currentPassword": "Τρέχων κωδικός πρόσβασης",
     "deliveryOptIn": "",
     "description": "",
     "email": "ηλεκτρονικό ταχυδρομείο",
@@ -1622,6 +1623,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "Ο τρέχων κωδικός πρόσβασης είναι λανθασμένος"
       },
       "description": {
         "maxLength": "",

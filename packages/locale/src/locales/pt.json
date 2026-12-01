@@ -1573,6 +1573,7 @@
     },
     "cityOrTown": "Localidade",
     "country": "",
+    "currentPassword": "Palavra-passe atual",
     "deliveryOptIn": "Escolher inscrição",
     "description": "Descrição",
     "email": "Email",
@@ -1622,6 +1623,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "A palavra-passe atual está incorreta"
       },
       "description": {
         "maxLength": "",

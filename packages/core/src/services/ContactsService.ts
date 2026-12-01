@@ -590,6 +590,22 @@ class ContactsService {
   }
 
   /**
+   * Check the contact's password, counting a wrong one as a failed try
+   * @param contact The contact
+   * @param password The password to check
+   * @throws {UnauthorizedError} With the login code if the password is wrong
+   * or the account is locked
+   */
+  async assertPassword(contact: Contact, password: string): Promise<void> {
+    const code = await isValidPassword(contact.password, password);
+    if (code !== LOGIN_CODES.LOGGED_IN) {
+      await this.incrementPasswordTries(contact);
+      throw new UnauthorizedError(code);
+    }
+    await this.resetPasswordTries(contact);
+  }
+
+  /**
    * Starts the reset password flow.
    * This is mostly used after the user has clicked on the forgot password the link on the login page.
    * @param email The email of the contact
@@ -744,15 +760,7 @@ class ContactsService {
       );
     }
 
-    // Validate password
-    const code = await isValidPassword(rdFlow.contact.password, password);
-    if (code !== LOGIN_CODES.LOGGED_IN) {
-      await this.incrementPasswordTries(rdFlow.contact);
-      throw new UnauthorizedError(code);
-    }
-
-    // Reset password tries because the password was correct
-    await this.resetPasswordTries(rdFlow.contact);
+    await this.assertPassword(rdFlow.contact, password);
 
     // Disable MFA, we can use the unsecure method because we already validated the password
     await ContactMfaService.deleteUnsecure(rdFlow.contact);

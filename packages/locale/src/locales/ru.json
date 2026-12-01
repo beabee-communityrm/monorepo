@@ -1574,6 +1574,7 @@
     },
     "cityOrTown": "Город",
     "country": "",
+    "currentPassword": "Текущий пароль",
     "deliveryOptIn": "Согласие на рассылку",
     "description": "Описание",
     "email": "Почта",
@@ -1623,6 +1624,9 @@
       },
       "country": {
         "required": ""
+      },
+      "currentPassword": {
+        "invalid": "Неверный текущий пароль"
       },
       "description": {
         "maxLength": "",

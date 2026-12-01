@@ -31,7 +31,7 @@
         />
 
         <AppInput
-          v-if="!generalContent.oidcEnabled"
+          v-if="!generalContent.oidcEnabled && !contact.hasPassword"
           v-model="data.password"
           :label="t('form.password')"
           type="password"
