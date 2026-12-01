@@ -18,7 +18,7 @@ import {
 } from '#api/dto/PaymentDto';
 import { BasePaymentTransformer } from '#api/transformers/BasePaymentTransformer';
 import ContactTransformer, {
-  loadContactRelations,
+  loadContactRoles,
 } from '#api/transformers/ContactTransformer';
 
 class PaymentTransformer extends BasePaymentTransformer<
@@ -78,7 +78,7 @@ class PaymentTransformer extends BasePaymentTransformer<
         .map((p) => p.contact)
         .filter((c): c is Contact => !!c);
 
-      await loadContactRelations(contacts);
+      await loadContactRoles(contacts);
     }
   }
 

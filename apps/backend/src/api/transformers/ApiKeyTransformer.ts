@@ -12,9 +12,7 @@ import { SelectQueryBuilder } from 'typeorm';
 import { GetApiKeyDto } from '#api/dto/ApiKeyDto';
 
 import { BaseTransformer } from './BaseTransformer.js';
-import ContactTransformer, {
-  loadContactRelations,
-} from './ContactTransformer.js';
+import ContactTransformer, { loadContactRoles } from './ContactTransformer.js';
 
 class ApiKeyTransformer extends BaseTransformer<
   ApiKey,
@@ -43,7 +41,7 @@ class ApiKeyTransformer extends BaseTransformer<
   }
 
   protected modifyItems(keys: ApiKey[]): Promise<void> {
-    return loadContactRelations(keys.map((key) => key.creator));
+    return loadContactRoles(keys.map((key) => key.creator));
   }
 }
 

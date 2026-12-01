@@ -5,9 +5,7 @@ import { TransformPlainToInstance } from 'class-transformer';
 
 import { GetAuthInfoDto } from '#api/dto';
 
-import ContactTransformer, {
-  loadContactRelations,
-} from './ContactTransformer.js';
+import ContactTransformer, { loadContactRoles } from './ContactTransformer.js';
 
 class AuthTransformer {
   /**
@@ -35,7 +33,7 @@ class AuthTransformer {
    */
   async loadAdditionalData(auth: AuthInfo): Promise<void> {
     if (auth.contact) {
-      await loadContactRelations([auth.contact as Contact]);
+      await loadContactRoles([auth.contact as Contact]);
     }
   }
 }

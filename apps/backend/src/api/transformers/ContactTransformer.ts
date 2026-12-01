@@ -187,7 +187,7 @@ class ContactTransformer extends BaseContactTransformer<
     contacts: Contact[],
     query: ListContactsDto
   ): Promise<void> {
-    await loadContactRelations(contacts);
+    await loadContactRoles(contacts);
 
     if (contacts.length > 0) {
       if (query.with?.includes(GetContactWith.Contribution)) {
@@ -382,29 +382,21 @@ class ContactTransformer extends BaseContactTransformer<
 }
 
 /**
- * Loads the roles and contribution for an array of contacts, the relations a
- * query builder leaves out but that are otherwise loaded with every contact.
+ * Loads roles for an array of contacts.
+ * Used to populate the roles relationship after the main query.
  *
- * @param contacts - Array of contacts to load the relations for
+ * @param contacts - Array of contacts to load roles for
  */
-export async function loadContactRelations(contacts: Contact[]): Promise<void> {
+export async function loadContactRoles(contacts: Contact[]): Promise<void> {
   if (contacts.length > 0) {
-    const ids = contacts.map((t) => t.id);
     // Load roles after to ensure offset/limit work
     const roles = await createQueryBuilder(ContactRole, 'cr')
-      .where('cr.contactId IN (:...ids)', { ids })
+      .where('cr.contactId IN (:...ids)', {
+        ids: contacts.map((t) => t.id),
+      })
       .getMany();
-    const contributions = await getRepository(ContactContribution).findBy({
-      contactId: In(ids),
-    });
     for (const contact of contacts) {
       contact.roles = roles.filter((p) => p.contactId === contact.id);
-      const contribution = contributions.find(
-        (c) => c.contactId === contact.id
-      );
-      if (contribution) {
-        contact.contribution = contribution;
-      }
     }
   }
 }

@@ -13,9 +13,7 @@ import { getReviewerRules } from '#api/utils/callouts';
 import { TransformerOperation } from '#type/transformer-operation';
 
 import { BaseTransformer } from './BaseTransformer.js';
-import ContactTransformer, {
-  loadContactRelations,
-} from './ContactTransformer.js';
+import ContactTransformer, { loadContactRoles } from './ContactTransformer.js';
 
 class CalloutReviewerTransformer extends BaseTransformer<
   CalloutReviewer,
@@ -52,7 +50,7 @@ class CalloutReviewerTransformer extends BaseTransformer<
   }
 
   protected async modifyItems(items: CalloutReviewer[]): Promise<void> {
-    await loadContactRelations(items.map((i) => i.contact));
+    await loadContactRoles(items.map((i) => i.contact));
   }
 }
 

@@ -91,8 +91,9 @@ class PaymentService {
   async getContactBySubscription(
     subscriptionId: string
   ): Promise<Contact | null> {
-    return await getRepository(Contact).findOneBy({
-      contribution: { subscriptionId },
+    return await getRepository(Contact).findOne({
+      where: { contribution: { subscriptionId } },
+      relations: { contribution: true },
     });
   }
 
@@ -111,7 +112,7 @@ class PaymentService {
   ): Promise<Contact | null> {
     const account = await getRepository(ContactPaymentAccount).findOne({
       where: { provider, [key]: value },
-      relations: { contact: true },
+      relations: { contact: { contribution: true } },
     });
     return account?.contact || null;
   }
@@ -338,20 +339,21 @@ class PaymentService {
   ): Promise<UpdateContributionResult> {
     log.info('Update contribution for contact ' + contact.id);
 
+    const provider = await this.currentProvider(contact);
+    const contribution = contact.contribution;
+
     // Active members can't change from annual to monthly contributions at the
     // moment as the behaviour of the necessary proration is unclear (i.e. do
     // they get a refund for time not used, does it only change in the next
     // contribution period)
     if (
       contact.membership?.isActive &&
-      contact.contribution.period === ContributionPeriod.Annually &&
+      contribution.period === ContributionPeriod.Annually &&
       form.period !== ContributionPeriod.Annually
     ) {
       throw new CantUpdateContributionError();
     }
 
-    const provider = await this.currentProvider(contact);
-    const contribution = contact.contribution;
     const ret = await provider.processUpdateContribution(form);
 
     await this.handlePostContributionUpdate(contact);

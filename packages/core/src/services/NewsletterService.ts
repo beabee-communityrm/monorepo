@@ -32,12 +32,13 @@ import { convertContactToNlUpdate } from '#utils/newsletter';
 
 import emailService from './EmailService.js';
 import optionsService from './OptionsService.js';
+import PaymentService from './PaymentService.js';
 
 const log = mainLogger.child({ app: 'newsletter-service' });
 
 /**
- * Ensure the contact's newsletter state is loaded then creates a newsletter
- * update object to be sent to the newsletter provider
+ * Ensure the contact's newsletter state and contribution are loaded then
+ * creates a newsletter update object to be sent to the newsletter provider
  *
  * @param contact The contact
  * @param updates Optional updates to apply
@@ -53,6 +54,10 @@ async function contactToNlUpdate(
     contact.newsletter = await getRepository(ContactNewsletter).findOneByOrFail(
       { contactId: contact.id }
     );
+  }
+
+  if (!contact.contribution) {
+    await PaymentService.getContribution(contact);
   }
 
   return convertContactToNlUpdate(contact, updates, opts);

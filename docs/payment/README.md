@@ -158,9 +158,11 @@ method.
 
 ## Principles
 
-- **`PaymentService` owns contributions and accounts.** No other code reads or
-  writes their tables. Other code asks `PaymentService`, or asks for the
-  contribution to be loaded with the contact.
+- **`PaymentService` owns contributions and accounts.** A request changes
+  them only through it and the provider classes it calls. Other code reads a contact's contribution by asking
+  `PaymentService`, or by asking for it to be loaded with the contact. Three
+  things go to the tables directly: the reconcile command and permanent
+  deletion write them, and contact filters query them.
 - **A contact does not carry its contribution.** It is loaded only where a
   query asks for it: the API option `with=contribution` returns what beabee
   stores, for one contact or a list, and `with=paymentSource` asks the provider

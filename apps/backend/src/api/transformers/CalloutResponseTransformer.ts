@@ -27,7 +27,7 @@ import CalloutResponseCommentTransformer from '#api/transformers/CalloutResponse
 import calloutTagTransformer from '#api/transformers/CalloutTagTransformer';
 import CalloutTransformer from '#api/transformers/CalloutTransformer';
 import ContactTransformer, {
-  loadContactRelations,
+  loadContactRoles,
 } from '#api/transformers/ContactTransformer';
 import { getReviewerRules } from '#api/utils';
 
@@ -160,7 +160,7 @@ export class CalloutResponseTransformer extends BaseCalloutResponseTransformer<
           response.latestComment?.contact,
         ])
         .filter((c): c is Contact => !!c);
-      await loadContactRelations(contacts);
+      await loadContactRoles(contacts);
 
       if (query.with?.includes(GetCalloutResponseWith.Tags)) {
         // Load tags after to ensure offset/limit work

@@ -440,7 +440,7 @@ export const reconcile = async (
           customerId: Not(IsNull()),
           ...(argv.contactIds && { contactId: In(argv.contactIds) }),
         },
-        relations: { contact: true },
+        relations: { contact: { contribution: true } },
       })
     ).filter(
       (account) =>

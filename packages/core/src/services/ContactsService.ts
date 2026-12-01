@@ -550,7 +550,8 @@ class ContactsService {
     contact: Contact,
     data: ForceUpdateContribution
   ): Promise<void> {
-    if (contact.contribution.type === ContributionType.Automatic) {
+    const contribution = await PaymentService.getContribution(contact);
+    if (contribution.type === ContributionType.Automatic) {
       throw new CantUpdateContributionError();
     }
 

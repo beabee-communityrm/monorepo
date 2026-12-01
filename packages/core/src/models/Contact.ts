@@ -64,7 +64,7 @@ export class Contact implements TaggableEntity<TagData> {
   @OneToOne('ContactProfile', 'contact')
   profile!: ContactProfile;
 
-  @OneToOne('ContactContribution', 'contact', { eager: true })
+  @OneToOne('ContactContribution', 'contact')
   contribution!: ContactContribution;
 
   @OneToOne('ContactNewsletter', 'contact')
