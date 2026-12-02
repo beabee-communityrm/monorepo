@@ -4,7 +4,6 @@ export type MatomoCommand =
   | ['setSiteId', string]
   | ['requireCookieConsent']
   | ['disableBrowserFeatureDetection']
-  | ['enableLinkTracking']
   | ['setReferrerUrl', string]
   | ['setCustomUrl', string]
   | ['setDocumentTitle', string]
