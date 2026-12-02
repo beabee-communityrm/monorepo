@@ -32,7 +32,7 @@ import EmailService from '#services/EmailService';
 import NewsletterService from '#services/NewsletterService';
 import {
   CompletedPaymentFlow,
-  ForceUpdateContribution,
+  ManualContributionForm,
   PaymentFlowForm,
   UpdateContributionForm,
   UpdateContributionResult,
@@ -160,44 +160,104 @@ class PaymentService {
   }
 
   /**
-   * TODO: Remove this!
-   * @deprecated This is a temporary method until we rework manual contribution updates
-   * @param contact
-   * @param data
+   * Set or replace a contact's manual contribution. A contribution that a
+   * provider collects has to be cancelled first
+   *
+   * @param contact The contact
+   * @param form The manual contribution
    */
-  async forceUpdateContribution(
+  async setManualContribution(
     contact: Contact,
-    data: ForceUpdateContribution
+    form: ManualContributionForm
   ): Promise<void> {
     const contribution = await this.getContribution(contact);
-    if (contribution.type === ContributionType.Automatic) {
+    if (
+      contribution.type === ContributionType.Automatic &&
+      contribution.subscriptionId
+    ) {
       throw new CantUpdateContributionError();
     }
 
-    const period = data.period && data.amount ? data.period : null;
-    const monthlyAmount =
-      data.period && data.amount
-        ? data.amount / (data.period === ContributionPeriod.Annually ? 12 : 1)
-        : null;
+    const hasAmount = !!form.period && !!form.monthlyAmount;
 
+    // Nothing of a contribution a provider collected before applies any more
+    await this.updateData(contact, {
+      payFee: null,
+      nextAmount: null,
+      cancelledAt: null,
+    });
     await this.updateContribution(contact, {
-      provider:
-        data.type === ContributionType.Manual
-          ? PaymentProviderName.Manual
-          : null,
-      period,
-      monthlyAmount,
+      provider: PaymentProviderName.Manual,
+      period: hasAmount ? form.period! : null,
+      monthlyAmount: hasAmount ? form.monthlyAmount! : null,
     });
 
     // Every manual contributor has a manual account, nobody else does
-    if (data.type === ContributionType.Manual) {
-      await this.updateAccount(contact, PaymentProviderName.Manual, {
-        mandateId: data.source || null,
-        customerId: data.reference || null,
-      });
-    } else {
-      await this.deleteAccount(contact, PaymentProviderName.Manual);
+    await this.updateAccount(contact, PaymentProviderName.Manual, {
+      mandateId: form.source || null,
+      customerId: form.reference || null,
+    });
+
+    await ActivityService.addEvent({
+      eventType: ActivityEventType.ContactContributionUpdated,
+      targetId: contact.id,
+      metadata: null,
+    });
+  }
+
+  /**
+   * Change the amount and period of a contact's manual contribution
+   *
+   * @param contact The contact
+   * @param form The new amount and period
+   */
+  async updateManualContribution(
+    contact: Contact,
+    form: Pick<UpdateContributionForm, 'monthlyAmount' | 'period'>
+  ): Promise<void> {
+    const contribution = await this.getContribution(contact);
+    if (contribution.type !== ContributionType.Manual) {
+      throw new CantUpdateContributionError();
     }
+
+    await this.updateContribution(contact, {
+      period: form.period,
+      monthlyAmount: form.monthlyAmount,
+    });
+
+    await ActivityService.addEvent({
+      eventType: ActivityEventType.ContactContributionUpdated,
+      targetId: contact.id,
+      metadata: null,
+    });
+  }
+
+  /**
+   * Remove a contact's contribution along with a manual account. A
+   * contribution that a provider collects has to be cancelled first
+   *
+   * @param contact The contact
+   */
+  async removeContribution(contact: Contact): Promise<void> {
+    const contribution = await this.getContribution(contact);
+    if (
+      contribution.type === ContributionType.Automatic &&
+      contribution.subscriptionId
+    ) {
+      throw new CantUpdateContributionError();
+    }
+
+    await this.updateData(contact, {
+      payFee: null,
+      nextAmount: null,
+      cancelledAt: null,
+    });
+    await this.updateContribution(contact, {
+      provider: null,
+      period: null,
+      monthlyAmount: null,
+    });
+    await this.deleteAccount(contact, PaymentProviderName.Manual);
 
     await ActivityService.addEvent({
       eventType: ActivityEventType.ContactContributionUpdated,
@@ -269,8 +329,7 @@ class PaymentService {
     const contribution = await this.getContribution(contact);
     accounts ||= await this.getAccounts(contact);
     const name =
-      (contribution.provider !== PaymentProviderName.Manual &&
-        contribution.provider) ||
+      contribution.provider ||
       accounts.find((a) => a.method)?.provider ||
       PaymentProviderName.Manual;
 
@@ -339,7 +398,16 @@ class PaymentService {
         oldMethod: oldAccount?.method,
         newMethod,
       });
-      await current.cancelContribution(false);
+      // The saved payment method can be with another provider than the one
+      // that collects the contribution, and is removed where it is
+      const previous = oldAccount
+        ? new PaymentProviders[oldAccount.provider](
+            contact,
+            contribution,
+            oldAccount
+          )
+        : current;
+      await previous.cancelContribution(false);
 
       // The old account stays as the contact's identity at that provider,
       // without its method

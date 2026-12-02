@@ -174,11 +174,10 @@ describe.skipIf(!hasStripeKey)(
         lastname: 'Manual',
       });
       onTestFinished(() => client.contact.delete(contact.id));
-      await client.contact.contribution.forceUpdate(contact.id, {
-        type: ContributionType.Manual,
+      await client.contact.contribution.startManual(contact.id, {
         amount: 5,
         period: ContributionPeriod.Monthly,
-        reference: 'REF-1',
+        payment: { method: 'manual', reference: 'REF-1' },
       });
 
       await completePayment(

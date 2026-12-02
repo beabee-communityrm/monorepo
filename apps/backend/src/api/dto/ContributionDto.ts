@@ -1,16 +1,19 @@
 import {
   ContributionPeriod,
-  ContributionType,
+  ManualPaymentData,
   PaymentMethod,
+  StartManualContributionData,
 } from '@beabee/beabee-common';
 
+import { Type } from 'class-transformer';
 import {
+  Equals,
   IsBoolean,
   IsEnum,
-  IsIn,
   IsNumber,
   IsOptional,
   IsString,
+  ValidateNested,
 } from 'class-validator';
 
 import IsTrustedUrl from '#api/validators/IsTrustedUrl';
@@ -44,17 +47,9 @@ export class StartContributionDto
   paymentMethod!: PaymentMethod;
 }
 
-export class ForceUpdateContributionDto {
-  @IsIn([ContributionType.Manual, ContributionType.None])
-  type!: ContributionType.Manual | ContributionType.None;
-
-  @IsOptional()
-  @IsNumber()
-  amount?: number;
-
-  @IsOptional()
-  @IsEnum(ContributionPeriod)
-  period?: ContributionPeriod;
+export class ManualPaymentDto implements ManualPaymentData {
+  @Equals('manual')
+  method!: 'manual';
 
   @IsOptional()
   @IsString()
@@ -63,4 +58,18 @@ export class ForceUpdateContributionDto {
   @IsOptional()
   @IsString()
   reference?: string;
+}
+
+export class StartManualContributionDto implements StartManualContributionData {
+  @IsOptional()
+  @IsNumber()
+  amount?: number;
+
+  @IsOptional()
+  @IsEnum(ContributionPeriod)
+  period?: ContributionPeriod;
+
+  @ValidateNested()
+  @Type(() => ManualPaymentDto)
+  payment!: ManualPaymentDto;
 }

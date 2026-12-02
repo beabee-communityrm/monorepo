@@ -1,4 +1,5 @@
 import {
+  ApiErrorCode,
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
@@ -13,6 +14,7 @@ import {
   client,
   completeContribution,
   createClockContact,
+  createContributor,
   getContributionRow,
   startContribution,
   waitForPayments,
@@ -32,10 +34,10 @@ async function createManualContributor(daysLeft: number) {
   const contact = await createClockContact();
   const dateExpires = new Date(Date.now() + daysLeft * DAY * 1000);
 
-  await client.contact.contribution.forceUpdate(contact.contactId, {
-    type: ContributionType.Manual,
+  await client.contact.contribution.startManual(contact.contactId, {
     amount: 5,
     period: ContributionPeriod.Monthly,
+    payment: { method: 'manual' },
   });
   await client.contact.role.update(contact.contactId, 'member', {
     dateAdded: new Date(),
@@ -119,6 +121,40 @@ describe.skipIf(!hasStripeKey)(
       ]);
       // The change to the new amount adds an empty invoice
       expect(payments.map((payment) => payment.amount).sort()).toEqual([0, 5]);
+    });
+
+    it('refuses a manual contribution while a subscription runs, and allows it after cancelling', async () => {
+      const { contactId } = await createContributor(
+        5,
+        ContributionPeriod.Monthly
+      );
+      const manual = {
+        amount: 7,
+        period: ContributionPeriod.Monthly,
+        payment: { method: 'manual' as const, reference: 'REF-2' },
+      };
+
+      await expect(
+        client.contact.contribution.startManual(contactId, manual)
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION,
+      });
+
+      await client.contact.contribution.cancel(contactId);
+
+      expect(
+        await client.contact.contribution.startManual(contactId, manual)
+      ).toMatchObject({
+        type: ContributionType.Manual,
+        amount: 7,
+        paymentSource: { method: null, reference: 'REF-2' },
+      });
+      // Nothing of the cancelled contribution is left
+      expect(await getContributionRow(contactId)).toMatchObject({
+        provider: 'manual',
+        cancelledAt: null,
+        subscriptionId: null,
+      });
     });
   }
 );

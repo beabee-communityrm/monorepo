@@ -128,14 +128,11 @@ function getDeliveryAddress(row: SteadyRow): [boolean, Address | null] {
 async function setContributionData(contact: Contact, row: SteadyRow) {
   const period = convertPeriod(row.subscription_period);
 
-  await PaymentService.forceUpdateContribution(contact, {
-    type: ContributionType.Manual,
+  await PaymentService.setManualContribution(contact, {
     source: 'Steady',
     reference: row.plan_name,
     period,
-    amount:
-      (row.plan_monthly_amount_cents / 100) *
-      (period === ContributionPeriod.Annually ? 12 : 1),
+    monthlyAmount: row.plan_monthly_amount_cents / 100,
   });
 }
 
