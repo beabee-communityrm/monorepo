@@ -42,6 +42,7 @@ import { type LocationQueryValue, useRoute, useRouter } from 'vue-router';
 
 import JoinFormStep1 from '#components/pages/join/JoinFormStep1.vue';
 import JoinFormStep2 from '#components/pages/join/JoinFormStep2.vue';
+import { trackMatomoEvent } from '#lib/matomo';
 import { generalContent, isEmbed } from '#store';
 import type { JoinFormData } from '#type/join-form-data';
 import { client } from '#utils/api';
@@ -51,6 +52,31 @@ const route = useRoute();
 const router = useRouter();
 
 const stripeClientSecret = ref('');
+
+/** Payment method names for Matomo, in English on every instance */
+const MATOMO_METHOD_NAMES: Record<PaymentMethod, string> = {
+  [PaymentMethod.StripeCard]: 'card',
+  [PaymentMethod.StripeSEPA]: 'SEPA',
+  [PaymentMethod.StripeBACS]: 'BACS',
+  [PaymentMethod.StripePayPal]: 'PayPal',
+  [PaymentMethod.StripeIdeal]: 'iDEAL',
+  [PaymentMethod.GoCardlessDirectDebit]: 'GoCardless',
+};
+
+function trackContinue() {
+  if (generalContent.value.hideContribution) {
+    trackMatomoEvent('Join', 'Continue');
+  } else if (formData.noContribution) {
+    trackMatomoEvent('Join', 'Continue', 'no contribution');
+  } else {
+    trackMatomoEvent('Join', 'Continue', formData.period, formData.amount);
+    trackMatomoEvent(
+      'Join',
+      'Chosen method',
+      MATOMO_METHOD_NAMES[formData.paymentMethod]
+    );
+  }
+}
 
 // Extract URL routes as strings from LocationQueryValue type provided by route.query
 function getUrlRouteAsString(
@@ -102,6 +128,7 @@ const formData = reactive<JoinFormData>({
 });
 
 async function submitStep1() {
+  trackContinue();
   try {
     const clientData: SignupData = {
       email: formData.email,
