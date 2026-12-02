@@ -122,6 +122,7 @@ import { useI18n } from 'vue-i18n';
 
 import FormRenderer from '#components/form-renderer/FormRenderer.vue';
 import AppNewsletterOptIn from '#components/newsletter/AppNewsletterOptIn.vue';
+import { trackMatomoEvent } from '#lib/matomo';
 import { currentUser } from '#store';
 import { client } from '#utils/api';
 import { getNextSlideId, getVisibleSlides } from '#utils/callouts';
@@ -247,6 +248,9 @@ async function handleSubmit() {
       },
       captchaToken.value
     );
+    if (!props.preview) {
+      trackMatomoEvent('CrowdNewsroom', 'Submit', props.callout.slug);
+    }
     emit('submitted');
   } catch (err) {
     formError.value = t('callout.form.submittingResponseError');
@@ -270,7 +274,19 @@ async function focusCurrentSlide() {
     ?.focus({ preventScroll: true });
 }
 
+/** Sends a slide button click, named for the slide being left */
+function trackSlideEvent(action: string) {
+  if (!props.preview) {
+    trackMatomoEvent(
+      'CrowdNewsroom',
+      action,
+      `${props.callout.slug} slide ${currentSlideNo.value + 1}`
+    );
+  }
+}
+
 function handleNextSlide() {
+  trackSlideEvent('Next slide');
   const nextSlideId = getNextSlideId(
     slides.value,
     currentSlideNo.value,
@@ -284,6 +300,7 @@ function handleNextSlide() {
 }
 
 function handlePrevSlide() {
+  trackSlideEvent('Previous slide');
   slideIds.value.shift();
   focusCurrentSlide();
 }
