@@ -38,19 +38,42 @@ import {
 import { TooManyRequestsError } from '@beabee/client';
 
 import { computed, onBeforeMount, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { type LocationQueryValue, useRoute, useRouter } from 'vue-router';
 
 import JoinFormStep1 from '#components/pages/join/JoinFormStep1.vue';
 import JoinFormStep2 from '#components/pages/join/JoinFormStep2.vue';
+import { trackMatomoEvent } from '#lib/matomo';
 import { generalContent, isEmbed } from '#store';
 import type { JoinFormData } from '#type/join-form-data';
 import { client } from '#utils/api';
 import { notifyRateLimited } from '#utils/api-error';
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
 const stripeClientSecret = ref('');
+
+function trackContinue() {
+  if (generalContent.value.hideContribution) {
+    trackMatomoEvent('Join', 'Continue');
+  } else if (formData.noContribution) {
+    trackMatomoEvent('Join', 'Continue', t('join.noContributionShort'));
+  } else {
+    trackMatomoEvent(
+      'Join',
+      'Continue',
+      t(`common.paymentPeriod.${formData.period}`),
+      formData.amount
+    );
+    trackMatomoEvent(
+      'Join',
+      'Chosen method',
+      t(`paymentMethods.${formData.paymentMethod}.label`)
+    );
+  }
+}
 
 // Extract URL routes as strings from LocationQueryValue type provided by route.query
 function getUrlRouteAsString(
@@ -102,6 +125,7 @@ const formData = reactive<JoinFormData>({
 });
 
 async function submitStep1() {
+  trackContinue();
   try {
     const clientData: SignupData = {
       email: formData.email,

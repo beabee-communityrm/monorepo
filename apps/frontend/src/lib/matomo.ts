@@ -72,6 +72,22 @@ export function openMatomoConsent(): void {
   matomoConsentOpen.value = true;
 }
 
+/**
+ * Tracks an action that doesn't change the page, such as a join form button.
+ * Shows in Matomo under Behaviour › Events.
+ *
+ * @param name Which thing the action happened to, e.g. the CrowdNewsroom slide
+ * @param value A number Matomo adds up and averages per name, e.g. an amount
+ */
+export function trackMatomoEvent(
+  category: string,
+  action: string,
+  name?: string,
+  value?: number
+): void {
+  push('trackEvent', category, action, name, value);
+}
+
 function trackedUrl(to: RouteLocationNormalized): string {
   // The route pattern unless the route asks for the real path:
   // /auth/reset-password/3f9a… becomes /auth/reset-password/:id
