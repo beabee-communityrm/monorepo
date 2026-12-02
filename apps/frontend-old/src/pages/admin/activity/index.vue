@@ -75,7 +75,11 @@ import AppPaginatedTable from '#components/table/AppPaginatedTable.vue';
 import { addBreadcrumb } from '#store/breadcrumb';
 import type { FilterGroups } from '#type/search';
 import type { Header } from '#type/table';
-import { getActorLabel, getEventDescription } from '#utils/activity';
+import {
+  getActorLabel,
+  getEventDescription,
+  getEventTypeLabel,
+} from '#utils/activity';
 import { client } from '#utils/api';
 import { extractErrorText } from '#utils/api-error';
 import {
@@ -166,6 +170,14 @@ const filterGroups = computed<FilterGroups>(() => [
           { id: 'user', label: t('activity.actorType.user') },
           { id: 'system', label: t('activity.actorType.system') },
         ],
+      },
+      eventType: {
+        type: 'enum',
+        label: t('activity.data.eventTypeFilter'),
+        options: Object.values(ActivityEventType).map((type) => ({
+          id: type,
+          label: getEventTypeLabel(type),
+        })),
       },
     },
   },
