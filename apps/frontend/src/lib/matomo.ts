@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 
-import type { MatomoCommand, MatomoConsent } from '#type/matomo';
+import type { MatomoCommand, MatomoConsent, MatomoEvent } from '#type/matomo';
 
 import env from '../env';
 import { currentUser } from '../store';
@@ -75,17 +75,9 @@ export function openMatomoConsent(): void {
 /**
  * Tracks an action that doesn't change the page, such as a join form button.
  * Shows in Matomo under Behaviour › Events.
- *
- * @param name Which thing the action happened to, e.g. the CrowdNewsroom slide
- * @param value A number Matomo adds up and averages per name, e.g. an amount
  */
-export function trackMatomoEvent(
-  category: string,
-  action: string,
-  name?: string,
-  value?: number
-): void {
-  push('trackEvent', category, action, name, value);
+export function trackMatomoEvent(...event: MatomoEvent): void {
+  push('trackEvent', ...event);
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {

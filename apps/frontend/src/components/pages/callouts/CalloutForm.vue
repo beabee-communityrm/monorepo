@@ -275,7 +275,7 @@ async function focusCurrentSlide() {
 }
 
 /** Sends a slide button click, named for the slide being left */
-function trackSlideEvent(action: string) {
+function trackSlideEvent(action: 'Next slide' | 'Previous slide') {
   if (!props.preview) {
     trackMatomoEvent(
       'CrowdNewsroom',
