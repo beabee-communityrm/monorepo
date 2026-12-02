@@ -13,8 +13,7 @@
 </template>
 
 <script lang="ts" setup>
-// @ts-ignore
-import { qrcode } from 'qrcode-generator/qrcode.mjs';
+import qrcode from 'qrcode-generator';
 import { onMounted, ref, watch } from 'vue';
 
 import type { AppQrCodeProps } from '../../types/qr-code';
