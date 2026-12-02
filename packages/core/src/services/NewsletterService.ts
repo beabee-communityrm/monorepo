@@ -63,13 +63,11 @@ async function contactToNlUpdate(
 
   // Read here and not through PaymentService: this service must not depend
   // on it, so that PaymentService can call the newsletter sync
-  if (!contact.contribution) {
-    contact.contribution = await getRepository(
-      ContactContribution
-    ).findOneByOrFail({ contactId: contact.id });
-  }
+  const contribution = await getRepository(ContactContribution).findOneByOrFail(
+    { contactId: contact.id }
+  );
 
-  return convertContactToNlUpdate(contact, updates, opts);
+  return convertContactToNlUpdate(contact, contribution, updates, opts);
 }
 
 function createProvider(): NewsletterProvider {

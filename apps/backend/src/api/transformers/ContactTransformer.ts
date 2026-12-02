@@ -192,8 +192,10 @@ class ContactTransformer extends BaseContactTransformer<
     if (contacts.length > 0) {
       if (query.with?.includes(GetContactWith.Contribution)) {
         for (const contact of contacts) {
-          contact.contributionInfo =
-            PaymentService.getStoredContributionInfo(contact);
+          contact.contributionInfo = PaymentService.getStoredContributionInfo(
+            contact,
+            contact.contribution
+          );
         }
       }
 

@@ -90,28 +90,28 @@ export class StripeProvider extends PaymentProvider {
     // their previous amount so Stripe can automatically handle any proration
     if (
       this.contact.membership?.isActive &&
-      this.data.type === ContributionType.Manual
+      this.contribution.type === ContributionType.Manual
     ) {
       log.info('Creating new subscription for manual contributor');
       const newSubscription = await createSubscription(
         this.account.customerId,
         {
           ...form,
-          monthlyAmount: this.data.monthlyAmount || 0,
+          monthlyAmount: this.contribution.monthlyAmount || 0,
         },
         this.method,
-        calcRenewalDate(this.contact)
+        calcRenewalDate(this.contact, this.contribution)
       );
       // Set this for the updateOrCreateSubscription call below
-      this.data.subscriptionId = newSubscription.id;
+      this.contribution.subscriptionId = newSubscription.id;
     }
 
     const { subscription, startNow } =
       await this.updateOrCreateSubscription(form);
 
-    this.data.subscriptionId = subscription.id;
-    this.data.payFee = form.payFee;
-    this.data.nextAmount = startNow
+    this.contribution.subscriptionId = subscription.id;
+    this.contribution.payFee = form.payFee;
+    this.contribution.nextAmount = startNow
       ? null
       : {
           chargeable: getChargeableAmount(form, this.method),
@@ -121,7 +121,7 @@ export class StripeProvider extends PaymentProvider {
           ...(subscription.pending_update && { pending: true }),
         };
 
-    await this.updateData();
+    await this.save();
 
     // The caller offers the member the authentication once the update is
     // persisted. A new subscription starts the membership anyway, Stripe
@@ -175,13 +175,13 @@ export class StripeProvider extends PaymentProvider {
       await stripe.paymentMethods.detach(this.account.mandateId);
       this.account.mandateId = null;
     }
-    if (this.data.subscriptionId) {
-      await deleteSubscription(this.data.subscriptionId);
-      this.data.subscriptionId = null;
+    if (this.contribution.subscriptionId) {
+      await deleteSubscription(this.contribution.subscriptionId);
+      this.contribution.subscriptionId = null;
     }
-    this.data.nextAmount = null;
+    this.contribution.nextAmount = null;
 
-    await this.updateData();
+    await this.save();
   }
 
   /**
@@ -281,7 +281,7 @@ export class StripeProvider extends PaymentProvider {
 
     this.account.mandateId = flow.mandateId;
 
-    await this.updateData();
+    await this.save();
   }
 
   /**
@@ -304,7 +304,7 @@ export class StripeProvider extends PaymentProvider {
       flow.mandateId,
       flow.params.vatNumber
     );
-    await this.updateData();
+    await this.save();
 
     try {
       await chargeOneTimePayment(
@@ -336,20 +336,20 @@ export class StripeProvider extends PaymentProvider {
   ): Promise<Awaited<ReturnType<typeof updateSubscription>>> {
     // Stripe rejects amount or period changes on an incomplete subscription
     const isIncomplete =
-      !!this.data.subscriptionId &&
+      !!this.contribution.subscriptionId &&
       !!this.contact.membership?.isActive &&
-      (await stripe.subscriptions.retrieve(this.data.subscriptionId)).status ===
-        'incomplete';
+      (await stripe.subscriptions.retrieve(this.contribution.subscriptionId))
+        .status === 'incomplete';
 
     if (
-      this.data.subscriptionId &&
+      this.contribution.subscriptionId &&
       this.contact.membership?.isActive &&
       !isIncomplete
     ) {
-      log.info('Update subscription ' + this.data.subscriptionId);
+      log.info('Update subscription ' + this.contribution.subscriptionId);
       try {
         return await updateSubscription(
-          this.data.subscriptionId,
+          this.contribution.subscriptionId,
           form,
           this.method
         );
@@ -371,7 +371,9 @@ export class StripeProvider extends PaymentProvider {
         this.method,
         // The membership an incomplete subscription granted was never paid
         // for, so its replacement charges straight away
-        isIncomplete ? undefined : calcRenewalDate(this.contact)
+        isIncomplete
+          ? undefined
+          : calcRenewalDate(this.contact, this.contribution)
       );
 
       // A declined first payment would leave an incomplete subscription that

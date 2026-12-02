@@ -160,15 +160,18 @@ method.
 
 - **`PaymentService` owns contributions and accounts.** A request changes
   them only through it and the provider classes it calls. Other code reads a
-  contact's contribution by asking `PaymentService`, or by asking for it to be
-  loaded with the contact. Four things go to the tables directly: the
+  contact's contribution by asking `PaymentService`, which returns it as a
+  value of its own. Four things go to the tables directly: the
   reconcile command and permanent deletion write them, and contact filters and
   the newsletter sync read them. The newsletter sync reads the table itself so
   that it does not depend on `PaymentService`, which can then call it.
-- **A contact does not carry its contribution.** It is loaded only where a
-  query asks for it: the API option `with=contribution` returns what beabee
-  stores, for one contact or a list, and `with=paymentSource` asks the provider
-  how the contact pays, for one contact only.
+- **A contact does not carry its contribution.** Functions that need it take
+  it as a parameter next to the contact. Only a query over many contacts joins
+  it onto them: the contact list of the API, the exports, the bulk newsletter
+  sync and the reconcile command. The API option
+  `with=contribution` returns what beabee stores, for one contact or a list,
+  and `with=paymentSource` asks the provider how the contact pays, for one
+  contact only.
 - **Payments are recorded from the provider, not from the request.** A request
   starts or changes a contribution at the provider. The payment itself is
   stored when the provider's webhook reports it, and that is also what extends

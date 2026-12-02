@@ -6,11 +6,10 @@ import PaymentService from '../services/PaymentService.js';
 import { StripeWebhookEventHandler } from './stripe-webhook-event-handler.js';
 
 const contact = Object.assign(new Contact(), { id: 'contact-1' });
+const contribution = new ContactContribution();
 
 function createContact(nextAmount: ContactContribution['nextAmount']): Contact {
-  contact.contribution = Object.assign(new ContactContribution(), {
-    nextAmount,
-  });
+  contribution.nextAmount = nextAmount;
   return contact;
 }
 
@@ -48,7 +47,7 @@ describe('StripeWebhookEventHandler', () => {
   const updateContribution = vi
     .spyOn(PaymentService, 'updateContribution')
     .mockResolvedValue();
-  const updateData = vi.spyOn(PaymentService, 'updateData').mockResolvedValue();
+  vi.spyOn(PaymentService, 'getContribution').mockResolvedValue(contribution);
   const getContactBySubscription = vi.spyOn(
     PaymentService,
     'getContactBySubscription'
@@ -124,10 +123,10 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContribution).toHaveBeenCalledWith(contact, {
+      expect(updateContribution).toHaveBeenCalledWith(contact, contribution, {
         monthlyAmount: 15,
+        nextAmount: null,
       });
-      expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
     });
 
     it('clears the next amount when a pending update expired unpaid', async () => {
@@ -141,8 +140,9 @@ describe('StripeWebhookEventHandler', () => {
         })
       );
 
-      expect(updateContribution).not.toHaveBeenCalled();
-      expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
+      expect(updateContribution).toHaveBeenCalledWith(contact, contribution, {
+        nextAmount: null,
+      });
     });
 
     it('keeps a scheduled next amount when a pending update expired', async () => {
@@ -157,7 +157,6 @@ describe('StripeWebhookEventHandler', () => {
       );
 
       expect(updateContribution).not.toHaveBeenCalled();
-      expect(updateData).not.toHaveBeenCalled();
     });
 
     it('ignores an update that is still pending', async () => {
@@ -174,7 +173,6 @@ describe('StripeWebhookEventHandler', () => {
       );
 
       expect(updateContribution).not.toHaveBeenCalled();
-      expect(updateData).not.toHaveBeenCalled();
     });
   });
 });

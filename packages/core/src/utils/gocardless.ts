@@ -106,10 +106,10 @@ async function confirmPayment(payment: Payment): Promise<void> {
 
   const contribution = await PaymentService.getContribution(payment.contact);
   if (payment.amount === contribution.nextAmount?.chargeable) {
-    await PaymentService.updateContribution(payment.contact, {
+    await PaymentService.updateContribution(payment.contact, contribution, {
       monthlyAmount: contribution.nextAmount.monthly,
+      nextAmount: null,
     });
-    await PaymentService.updateData(payment.contact, { nextAmount: null });
   }
   // TODO: resubscribe to newsletter
 }

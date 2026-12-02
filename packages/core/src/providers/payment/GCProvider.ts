@@ -101,19 +101,22 @@ export class GCProvider extends PaymentProvider {
 
     let subscription: Subscription | undefined;
 
-    if (this.data.subscriptionId) {
+    if (this.contribution.subscriptionId) {
       if (
         this.contact.membership?.isActive &&
-        this.data.period === form.period
+        this.contribution.period === form.period
       ) {
-        subscription = await updateSubscription(this.data.subscriptionId, form);
+        subscription = await updateSubscription(
+          this.contribution.subscriptionId,
+          form
+        );
       } else {
         // Cancel failed subscriptions or when period is changing
         await this.cancelContribution(true);
       }
     }
 
-    const renewalDate = calcRenewalDate(this.contact);
+    const renewalDate = calcRenewalDate(this.contact, this.contribution);
     let expiryDate;
 
     if (subscription) {
@@ -135,7 +138,7 @@ export class GCProvider extends PaymentProvider {
         this.account.mandateId,
         renewalDate,
         form,
-        this.data.monthlyAmount || 0
+        this.contribution.monthlyAmount || 0
       ));
 
     log.info('Activate contribution for ' + this.contact.id, {
@@ -145,16 +148,16 @@ export class GCProvider extends PaymentProvider {
       expiryDate,
     });
 
-    this.data.subscriptionId = subscription.id!;
-    this.data.payFee = form.payFee;
-    this.data.nextAmount = startNow
+    this.contribution.subscriptionId = subscription.id!;
+    this.contribution.payFee = form.payFee;
+    this.contribution.nextAmount = startNow
       ? null
       : {
           monthly: form.monthlyAmount,
           chargeable: Number(subscription.amount),
         };
 
-    await this.updateData();
+    await this.save();
 
     return { form, startNow, expiryDate: moment.utc(expiryDate).toDate() };
   }
@@ -197,16 +200,16 @@ export class GCProvider extends PaymentProvider {
   async cancelContribution(keepMandate: boolean): Promise<void> {
     log.info('Cancel subscription for ' + this.contact.id, { keepMandate });
 
-    const subscriptionId = this.data.subscriptionId;
+    const subscriptionId = this.contribution.subscriptionId;
     const mandateId = this.account.mandateId;
 
-    this.data.nextAmount = null;
-    this.data.subscriptionId = null;
+    this.contribution.nextAmount = null;
+    this.contribution.subscriptionId = null;
     if (!keepMandate) {
       this.account.mandateId = null;
     }
     // Save before cancelling to stop the webhook triggering a cancelled email
-    await this.updateData();
+    await this.save();
 
     if (mandateId && !keepMandate) {
       await gocardless.mandates.cancel(mandateId);
@@ -255,30 +258,34 @@ export class GCProvider extends PaymentProvider {
   ): Promise<void> {
     log.info('Update payment source for ' + this.contact.id, {
       userId: this.contact.id,
-      data: this.data,
+      data: this.contribution,
       completedPaymentFlow,
     });
 
-    const hadSubscription = !!this.data.subscriptionId;
+    const hadSubscription = !!this.contribution.subscriptionId;
     const mandateId = this.account.mandateId;
 
-    this.data.subscriptionId = null;
+    this.contribution.subscriptionId = null;
     this.account.customerId = completedPaymentFlow.customerId;
     this.account.mandateId = completedPaymentFlow.mandateId;
 
     // Save before cancelling to stop the webhook triggering a cancelled email
-    await this.updateData();
+    await this.save();
 
     if (mandateId) {
       // This will also cancel the subscription
       await gocardless.mandates.cancel(mandateId);
     }
 
-    if (hadSubscription && this.data.period && this.data.monthlyAmount) {
+    if (
+      hadSubscription &&
+      this.contribution.period &&
+      this.contribution.monthlyAmount
+    ) {
       await this.processUpdateContribution({
-        monthlyAmount: this.data.monthlyAmount,
-        period: this.data.period,
-        payFee: !!this.data.payFee,
+        monthlyAmount: this.contribution.monthlyAmount,
+        period: this.contribution.period,
+        payFee: !!this.contribution.payFee,
         prorate: false,
       });
     }
@@ -305,7 +312,7 @@ export class GCProvider extends PaymentProvider {
     }
 
     // Can always change contribution if there is no subscription
-    if (!this.data.subscriptionId) {
+    if (!this.contribution.subscriptionId) {
       return true;
     }
 
@@ -314,7 +321,7 @@ export class GCProvider extends PaymentProvider {
     // result in double charging
     return (
       (useExistingMandate &&
-        this.data.period === 'monthly' &&
+        this.contribution.period === 'monthly' &&
         form.period === 'monthly') ||
       !(
         this.account.mandateId &&

@@ -1,6 +1,7 @@
 import {
   ContributionPeriod,
   ContributionType,
+  MembershipStatus,
   PaymentMethod,
   PaymentPeriod,
   calcPaymentFee,
@@ -12,7 +13,11 @@ import { setYear } from 'date-fns/setYear';
 import { sub } from 'date-fns/sub';
 
 import config from '#config/config';
-import { Contact, ContactPaymentAccount } from '#models/index';
+import {
+  Contact,
+  ContactContribution,
+  ContactPaymentAccount,
+} from '#models/index';
 import { PaymentFlowForm, UpdateContributionForm } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
 
@@ -114,19 +119,42 @@ export function getChargeableAmount(
 }
 
 /**
+ * Get the state of a contact's membership. A cancelled contribution leaves
+ * an active membership to expire
+ *
+ * @param contact The contact
+ * @param contribution The contact's contribution
+ * @returns The membership status
+ */
+export function getMembershipStatus(
+  contact: Contact,
+  contribution: ContactContribution
+): MembershipStatus {
+  return contact.membership
+    ? contact.membership.isActive
+      ? contribution.cancelledAt
+        ? MembershipStatus.Expiring
+        : MembershipStatus.Active
+      : MembershipStatus.Expired
+    : MembershipStatus.None;
+}
+
+/**
  * Calculate the contact's membership renewal date based on their membership
  * expiry date or start date if they are a non-expiring member
  *
  * @param contact The contact to calculate for
+ * @param contribution The contact's contribution
  * @returns The renewal date or undefined if they are not a member
  */
 export function calcRenewalDate(
   contact: Contact,
+  contribution: ContactContribution,
   now?: Date
 ): Date | undefined {
   if (
     !contact.membership?.isActive ||
-    contact.contribution.type === ContributionType.None
+    contribution.type === ContributionType.None
   ) {
     return;
   }
@@ -138,7 +166,7 @@ export function calcRenewalDate(
   if (contact.membership.dateExpires) {
     // Simple case, use their expiry date
     renewalDate = sub(contact.membership.dateExpires, config.gracePeriod);
-  } else if (contact.contribution.period === ContributionPeriod.Annually) {
+  } else if (contribution.period === ContributionPeriod.Annually) {
     // Annual contribution, calculate based on their start date
     const thisYear = getYear(now);
     // Find the next time their renewal occurs (either later this year or next year)
@@ -154,7 +182,7 @@ export function calcRenewalDate(
   // manual contributors had their expiry date set arbritarily in the future
   const maxDate = addMonths(
     now,
-    contact.contribution.period === ContributionPeriod.Annually ? 12 : 1
+    contribution.period === ContributionPeriod.Annually ? 12 : 1
   );
   return renewalDate > maxDate ? maxDate : renewalDate;
 }
