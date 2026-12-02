@@ -10,6 +10,11 @@ import { SyncDangerArgs } from '../../../types/sync.js';
 const log = mainLogger.child({ app: 'sync-newsletter-clear-pending-status' });
 
 export async function clearPendingStatus(args: SyncDangerArgs): Promise<void> {
+  if (!newsletterBulkService.isEnabled) {
+    log.info('No bulk newsletter provider is configured, nothing to sync');
+    return;
+  }
+
   await runApp(async () => {
     log.info('📡 Fetching contact lists...');
 

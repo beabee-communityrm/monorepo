@@ -364,6 +364,11 @@ async function runMismatchFixes(
 export async function reconcile(
   argv: SyncNewsletterReconcileArgs
 ): Promise<void> {
+  if (!newsletterBulkService.isEnabled) {
+    log.info('No bulk newsletter provider is configured, nothing to sync');
+    return;
+  }
+
   await runApp(async () => {
     // Prevent uploading new contacts when we are only fetching limited data
     // from the newsletter service

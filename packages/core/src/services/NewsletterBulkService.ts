@@ -35,6 +35,10 @@ class NewsletterBulkService {
       ? new MailchimpBulkProvider(config.newsletter.settings)
       : new NoneBulkProvider();
 
+  get isEnabled(): boolean {
+    return config.newsletter.provider === 'mailchimp';
+  }
+
   /**
    * Upserts the list of contacts to the newsletter provider. Unlike
    * NewsletterService.upsertContact, this syncs the basic contact information

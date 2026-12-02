@@ -14,6 +14,11 @@ const log = mainLogger.child({ app: 'sync-newsletter-active-member-tag' });
 export const syncActiveMemberTag = async (
   args: SyncNewsletterActiveMemberTagArgs
 ): Promise<void> => {
+  if (!newsletterBulkService.isEnabled) {
+    log.info('No bulk newsletter provider is configured, nothing to sync');
+    return;
+  }
+
   await runApp(async () => {
     log.info('Fetching contacts', { since: args.since, until: args.until });
 

@@ -9,6 +9,11 @@ const log = mainLogger.child({ app: 'sync-newsletter-refresh-cached-groups' });
 export const refreshCachedGroups = async ({
   danger,
 }: SyncDangerArgs): Promise<void> => {
+  if (!newsletterService.isEnabled) {
+    log.info('No newsletter provider is configured, nothing to sync');
+    return;
+  }
+
   await runApp(async () => {
     log.info('Refreshing cached newsletter groups');
 

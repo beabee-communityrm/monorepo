@@ -74,6 +74,10 @@ function createProvider(): NewsletterProvider {
 class NewsletterService {
   private readonly provider: NewsletterProvider = createProvider();
 
+  get isEnabled(): boolean {
+    return config.newsletter.provider !== 'none';
+  }
+
   /**
    * Updates or inserts a contact in the newsletter provider and handles status
    * changes. The contact should have already been updated before calling this
