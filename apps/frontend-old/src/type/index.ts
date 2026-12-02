@@ -7,7 +7,6 @@ export * from './content';
 export * from './contribution';
 export * from './email-editor';
 export * from './formio';
-export * from './geocode-pick-event';
 export * from './get-callout-response-map-data-with-address';
 export * from './integration';
 export * from './item-with-status';
