@@ -49,6 +49,10 @@ services:
     extends:
       file: docker-compose.yml
       service: frontend
+    environment:
+      # A reserved domain that never resolves
+      MATOMO_URL: http://matomo.invalid
+      MATOMO_SITE_ID: "1"
 
   app_router:
     extends:

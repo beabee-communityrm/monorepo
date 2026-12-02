@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { visitorAuthFile } from "./src/setup/auth-states";
+
 export default defineConfig({
   testDir: "src",
   fullyParallel: false, // tests in a single test file are always run in order. this parallelizes only multiple test files
@@ -22,13 +24,13 @@ export default defineConfig({
     {
       name: "firefox",
       testDir: "src/tests",
-      use: devices["Desktop Firefox"],
+      use: { ...devices["Desktop Firefox"], storageState: visitorAuthFile },
       dependencies: ["setup"],
     },
     {
       name: "firefox-old",
       testDir: "src/tests-old",
-      use: devices["Desktop Firefox"],
+      use: { ...devices["Desktop Firefox"], storageState: visitorAuthFile },
       dependencies: ["setup"],
     },
   ],
