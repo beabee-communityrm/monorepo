@@ -49,7 +49,6 @@ export function initMatomo(router: Router): void {
   push('setSiteId', env.matomoSiteId);
   push('requireCookieConsent');
   push('disableBrowserFeatureDetection');
-  push('enableLinkTracking');
 
   const script = document.createElement('script');
   script.async = true;
