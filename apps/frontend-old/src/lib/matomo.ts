@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 
-import type { MatomoCommand, MatomoConsent } from '#type/matomo';
+import type { MatomoCommand, MatomoConsent, MatomoEvent } from '#type/matomo';
 
 import env from '../env';
 import { currentUser } from '../store';
@@ -70,6 +70,14 @@ export function declineMatomoConsent(): void {
 /** Shows the banner again, keeping the current answer until a new one */
 export function openMatomoConsent(): void {
   matomoConsentOpen.value = true;
+}
+
+/**
+ * Tracks an action that doesn't change the page, such as a join form button.
+ * Shows in Matomo under Behaviour › Events.
+ */
+export function trackMatomoEvent(...event: MatomoEvent): void {
+  push('trackEvent', ...event);
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {
