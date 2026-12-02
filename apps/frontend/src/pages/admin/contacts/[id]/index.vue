@@ -63,16 +63,16 @@ meta:
           <AppInfoListItem
             :name="t('contacts.data.amount')"
             :value="
-              contact.contributionAmount
-                ? n(contact.contributionAmount, 'currency')
+              contact.contribution.amount
+                ? n(contact.contribution.amount, 'currency')
                 : '–'
             "
           />
           <AppInfoListItem
             :name="t('contacts.data.period')"
             :value="
-              contact.contributionPeriod &&
-              t('common.contributionPeriod.' + contact.contributionPeriod)
+              contact.contribution.period &&
+              t('common.contributionPeriod.' + contact.contribution.period)
             "
           />
           <AppInfoListItem
@@ -87,10 +87,10 @@ meta:
             :value="contact.contribution.type"
           />
           <AppInfoListItem
-            v-if="contact.contribution.paymentSource?.method"
+            v-if="contact.paymentSource?.method"
             :name="t('contribution.paymentMethod')"
           >
-            <PaymentMethod :source="contact.contribution.paymentSource" />
+            <PaymentMethod :source="contact.paymentSource" />
           </AppInfoListItem>
           <AppInfoListItem
             v-if="contact.contribution.cancellationDate"
@@ -367,6 +367,7 @@ const contact = ref<GetContactDataWith<
   | GetContactWith.Profile
   | GetContactWith.Newsletter
   | GetContactWith.Contribution
+  | GetContactWith.PaymentSource
   | GetContactWith.Roles
   | GetContactWith.Tags
 > | null>(null);
@@ -449,6 +450,7 @@ async function handleChangedRoles(cb: () => Promise<unknown>) {
     GetContactWith.Profile,
     GetContactWith.Newsletter,
     GetContactWith.Contribution,
+    GetContactWith.PaymentSource,
     GetContactWith.Roles,
     GetContactWith.Tags,
   ]);
@@ -481,6 +483,7 @@ async function handleToggleTag(tagId: string, successText: string) {
       GetContactWith.Profile,
       GetContactWith.Newsletter,
       GetContactWith.Contribution,
+      GetContactWith.PaymentSource,
       GetContactWith.Roles,
       GetContactWith.Tags,
     ]);
@@ -496,6 +499,7 @@ onBeforeMount(async () => {
     GetContactWith.Profile,
     GetContactWith.Newsletter,
     GetContactWith.Contribution,
+    GetContactWith.PaymentSource,
     GetContactWith.Roles,
     GetContactWith.Tags,
   ]);

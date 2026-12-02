@@ -1394,7 +1394,6 @@
     "dueToRenew": "Je bijdrage moet vernieuwd worden op {renewalDate}.",
     "expired": "Je bijdrage is verlopen.",
     "expiredText": "Overweeg om te verlengen, al is het maar voor het laagste bedrag, het zou ons enorm helpen. Hartelijk dank!",
-    "hasPendingPayment": "Je betaling wordt momenteel verwerkt.",
     "manualPayment": "Je betaalt momenteel je lidmaatschapsbijdrage via {source}. Door te betalen via ons lidmaatschapssysteem weten we op hoeveel geld van onze leden we elke maand kunnen rekenen en is het gemakkelijker voor jou om je contributie te beheren.",
     "manualPaymentSource": "een tool van derden",
     "nextAmountChanging": "Je bijdrage zal veranderen naar {nextAmount} op {renewalDate}.",

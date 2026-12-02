@@ -14,7 +14,11 @@
 </template>
 
 <script lang="ts" setup>
-import { ContributionPeriod, type GetContactData } from '@beabee/beabee-common';
+import {
+  ContributionPeriod,
+  type GetContactDataWith,
+  type GetContactWith,
+} from '@beabee/beabee-common';
 import { AppInfoList, AppInfoListItem, formatLocale } from '@beabee/vue';
 
 import { computed } from 'vue';
@@ -23,15 +27,16 @@ import { useI18n } from 'vue-i18n';
 const { t, n } = useI18n();
 
 const props = defineProps<{
-  contact: GetContactData;
+  contact: GetContactDataWith<GetContactWith.Contribution>;
 }>();
 
 const contributingText = computed(() => {
-  if (props.contact.contributionAmount && props.contact.contributionPeriod) {
+  const { amount, period } = props.contact.contribution;
+  if (amount && period) {
     return (
-      n(props.contact.contributionAmount, 'currency') +
+      n(amount, 'currency') +
       ' ' +
-      (props.contact.contributionPeriod === ContributionPeriod.Monthly
+      (period === ContributionPeriod.Monthly
         ? t('common.perMonth')
         : t('common.perYear'))
     );

@@ -93,6 +93,7 @@ const showCancelDialog = ref(false);
 onBeforeMount(async () => {
   const contact = await client.contact.get(props.contact.id, [
     GetContactWith.Contribution,
+    GetContactWith.PaymentSource,
   ]);
 
   contributionInfo.value = contact.contribution;
@@ -100,10 +101,10 @@ onBeforeMount(async () => {
     type: contact.contribution.type,
     amount: contact.contribution.amount,
     period: contact.contribution.period,
-    ...(contact.contribution.paymentSource?.method === null
+    ...(contact.paymentSource?.method === null
       ? {
-          source: contact.contribution.paymentSource.source,
-          reference: contact.contribution.paymentSource.reference,
+          source: contact.paymentSource.source,
+          reference: contact.paymentSource.reference,
         }
       : {
           source: undefined,

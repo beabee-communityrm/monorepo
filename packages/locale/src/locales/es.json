@@ -1394,7 +1394,6 @@
     "dueToRenew": "Tu contribución se renovará el {renewalDate}.",
     "expired": "Tu contribución ha expirado.",
     "expiredText": "Considera renovarla; incluso con el importe mínimo nos ayudaría enormemente. ¡Gracias!",
-    "hasPendingPayment": "Tu pago se está procesando actualmente.",
     "manualPayment": "Actualmente pagas tu contribución de membresía a través de {source}. Pagando a través de nuestro sistema de membresía nos ayudarás a saber con cuánto dinero de nuestros miembros podemos contar mes a mes y te será más fácil gestionar tu contribución.",
     "manualPaymentSource": "una herramienta de terceros",
     "nextAmountChanging": "Tu contribución cambiará a {nextAmount} el {renewalDate}.",

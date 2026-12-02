@@ -160,12 +160,11 @@ export class GCProvider extends PaymentProvider {
   }
 
   /**
-   * Retrieves current contribution information including mandate and payment status
+   * Retrieves the payment source from the contact's mandate
    * @returns Promise resolving to partial contribution info
    */
   async getContributionInfo(): Promise<Partial<ContactContributionData>> {
     let paymentSource: PaymentSource | undefined;
-    let pendingPayment = false;
 
     if (this.data.mandateId) {
       try {
@@ -180,7 +179,6 @@ export class GCProvider extends PaymentProvider {
           accountHolderName: bankAccount.account_holder_name || '',
           accountNumberEnding: bankAccount.account_number_ending || '',
         };
-        pendingPayment = await hasPendingPayment(this.data.mandateId);
       } catch (err: any) {
         // 404s can happen on dev as we don't use real mandate IDs
         if (!(config.dev && err.response && err.response.status === 404)) {
@@ -189,10 +187,7 @@ export class GCProvider extends PaymentProvider {
       }
     }
 
-    return {
-      hasPendingPayment: pendingPayment,
-      ...(paymentSource && { paymentSource }),
-    };
+    return { ...(paymentSource && { paymentSource }) };
   }
 
   /**

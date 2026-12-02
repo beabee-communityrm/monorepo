@@ -161,10 +161,7 @@ export class StripeProvider extends PaymentProvider {
       }
     }
 
-    return {
-      // TODO hasPendingPayment: await this.hasPendingPayment(),
-      ...(paymentSource && { paymentSource }),
-    };
+    return { ...(paymentSource && { paymentSource }) };
   }
 
   /**

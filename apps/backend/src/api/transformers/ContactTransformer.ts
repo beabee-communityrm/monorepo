@@ -69,12 +69,6 @@ class ContactTransformer extends BaseContactTransformer<
       ...(contact.lastSeen && {
         lastSeen: contact.lastSeen,
       }),
-      ...(contact.contributionAmount && {
-        contributionAmount: contact.contributionAmount,
-      }),
-      ...(contact.contributionPeriod && {
-        contributionPeriod: contact.contributionPeriod,
-      }),
       ...(opts?.with?.includes(GetContactWith.Profile) &&
         contact.profile && {
           profile: ContactProfileTransformer.convert(contact.profile, auth),
@@ -92,6 +86,8 @@ class ContactTransformer extends BaseContactTransformer<
       ...(opts?.with?.includes(GetContactWith.Contribution) && {
         contribution: contact.contributionInfo,
       }),
+      ...(opts?.with?.includes(GetContactWith.PaymentSource) &&
+        contact.paymentSource && { paymentSource: contact.paymentSource }),
       ...(opts?.with?.includes(GetContactWith.IsReviewer) && {
         isReviewer: !!contact.isReviewer,
       }),
@@ -125,6 +121,9 @@ class ContactTransformer extends BaseContactTransformer<
   ): void {
     if (query.with?.includes(GetContactWith.Profile)) {
       qb.innerJoinAndSelect(`${fieldPrefix}profile`, 'profile');
+    }
+    if (query.with?.includes(GetContactWith.Contribution)) {
+      qb.innerJoinAndSelect(`${fieldPrefix}contribution`, 'contribution');
     }
     if (query.with?.includes(GetContactWith.Newsletter)) {
       qb.innerJoinAndSelect(`${fieldPrefix}newsletter`, 'newsletter');
@@ -177,13 +176,24 @@ class ContactTransformer extends BaseContactTransformer<
 
     if (contacts.length > 0) {
       if (query.with?.includes(GetContactWith.Contribution)) {
+        for (const contact of contacts) {
+          contact.contributionInfo =
+            PaymentService.getStoredContributionInfo(contact);
+        }
+      }
+
+      // The payment source comes from the payment provider, one call each
+      if (query.with?.includes(GetContactWith.PaymentSource)) {
         if (contacts.length > 1) {
-          throw new Error('Cannot fetch contribution for multiple contacts');
+          throw new Error('Cannot fetch payment source for multiple contacts');
         }
 
-        contacts[0].contributionInfo = await PaymentService.getContributionInfo(
+        const paymentSource = await PaymentService.getPaymentSource(
           contacts[0]
         );
+        if (paymentSource) {
+          contacts[0].paymentSource = paymentSource;
+        }
       }
 
       if (query.with?.includes(GetContactWith.Tags)) {

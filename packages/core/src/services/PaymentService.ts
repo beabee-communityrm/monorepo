@@ -6,6 +6,7 @@ import {
   MembershipStatus,
   PaymentFlowParams,
   PaymentMethod,
+  PaymentSource,
 } from '@beabee/beabee-common';
 
 import { getRepository, runTransaction } from '#database';
@@ -221,45 +222,70 @@ class PaymentService {
     return ret;
   }
 
+  /**
+   * Get what beabee itself stores about a contact's contribution, without
+   * asking the payment provider
+   *
+   * @param contact The contact, with their contribution and roles loaded
+   * @returns The contribution without its payment source
+   */
+  getStoredContributionInfo(
+    contact: Contact
+  ): Omit<ContactContributionData, 'paymentSource'> {
+    const d = contact.contribution;
+    const renewalDate = !d.cancelledAt && calcRenewalDate(contact);
+
+    return {
+      type: contact.contributionType,
+      ...(contact.contributionAmount !== null && {
+        amount: contact.contributionAmount,
+      }),
+      ...(contact.contributionPeriod !== null && {
+        period: contact.contributionPeriod,
+      }),
+      ...(d.payFee !== null && { payFee: d.payFee }),
+      ...(d.nextAmount &&
+        contact.contributionPeriod && {
+          nextAmount: getActualAmount(
+            d.nextAmount.monthly,
+            contact.contributionPeriod
+          ),
+          ...(d.nextAmount.pending && { nextAmountPending: true }),
+        }),
+      ...(contact.membership?.dateExpires && {
+        membershipExpiryDate: contact.membership.dateExpires,
+      }),
+      membershipStatus: getMembershipStatus(contact),
+      ...(d.cancelledAt && { cancellationDate: d.cancelledAt }),
+      ...(renewalDate && { renewalDate }),
+    };
+  }
+
+  /**
+   * Ask the payment provider how a contact pays
+   *
+   * @param contact The contact
+   * @returns The payment source, if the contact has one
+   */
+  async getPaymentSource(contact: Contact): Promise<PaymentSource | undefined> {
+    return await this.provider(
+      contact,
+      async (p) => (await p.getContributionInfo()).paymentSource
+    );
+  }
+
   async getContributionInfo(
     contact: Contact
   ): Promise<ContactContributionData> {
-    return await this.provider<ContactContributionData>(
-      contact,
-      async (p, d) => {
-        // Store payment data in contact for getMembershipStatus
-        // TODO: fix this!
-        contact.contribution = d;
+    return await this.provider(contact, async (p, d) => {
+      contact.contribution = d;
+      const { paymentSource } = await p.getContributionInfo();
 
-        const renewalDate = !d.cancelledAt && calcRenewalDate(contact);
-
-        return {
-          type: contact.contributionType,
-          ...(contact.contributionAmount !== null && {
-            amount: contact.contributionAmount,
-          }),
-          ...(contact.contributionPeriod !== null && {
-            period: contact.contributionPeriod,
-          }),
-          ...(d.payFee !== null && { payFee: d.payFee }),
-          ...(d.nextAmount &&
-            contact.contributionPeriod && {
-              nextAmount: getActualAmount(
-                d.nextAmount.monthly,
-                contact.contributionPeriod
-              ),
-              ...(d.nextAmount.pending && { nextAmountPending: true }),
-            }),
-          ...(contact.membership?.dateExpires && {
-            membershipExpiryDate: contact.membership.dateExpires,
-          }),
-          membershipStatus: getMembershipStatus(contact),
-          ...(await p.getContributionInfo()),
-          ...(d.cancelledAt && { cancellationDate: d.cancelledAt }),
-          ...(renewalDate && { renewalDate }),
-        };
-      }
-    );
+      return {
+        ...this.getStoredContributionInfo(contact),
+        ...(paymentSource && { paymentSource }),
+      };
+    });
   }
 
   async cancelContribution(

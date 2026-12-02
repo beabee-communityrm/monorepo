@@ -62,7 +62,8 @@ meta:
 import {
   type ContentProfileData,
   type GetCalloutData,
-  type GetContactData,
+  type GetContactDataWith,
+  type GetContactWith,
   ItemStatus,
 } from '@beabee/beabee-common';
 import { AppButton, PageTitle, WelcomeMessage } from '@beabee/vue';
@@ -97,7 +98,9 @@ const callouts = ref<GetCalloutData[]>([]);
 
 // This page is behind auth so currentUser can't be null
 // TODO: is there a nicer way to handle this?
-const user = currentUser as Ref<GetContactData>;
+const user = currentUser as Ref<
+  GetContactDataWith<GetContactWith.Contribution>
+>;
 
 onBeforeMount(async () => {
   profileContent.value = await client.content.get('profile');

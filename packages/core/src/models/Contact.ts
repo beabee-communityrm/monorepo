@@ -2,6 +2,7 @@ import {
   ContactContributionData,
   ContributionPeriod,
   ContributionType,
+  PaymentSource,
   RoleType,
 } from '@beabee/beabee-common';
 import type { TagData } from '@beabee/beabee-common';
@@ -84,6 +85,8 @@ export class Contact implements TaggableEntity<TagData> {
   newsletter!: ContactNewsletter;
 
   contributionInfo?: ContactContributionData;
+
+  paymentSource?: PaymentSource;
 
   @OneToMany('ContactTagAssignment', 'contact')
   tags!: ContactTagAssignment[];
