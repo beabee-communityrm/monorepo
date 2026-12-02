@@ -36,6 +36,7 @@
       :return-url="client.signup.completeUrl"
       show-name-fields
       :show-vat-number="joinContent.showVatNumber"
+      @submit="trackMatomoEvent('Join', 'Pay')"
     />
     <div
       v-if="paymentContent.noticeText"
@@ -58,6 +59,7 @@ import { useI18n } from 'vue-i18n';
 
 import AuthBox from '#components/AuthBox.vue';
 import StripePaymentForm from '#components/forms/StripePaymentForm.vue';
+import { trackMatomoEvent } from '#lib/matomo';
 import type { JoinFormData } from '#type/join-form-data';
 import { client } from '#utils/api';
 import { calcJoinFormTotalAmount } from '#utils/payment';

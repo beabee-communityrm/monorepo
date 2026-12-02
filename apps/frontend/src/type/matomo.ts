@@ -11,7 +11,8 @@ export type MatomoCommand =
   | ['setReferrerUrl', string]
   | ['setCustomUrl', string]
   | ['setDocumentTitle', string]
-  | ['trackPageView'];
+  | ['trackPageView']
+  | ['trackEvent', string, string, string?, number?];
 
 /** The visitor's answer to the Matomo consent banner */
 export type MatomoConsent = 'given' | 'declined';

@@ -1864,6 +1864,7 @@
     "memberAlready": "Are you a member already?",
     "minimumContribution": "Minimum contribution is",
     "noContribution": "I don't want to contribute right now",
+    "noContributionShort": "No contribution",
     "notice": "By proceeding you are accepting the",
     "now": "Join now!",
     "paymentMethod": "Payment method",
