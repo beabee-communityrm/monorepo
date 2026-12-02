@@ -27,7 +27,7 @@ function trackedUrl(to: RouteLocationNormalized): string {
     }
   }
 
-  const search = query.size ? `?${query}` : '';
+  const search = query.toString() ? `?${query}` : '';
   return window.location.origin + path + search;
 }
 
