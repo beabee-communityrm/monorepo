@@ -188,6 +188,7 @@
       "actor": "",
       "actorType": "",
       "eventType": "",
+      "eventTypeFilter": "",
       "target": "",
       "time": ""
     },

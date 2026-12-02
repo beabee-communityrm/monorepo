@@ -188,6 +188,7 @@
       "actor": "Iniciado por",
       "actorType": "Utilizador ou sistema",
       "eventType": "Evento",
+      "eventTypeFilter": "Tipo de evento",
       "target": "Refere-se a",
       "time": "Data"
     },

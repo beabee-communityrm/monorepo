@@ -188,6 +188,7 @@
       "actor": "Ініціатор",
       "actorType": "Користувач або система",
       "eventType": "Подія",
+      "eventTypeFilter": "Тип події",
       "target": "Об'єкт",
       "time": "Дата"
     },
