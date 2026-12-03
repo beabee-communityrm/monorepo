@@ -119,9 +119,10 @@ async function handleUpdateContribution() {
   const { type, amount, period, source, reference } = contributionData.value;
   if (type === ContributionType.None) {
     await client.contact.contribution.remove(props.contact.id);
-  } else if (type === ContributionType.Manual) {
+  } else if (type === ContributionType.Manual && amount && period) {
     await client.contact.contribution.startManual(props.contact.id, {
-      ...(amount && period && { amount, period }),
+      amount,
+      period,
       payment: {
         method: 'manual',
         ...(source && { source }),

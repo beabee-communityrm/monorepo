@@ -122,8 +122,7 @@ The subscription is not touched: it charges the customer's default payment
 method, so the next renewal goes to the new one.
 
 A payment method of a different kind, such as SEPA direct debit in place of a
-card, cancels the subscription as described on the main page. The customer
-stays the same.
+card, is a switch as described on the main page. The customer stays the same.
 
 ## Cancelling
 

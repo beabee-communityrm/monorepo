@@ -1,13 +1,18 @@
-import { ContactContributionData } from '@beabee/beabee-common';
+import {
+  ContactContributionData,
+  ContributionType,
+} from '@beabee/beabee-common';
 
-import { Contact } from '#models/index';
-import { UpdateContributionResult } from '#type/index';
+import { getRepository } from '#database';
+import { Contact, ContactPaymentAccount } from '#models/index';
+import { UpdateContributionForm, UpdateContributionResult } from '#type/index';
 
 import { PaymentProvider } from './PaymentProvider.js';
 
 /**
- * Implements PaymentProvider for manual payment methods.
- * Provides basic payment operations without external provider integration.
+ * Implements PaymentProvider for manual contributions, which are paid outside
+ * beabee. Its account holds where the contribution is paid from: the source
+ * as the mandate and the reference as the customer
  */
 export class ManualProvider extends PaymentProvider {
   /**
@@ -27,20 +32,40 @@ export class ManualProvider extends PaymentProvider {
   }
 
   /**
-   * Checks if contribution updates are allowed. Manual contributions can always
-   * be updated as there are no external constraints.
+   * Checks if contribution updates are allowed. A manual contribution can
+   * always be updated as there are no external constraints, a contact without
+   * a contribution has none to update.
    * @returns Whether contribution updates are allowed
    */
   async canUpdateContribution(): Promise<boolean> {
-    return false;
+    return this.contribution.type === ContributionType.Manual;
   }
 
   /**
-   * Updates contribution details
+   * Updates contribution details. There is nothing to change outside beabee,
+   * and a manual contribution doesn't extend the membership
    * @param form - New contribution form data
+   * @returns The update, applied straight away
    */
-  async processUpdateContribution(): Promise<UpdateContributionResult> {
-    throw new Error('Method not implemented.');
+  async processUpdateContribution(
+    form: UpdateContributionForm
+  ): Promise<UpdateContributionResult> {
+    return { startNow: true, form };
+  }
+
+  /**
+   * Store where the contribution is paid from, creating the account if the
+   * contact doesn't have one yet
+   * @param source - Where the payments come from
+   * @param reference - The reference the payments carry
+   */
+  async updatePaymentSource(
+    source: string | undefined,
+    reference: string | undefined
+  ): Promise<void> {
+    this.account.mandateId = source || null;
+    this.account.customerId = reference || null;
+    await getRepository(ContactPaymentAccount).save(this.account);
   }
 
   /**
@@ -62,10 +87,18 @@ export class ManualProvider extends PaymentProvider {
   }
 
   /**
-   * Cancels contribution by updating local data
-   * @param keepMandate - Whether to keep mandate (unused in manual payments)
+   * Cancels the contribution. There is nothing to cancel outside beabee, the
+   * account goes unless where the contribution is paid from should be kept
+   * @param keepMandate - Whether to keep the account
    */
-  async cancelContribution(keepMandate: boolean): Promise<void> {}
+  async cancelContribution(keepMandate: boolean): Promise<void> {
+    if (!keepMandate) {
+      await getRepository(ContactPaymentAccount).delete({
+        contactId: this.account.contactId,
+        provider: this.account.provider,
+      });
+    }
+  }
 
   /**
    * No-op as manual payments don't have external contact data

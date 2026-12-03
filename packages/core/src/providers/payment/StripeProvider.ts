@@ -66,10 +66,14 @@ export class StripeProvider extends PaymentProvider {
   /**
    * Checks if a contribution can be changed. With Stripe this is always
    * possible as it handles all the necessary steps internally.
+   * @param form - New contribution details
    * @returns Whether the contribution can be changed
    */
-  async canUpdateContribution(): Promise<boolean> {
-    return !!(this.account.customerId && this.account.mandateId);
+  async canUpdateContribution(form: UpdateContributionForm): Promise<boolean> {
+    return (
+      !!(this.account.customerId && this.account.mandateId) &&
+      !this.changesAnnualToMonthly(form)
+    );
   }
 
   /**

@@ -61,13 +61,11 @@ export class ManualPaymentDto implements ManualPaymentData {
 }
 
 export class StartManualContributionDto implements StartManualContributionData {
-  @IsOptional()
   @IsNumber()
-  amount?: number;
+  amount!: number;
 
-  @IsOptional()
   @IsEnum(ContributionPeriod)
-  period?: ContributionPeriod;
+  period!: ContributionPeriod;
 
   @ValidateNested()
   @Type(() => ManualPaymentDto)

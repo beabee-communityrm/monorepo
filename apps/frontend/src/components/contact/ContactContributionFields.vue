@@ -14,6 +14,7 @@
         :label="t('contacts.data.amount')"
         type="number"
         :prefix="generalContent.currencySymbol"
+        required
       />
     </div>
 
@@ -26,6 +27,7 @@
         ['annually', t('common.contributionPeriod.annually')],
       ]"
       class="mb-4"
+      required
     />
 
     <AppSelect

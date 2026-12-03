@@ -79,7 +79,10 @@ export class GCProvider extends PaymentProvider {
    * @returns Whether contribution updates are allowed
    */
   async canUpdateContribution(form: UpdateContributionForm): Promise<boolean> {
-    return await this.canChangeContribution(true, form);
+    return (
+      !this.changesAnnualToMonthly(form) &&
+      (await this.canChangeContribution(true, form))
+    );
   }
 
   /**

@@ -138,16 +138,19 @@ async function saveContact() {
     firstname: data.firstname,
     lastname: data.lastname,
     roles: data.roles,
-    ...(type === ContributionType.Manual && {
-      contribution: {
-        ...(amount && period && { amount, period }),
-        payment: {
-          method: 'manual' as const,
-          ...(source && { source }),
-          ...(reference && { reference }),
+    ...(type === ContributionType.Manual &&
+      amount &&
+      period && {
+        contribution: {
+          amount,
+          period,
+          payment: {
+            method: 'manual' as const,
+            ...(source && { source }),
+            ...(reference && { reference }),
+          },
         },
-      },
-    }),
+      }),
     ...(data.subscribeToNewsletter && {
       newsletter: {
         status: NewsletterStatus.Subscribed,

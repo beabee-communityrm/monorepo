@@ -66,16 +66,13 @@ describe('Manual contribution API', () => {
     expect(contribution.paymentSource).toEqual({ method: null });
   });
 
-  it('stores neither amount nor period without both', async () => {
-    await client.contact.contribution.startManual(contactId, {
-      amount: 5,
-      payment: { method: 'manual' },
-    });
-
-    const contribution = await getContribution();
-    expect(contribution.type).toBe(ContributionType.Manual);
-    expect(contribution.amount).toBeUndefined();
-    expect(contribution.period).toBeUndefined();
+  it('rejects a manual contribution without an amount and a period', async () => {
+    await expect(
+      client.contact.contribution.fetch.post(`/${contactId}/contribution`, {
+        amount: 5,
+        payment: { method: 'manual' },
+      })
+    ).rejects.toMatchObject({ httpCode: 400 });
   });
 
   it('changes the amount and period of a manual contribution', async () => {

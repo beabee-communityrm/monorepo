@@ -1,4 +1,8 @@
-import { ContactContributionData, PaymentMethod } from '@beabee/beabee-common';
+import {
+  ContactContributionData,
+  ContributionPeriod,
+  PaymentMethod,
+} from '@beabee/beabee-common';
 
 import { getRepository } from '#database';
 import {
@@ -52,6 +56,22 @@ export abstract class PaymentProvider {
     await getRepository(ContactPaymentAccount).update(
       { contactId: this.contact.id, provider: this.account.provider },
       { customerId: this.account.customerId, mandateId: this.account.mandateId }
+    );
+  }
+
+  /**
+   * Whether an update would move an active member from an annual to a monthly
+   * contribution. That can't be done at the moment as the behaviour of the
+   * necessary proration is unclear (i.e. do they get a refund for time not
+   * used, does it only change in the next contribution period)
+   * @param form - New contribution details
+   * @returns Whether the update changes an annual contribution to a monthly one
+   */
+  protected changesAnnualToMonthly(form: UpdateContributionForm): boolean {
+    return (
+      !!this.contact.membership?.isActive &&
+      this.contribution.period === ContributionPeriod.Annually &&
+      form.period !== ContributionPeriod.Annually
     );
   }
 
