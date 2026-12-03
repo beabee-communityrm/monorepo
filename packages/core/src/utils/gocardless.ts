@@ -14,7 +14,7 @@ import type {
 import {
   PaymentStatus as GCPaymentStatus,
   SubscriptionIntervalUnit,
-} from 'gocardless-nodejs/types/Types.js';
+} from 'gocardless-nodejs/types/Types';
 import moment, { DurationInputObject } from 'moment';
 
 const log = mainLogger.child({ app: 'payment-webhook-utils' });
@@ -29,7 +29,7 @@ export async function updatePayment(
   const payment = await findOrCreatePayment(gcPayment);
 
   if (payment) {
-    payment.status = convertStatus(gcPayment.status!);
+    payment.status = convertStatus(gcPayment.status as GCPaymentStatus);
     payment.description = gcPayment.description || 'Unknown';
     payment.amount = Number(gcPayment.amount) / 100;
     payment.amountRefunded = Number(gcPayment.amount_refunded) / 100;

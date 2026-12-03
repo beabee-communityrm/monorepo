@@ -23,7 +23,7 @@ import {
   PaymentStatus as GCPaymentStatus,
   PaymentCurrency,
   SubscriptionIntervalUnit,
-} from 'gocardless-nodejs/types/Types.js';
+} from 'gocardless-nodejs/types/Types';
 import moment from 'moment';
 import { DeepPartial } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -224,11 +224,8 @@ const gocardless = {
 
 export default gocardless;
 
-function getGCChargeableAmount(form: UpdateContributionForm): string {
-  return getChargeableAmount(
-    form,
-    PaymentMethod.GoCardlessDirectDebit
-  ).toString();
+function getGCChargeableAmount(form: UpdateContributionForm): number {
+  return getChargeableAmount(form, PaymentMethod.GoCardlessDirectDebit);
 }
 
 async function getNextPendingPayment(query: Record<string, unknown>) {
@@ -352,7 +349,7 @@ export async function prorateSubscription(
       return true;
     } else if (form.prorate) {
       await gocardless.payments.create({
-        amount: Math.floor(prorateAmount * 100).toFixed(0),
+        amount: Math.floor(prorateAmount * 100),
         currency: config.currencyCode.toUpperCase() as PaymentCurrency,
         description: 'One-off payment to start new contribution',
         links: {
