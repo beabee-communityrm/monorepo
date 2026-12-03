@@ -10,6 +10,7 @@ import {
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
 import { Contact } from '@beabee/core/models';
 import ContactMfaService from '@beabee/core/services/ContactMfaService';
+import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import ContactsService from '@beabee/core/services/ContactsService';
 import DispatchService from '@beabee/core/services/DispatchService';
 import IdpService from '@beabee/core/services/IdpService';
@@ -137,15 +138,12 @@ export class ContactController {
 
     if (data.roles) {
       for (const role of data.roles) {
-        await ContactsService.updateContactRole(contact, role.role, role);
+        await ContactRoleService.updateContactRole(contact, role.role, role);
       }
     }
 
     if (data.contribution) {
-      await ContactsService.forceUpdateContactContribution(
-        contact,
-        data.contribution
-      );
+      await PaymentService.forceUpdateContribution(contact, data.contribution);
     }
 
     return ContactTransformer.convert(contact, auth, {
@@ -316,7 +314,6 @@ export class ContactController {
     }
 
     const result = await PaymentService.processUpdateContribution(target, form);
-    await ContactsService.handleUpdateContributionResult(target, result);
 
     if (result.clientSecret) {
       throw new PaymentRequiresActionError(result.clientSecret);
@@ -457,7 +454,7 @@ export class ContactController {
   @OnUndefined(204)
   @Post('/:id/contribution/cancel')
   async cancelContribution(@TargetUser() target: Contact): Promise<void> {
-    await ContactsService.cancelContactContribution(
+    await PaymentService.cancelContribution(
       target,
       'cancelled-contribution-no-survey'
     );
@@ -493,7 +490,7 @@ export class ContactController {
     @TargetUser() target: Contact,
     @Body() data: ForceUpdateContributionDto
   ): Promise<GetContactContributionDto> {
-    await ContactsService.forceUpdateContactContribution(target, data);
+    await PaymentService.forceUpdateContribution(target, data);
     return await this.getContribution(target);
   }
 
@@ -613,7 +610,7 @@ export class ContactController {
       throw new UnauthorizedError();
     }
 
-    const role = await ContactsService.updateContactRole(
+    const role = await ContactRoleService.updateContactRole(
       target,
       roleType,
       data
@@ -633,7 +630,10 @@ export class ContactController {
       throw new UnauthorizedError();
     }
 
-    const revoked = await ContactsService.revokeContactRole(target, roleType);
+    const revoked = await ContactRoleService.revokeContactRole(
+      target,
+      roleType
+    );
     if (!revoked) {
       throw new NotFoundError();
     }

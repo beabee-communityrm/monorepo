@@ -7,6 +7,7 @@ import { getRepository } from '@beabee/core/database';
 import { Contact, ContactRole } from '@beabee/core/models';
 import { ContactTagAssignment } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
+import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import ContactsService from '@beabee/core/services/ContactsService';
 import PaymentService from '@beabee/core/services/PaymentService';
 import { normalizeEmailAddress } from '@beabee/core/utils/email';
@@ -127,7 +128,7 @@ function getDeliveryAddress(row: SteadyRow): [boolean, Address | null] {
 async function setContributionData(contact: Contact, row: SteadyRow) {
   const period = convertPeriod(row.subscription_period);
 
-  await ContactsService.forceUpdateContactContribution(contact, {
+  await PaymentService.forceUpdateContribution(contact, {
     type: ContributionType.Manual,
     source: 'Steady',
     reference: row.plan_name,
@@ -159,7 +160,7 @@ async function updateExistingContact(contact: Contact, row: SteadyRow) {
     return;
   }
 
-  await ContactsService.updateContactContribution(contact, {
+  await PaymentService.updateContribution(contact, {
     monthlyAmount: row.plan_monthly_amount_cents / 100,
   });
   await ContactsService.updateContact(contact, {
@@ -172,14 +173,14 @@ async function updateExistingContact(contact: Contact, row: SteadyRow) {
   const role = getRole(row);
   if (contact.membership?.isActive) {
     if (role.dateExpires) {
-      await ContactsService.extendContactRole(
+      await ContactRoleService.extendContactRole(
         contact,
         'member',
         role.dateExpires
       );
     }
   } else {
-    await ContactsService.updateContactRole(contact, 'member', role);
+    await ContactRoleService.updateContactRole(contact, 'member', role);
   }
 
   const [deliveryOptIn, deliveryAddress] = getDeliveryAddress(row);

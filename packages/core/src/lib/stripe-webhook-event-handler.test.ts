@@ -2,7 +2,6 @@ import Stripe from 'stripe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Contact, ContactContribution } from '../models/index.js';
-import ContactsService from '../services/ContactsService.js';
 import PaymentService from '../services/PaymentService.js';
 import { StripeWebhookEventHandler } from './stripe-webhook-event-handler.js';
 
@@ -43,11 +42,11 @@ function createEvent(
 }
 
 describe('StripeWebhookEventHandler', () => {
-  const cancelContactContribution = vi
-    .spyOn(ContactsService, 'cancelContactContribution')
+  const cancelContribution = vi
+    .spyOn(PaymentService, 'cancelContribution')
     .mockResolvedValue();
-  const updateContactContribution = vi
-    .spyOn(ContactsService, 'updateContactContribution')
+  const updateContribution = vi
+    .spyOn(PaymentService, 'updateContribution')
     .mockResolvedValue();
   const updateData = vi.spyOn(PaymentService, 'updateData').mockResolvedValue();
   const getContactBySubscription = vi.spyOn(
@@ -76,7 +75,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(cancelContactContribution).toHaveBeenCalledWith(
+      expect(cancelContribution).toHaveBeenCalledWith(
         contact,
         'cancelled-contribution-payment-failed'
       );
@@ -98,7 +97,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(cancelContactContribution).toHaveBeenCalledWith(
+      expect(cancelContribution).toHaveBeenCalledWith(
         contact,
         'cancelled-contribution'
       );
@@ -125,7 +124,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContactContribution).toHaveBeenCalledWith(contact, {
+      expect(updateContribution).toHaveBeenCalledWith(contact, {
         monthlyAmount: 15,
       });
       expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
@@ -142,7 +141,7 @@ describe('StripeWebhookEventHandler', () => {
         })
       );
 
-      expect(updateContactContribution).not.toHaveBeenCalled();
+      expect(updateContribution).not.toHaveBeenCalled();
       expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
     });
 
@@ -157,7 +156,7 @@ describe('StripeWebhookEventHandler', () => {
         })
       );
 
-      expect(updateContactContribution).not.toHaveBeenCalled();
+      expect(updateContribution).not.toHaveBeenCalled();
       expect(updateData).not.toHaveBeenCalled();
     });
 
@@ -174,7 +173,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContactContribution).not.toHaveBeenCalled();
+      expect(updateContribution).not.toHaveBeenCalled();
       expect(updateData).not.toHaveBeenCalled();
     });
   });

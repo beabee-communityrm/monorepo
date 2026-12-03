@@ -12,7 +12,6 @@ import {
   gcFlowProvider,
   stripeFlowProvider,
 } from '#providers/payment-flow/index';
-import ContactsService from '#services/ContactsService';
 import PaymentService from '#services/PaymentService';
 import {
   CompletedPaymentFlow,
@@ -135,14 +134,7 @@ class PaymentFlowService {
       throw new CantUpdateContributionError();
     }
 
-    const result = await PaymentService.processPaymentFlow(
-      contact,
-      completedFlow
-    );
-    if (result) {
-      await ContactsService.handleUpdateContributionResult(contact, result);
-    }
-    return result;
+    return await PaymentService.processPaymentFlow(contact, completedFlow);
   }
 
   /**

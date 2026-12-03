@@ -2,12 +2,9 @@ import {
   ActivityEventType,
   CONTACT_MFA_TYPE,
   ContactOriginData,
-  ContributionPeriod,
-  ContributionType,
   LOGIN_CODES,
   RESET_SECURITY_FLOW_ERROR_CODE,
   RESET_SECURITY_FLOW_TYPE,
-  RoleType,
 } from '@beabee/beabee-common';
 
 import { FindManyOptions, FindOneOptions, FindOptionsWhere, In } from 'typeorm';
@@ -15,7 +12,6 @@ import { FindManyOptions, FindOneOptions, FindOptionsWhere, In } from 'typeorm';
 import config from '#config/config';
 import { getRepository, runTransaction } from '#database';
 import {
-  CantUpdateContributionError,
   DuplicateEmailError,
   NotFoundError,
   ResetSecurityFlowError,
@@ -52,20 +48,10 @@ import NewsletterService from '#services/NewsletterService';
 import PaymentService from '#services/PaymentService';
 import ResetSecurityFlowService from '#services/ResetSecurityFlowService';
 import { ContactNewsletterUpdates } from '#type/contact-newsletter-updates';
-import { PaymentProviderName } from '#type/payment-provider-name';
-import { UpdateContributionResult } from '#type/update-contribution-result';
 import { generatePassword, isValidPassword } from '#utils/auth';
 import { generateContactCode } from '#utils/contact';
 import { isDuplicateIndex } from '#utils/db';
 import { normalizeEmailAddress } from '#utils/email';
-
-interface ForceUpdateContribution {
-  type: ContributionType.Manual | ContributionType.None;
-  period?: ContributionPeriod;
-  amount?: number;
-  source?: string;
-  reference?: string;
-}
 
 const log = mainLogger.child({ app: 'contacts-service' });
 
@@ -238,113 +224,6 @@ class ContactsService {
     await ContactSyncService.updateContact(contact, updates);
   }
 
-  /**
-   * Update a contact's role, creating it if it doesn't exist.
-   * Also toggles the newsletter active member tag if needed.
-   *
-   * @param contact The contact to update the role for
-   * @param roleType The role to update
-   * @param updates The updates to apply to the role
-   */
-  async updateContactRole(
-    contact: Contact,
-    roleType: RoleType,
-    updates: { dateAdded?: Date; dateExpires?: Date | null }
-  ): Promise<ContactRole> {
-    log.info(`Update role ${roleType} for ${contact.id}`, updates);
-
-    const wasActive = contact.membership?.isActive;
-
-    let role = contact.roles.find((p) => p.type === roleType);
-    if (role) {
-      // Only update dateAdded if explicitly provided
-      if (updates.dateAdded !== undefined) {
-        role.dateAdded = updates.dateAdded;
-      }
-      // Only update dateExpires if explicitly provided (including null to remove it)
-      if (updates.dateExpires !== undefined) {
-        role.dateExpires = updates.dateExpires;
-      }
-    } else {
-      role = getRepository(ContactRole).create({
-        type: roleType,
-        dateAdded: updates.dateAdded || new Date(),
-        dateExpires: updates.dateExpires ?? null,
-      });
-      contact.roles.push(role);
-      await ActivityService.addEvent({
-        eventType: ActivityEventType.ContactRoleAdded,
-        targetId: contact.id,
-        metadata: { roleType },
-      });
-    }
-
-    await getRepository(Contact).save(contact);
-
-    if (wasActive !== contact.membership?.isActive) {
-      await NewsletterService.upsertContact(contact);
-    }
-
-    return role;
-  }
-
-  /**
-   * Extend a contact's role if the new date is later than the current one, or
-   * sets it if there is no current expiry date
-
-   * @param contact The contact to extend the role for
-   * @param roleType The role to extend
-   * @param dateExpires The new date to extend the role to
-   */
-  async extendContactRole(
-    contact: Contact,
-    roleType: RoleType,
-    dateExpires: Date
-  ): Promise<void> {
-    const p = contact.roles.find((p) => p.type === roleType);
-    log.info(`Extend role ${roleType} for ${contact.id}`, {
-      contactId: contact.id,
-      role: roleType,
-      prevDate: p?.dateExpires,
-      newDate: dateExpires,
-    });
-    if (!p?.dateExpires || dateExpires > p.dateExpires) {
-      await this.updateContactRole(contact, roleType, { dateExpires });
-    }
-  }
-
-  /**
-   * Revoke a contact's role.
-   *
-   * @param contact The contact to revoke the role for
-   * @param roleType The role to revoke
-   */
-  async revokeContactRole(
-    contact: Contact,
-    roleType: RoleType
-  ): Promise<boolean> {
-    log.info(`Revoke role ${roleType} for ${contact.id}`);
-    const wasActive = contact.membership?.isActive;
-
-    contact.roles = contact.roles.filter((p) => p.type !== roleType);
-    const ret = await getRepository(ContactRole).delete({
-      contactId: contact.id,
-      type: roleType,
-    });
-
-    if (wasActive !== contact.membership?.isActive) {
-      await NewsletterService.upsertContact(contact);
-    }
-
-    await ActivityService.addEvent({
-      eventType: ActivityEventType.ContactRoleRevoked,
-      targetId: contact.id,
-      metadata: null,
-    });
-
-    return ret.affected !== 0;
-  }
-
   async updateContactProfile(
     contact: Contact,
     updates: Partial<ContactProfile>
@@ -363,80 +242,6 @@ class ContactsService {
     });
 
     await ContactSyncService.updateContactProfile(contact, updates);
-  }
-
-  /**
-   * Update who collects a contact's contribution, its period or its amount,
-   * and sync the change to the newsletter
-   *
-   * @param contact The contact
-   * @param updates The updates to apply to the contribution
-   */
-  async updateContactContribution(
-    contact: Contact,
-    updates: Partial<
-      Pick<ContactContribution, 'provider' | 'period' | 'monthlyAmount'>
-    >
-  ): Promise<void> {
-    await PaymentService.updateData(contact, updates);
-    await NewsletterService.upsertContact(contact);
-  }
-
-  /**
-   * Updates a contact's contribution and adjusts their role accordingly.
-   *
-   * @param contact  The contact
-   * @param form The new contribution
-   */
-  async handleUpdateContributionResult(
-    contact: Contact,
-    result: UpdateContributionResult
-  ): Promise<void> {
-    log.info('Updated contribution for ' + contact.id, result);
-
-    const wasManual = contact.contribution.type === ContributionType.Manual;
-
-    // The provider holding the saved payment method collects the contribution
-    const account = (await PaymentService.getAccounts(contact)).find(
-      (a) => a.method
-    );
-
-    await this.updateContactContribution(contact, {
-      ...(account && { provider: account.provider }),
-      period: result.form.period,
-      ...(result.startNow && { monthlyAmount: result.form.monthlyAmount }),
-    });
-
-    await this.extendContactRole(contact, 'member', result.expiryDate);
-
-    // If this contribution update was a conversion from manual to automatic then
-    // the manual account goes and the user gets a confirmation email
-    if (wasManual) {
-      await PaymentService.deleteAccount(contact, PaymentProviderName.Manual);
-      await EmailService.sendTemplateToContact('manual-to-automatic', contact);
-    }
-  }
-
-  /**
-   * Cancel a contact's contribution and send the cancellation email.
-   *
-   * @param contact The contact
-   * @param email The email template to send
-   */
-  async cancelContactContribution(
-    contact: Contact,
-    email:
-      | 'cancelled-contribution'
-      | 'cancelled-contribution-no-survey'
-      | 'cancelled-contribution-payment-failed'
-  ): Promise<void> {
-    log.info('Cancel contribution for ' + contact.id);
-    await PaymentService.cancelContribution(contact);
-
-    await EmailService.sendTemplateToContact(email, contact);
-    await EmailService.sendTemplateToAdmin('cancelled-member', {
-      contact: contact,
-    });
   }
 
   /**
@@ -538,53 +343,6 @@ class ContactsService {
 
     await IdpService.permanentlyDeleteContact(contact);
     await ContactSyncService.permanentlyDeleteContact(contact);
-  }
-
-  /**
-   * TODO: Remove this!
-   * @deprecated This is a temporary method until we rework manual contribution updates
-   * @param contact
-   * @param data
-   */
-  async forceUpdateContactContribution(
-    contact: Contact,
-    data: ForceUpdateContribution
-  ): Promise<void> {
-    const contribution = await PaymentService.getContribution(contact);
-    if (contribution.type === ContributionType.Automatic) {
-      throw new CantUpdateContributionError();
-    }
-
-    const period = data.period && data.amount ? data.period : null;
-    const monthlyAmount =
-      data.period && data.amount
-        ? data.amount / (data.period === ContributionPeriod.Annually ? 12 : 1)
-        : null;
-
-    await this.updateContactContribution(contact, {
-      provider:
-        data.type === ContributionType.Manual
-          ? PaymentProviderName.Manual
-          : null,
-      period,
-      monthlyAmount,
-    });
-
-    // Every manual contributor has a manual account, nobody else does
-    if (data.type === ContributionType.Manual) {
-      await PaymentService.updateAccount(contact, PaymentProviderName.Manual, {
-        mandateId: data.source || null,
-        customerId: data.reference || null,
-      });
-    } else {
-      await PaymentService.deleteAccount(contact, PaymentProviderName.Manual);
-    }
-
-    await ActivityService.addEvent({
-      eventType: ActivityEventType.ContactContributionUpdated,
-      targetId: contact.id,
-      metadata: null,
-    });
   }
 
   /**

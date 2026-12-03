@@ -9,7 +9,7 @@ import {
 import { runApp } from '@beabee/core/server';
 import {
   activityService,
-  contactsService,
+  contactRoleService,
   paymentBulkService,
 } from '@beabee/core/services';
 import type {
@@ -403,7 +403,7 @@ async function processAccount(
       }
 
       if (revokeMember) {
-        await contactsService.revokeContactRole(contact, 'member');
+        await contactRoleService.revokeContactRole(contact, 'member');
       }
       if (updates.cancelledAt) {
         await activityService.addEvent({
