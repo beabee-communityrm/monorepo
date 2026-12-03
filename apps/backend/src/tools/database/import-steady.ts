@@ -144,10 +144,10 @@ async function setContributionData(contact: Contact, row: SteadyRow) {
  * @returns
  */
 async function updateExistingContact(contact: Contact, row: SteadyRow) {
-  const { type } = await PaymentService.getContribution(contact);
-  if (type !== ContributionType.Manual) {
+  const contribution = await PaymentService.getContribution(contact);
+  if (contribution.type !== ContributionType.Manual) {
     console.error(
-      `${contact.email} has contribution type ${type}, can't update`
+      `${contact.email} has contribution type ${contribution.type}, can't update`
     );
     return;
   }
@@ -157,7 +157,7 @@ async function updateExistingContact(contact: Contact, row: SteadyRow) {
     return;
   }
 
-  await PaymentService.updateContribution(contact, {
+  await PaymentService.updateContribution(contact, contribution, {
     monthlyAmount: row.plan_monthly_amount_cents / 100,
   });
   await ContactsService.updateContact(contact, {

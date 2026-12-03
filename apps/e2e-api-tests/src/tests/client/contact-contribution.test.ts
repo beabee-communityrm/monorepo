@@ -1,4 +1,8 @@
-import { ContributionPeriod, ContributionType } from '@beabee/beabee-common';
+import {
+  ContributionPeriod,
+  ContributionType,
+  PaymentMethod,
+} from '@beabee/beabee-common';
 import { BeabeeClient, ContactContributionClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
@@ -38,7 +42,11 @@ describe('Manual contribution API', () => {
       {
         amount: 5,
         period: ContributionPeriod.Monthly,
-        payment: { method: 'manual', source: 'Cash', reference: 'REF-1' },
+        payment: {
+          method: PaymentMethod.Manual,
+          source: 'Cash',
+          reference: 'REF-1',
+        },
       }
     );
 
@@ -46,7 +54,11 @@ describe('Manual contribution API', () => {
       type: ContributionType.Manual,
       amount: 5,
       period: ContributionPeriod.Monthly,
-      paymentSource: { method: null, source: 'Cash', reference: 'REF-1' },
+      paymentSource: {
+        method: PaymentMethod.Manual,
+        source: 'Cash',
+        reference: 'REF-1',
+      },
     });
   });
 
@@ -54,7 +66,7 @@ describe('Manual contribution API', () => {
     await client.contact.contribution.startManual(contactId, {
       amount: 60,
       period: ContributionPeriod.Annually,
-      payment: { method: 'manual' },
+      payment: { method: PaymentMethod.Manual },
     });
 
     const contribution = await getContribution();
@@ -63,19 +75,18 @@ describe('Manual contribution API', () => {
       amount: 60,
       period: ContributionPeriod.Annually,
     });
-    expect(contribution.paymentSource).toEqual({ method: null });
+    expect(contribution.paymentSource).toEqual({
+      method: PaymentMethod.Manual,
+    });
   });
 
-  it('stores neither amount nor period without both', async () => {
-    await client.contact.contribution.startManual(contactId, {
-      amount: 5,
-      payment: { method: 'manual' },
-    });
-
-    const contribution = await getContribution();
-    expect(contribution.type).toBe(ContributionType.Manual);
-    expect(contribution.amount).toBeUndefined();
-    expect(contribution.period).toBeUndefined();
+  it('rejects a manual contribution without an amount and a period', async () => {
+    await expect(
+      client.contact.contribution.fetch.post(`/${contactId}/contribution`, {
+        amount: 5,
+        payment: { method: PaymentMethod.Manual },
+      })
+    ).rejects.toMatchObject({ httpCode: 400 });
   });
 
   it('changes the amount and period of a manual contribution', async () => {

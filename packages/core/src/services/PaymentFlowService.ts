@@ -129,7 +129,11 @@ class PaymentFlowService {
   ): Promise<UpdateContributionResult | undefined> {
     const form = completedFlow.form;
 
-    const canChange = await PaymentService.canProcessPaymentFlow(contact, form);
+    const canChange = await PaymentService.canProcessPaymentFlow(
+      contact,
+      form,
+      completedFlow.params.paymentMethod
+    );
     if (!canChange) {
       throw new CantUpdateContributionError();
     }

@@ -145,6 +145,7 @@ import { AddSignupFlowLoginOnConfirm1796035733857 } from './migrations/179603573
 import { SplitPaymentAccounts1796042538775 } from './migrations/1796042538775-SplitPaymentAccounts.js';
 import { AddSignupFlowPasswordDefaults1796058095140 } from './migrations/1796058095140-AddSignupFlowPasswordDefaults.js';
 import { DropSignupFlowPassword1796059491965 } from './migrations/1796059491965-DropSignupFlowPassword.js';
+import { SetManualAccountMethod1796317964952 } from './migrations/1796317964952-SetManualAccountMethod.js';
 
 export const migrations = [
   SessionTable1616677358190,
@@ -293,4 +294,5 @@ export const migrations = [
   SplitPaymentAccounts1796042538775,
   AddSignupFlowPasswordDefaults1796058095140,
   DropSignupFlowPassword1796059491965,
+  SetManualAccountMethod1796317964952,
 ];

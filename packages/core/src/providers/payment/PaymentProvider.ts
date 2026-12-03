@@ -1,4 +1,8 @@
-import { ContactContributionData, PaymentMethod } from '@beabee/beabee-common';
+import {
+  ContactContributionData,
+  ContributionPeriod,
+  PaymentMethod,
+} from '@beabee/beabee-common';
 
 import { getRepository } from '#database';
 import {
@@ -18,23 +22,23 @@ import {
  * Implemented by specific providers (Stripe, GoCardless) to manage contributions.
  */
 export abstract class PaymentProvider {
-  protected readonly data: ContactContribution;
+  protected readonly contribution: ContactContribution;
   protected readonly account: ContactPaymentAccount;
   protected readonly contact: Contact;
   protected readonly method: PaymentMethod;
 
   /**
    * @param contact The contact
-   * @param data The contact's contribution
+   * @param contribution The contact's contribution
    * @param account The contact's account with this provider
    */
   constructor(
     contact: Contact,
-    data: ContactContribution,
+    contribution: ContactContribution,
     account: ContactPaymentAccount
   ) {
     this.contact = contact;
-    this.data = data;
+    this.contribution = contribution;
     this.account = account;
     this.method = account.method as PaymentMethod;
   }
@@ -43,15 +47,31 @@ export abstract class PaymentProvider {
    * Updates the contribution and account data in the database. The account is
    * only updated, never created, so one removed in the meantime stays removed
    */
-  protected async updateData() {
+  protected async save(): Promise<void> {
     await getRepository(ContactContribution).update(this.contact.id, {
-      subscriptionId: this.data.subscriptionId,
-      payFee: this.data.payFee,
-      nextAmount: this.data.nextAmount,
+      subscriptionId: this.contribution.subscriptionId,
+      payFee: this.contribution.payFee,
+      nextAmount: this.contribution.nextAmount,
     });
     await getRepository(ContactPaymentAccount).update(
       { contactId: this.contact.id, provider: this.account.provider },
       { customerId: this.account.customerId, mandateId: this.account.mandateId }
+    );
+  }
+
+  /**
+   * Whether an update would move an active member from an annual to a monthly
+   * contribution. That can't be done at the moment as the behaviour of the
+   * necessary proration is unclear (i.e. do they get a refund for time not
+   * used, does it only change in the next contribution period)
+   * @param form - New contribution details
+   * @returns Whether the update changes an annual contribution to a monthly one
+   */
+  protected changesAnnualToMonthly(form: UpdateContributionForm): boolean {
+    return (
+      !!this.contact.membership?.isActive &&
+      this.contribution.period === ContributionPeriod.Annually &&
+      form.period !== ContributionPeriod.Annually
     );
   }
 

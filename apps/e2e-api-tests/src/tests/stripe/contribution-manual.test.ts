@@ -3,6 +3,7 @@ import {
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
+  PaymentMethod,
   PaymentStatus,
 } from '@beabee/beabee-common';
 
@@ -37,7 +38,7 @@ async function createManualContributor(daysLeft: number) {
   await client.contact.contribution.startManual(contact.contactId, {
     amount: 5,
     period: ContributionPeriod.Monthly,
-    payment: { method: 'manual' },
+    payment: { method: PaymentMethod.Manual },
   });
   await client.contact.role.update(contact.contactId, 'member', {
     dateAdded: new Date(),
@@ -131,7 +132,7 @@ describe.skipIf(!hasStripeKey)(
       const manual = {
         amount: 7,
         period: ContributionPeriod.Monthly,
-        payment: { method: 'manual' as const, reference: 'REF-2' },
+        payment: { method: PaymentMethod.Manual, reference: 'REF-2' },
       };
 
       await expect(
@@ -147,7 +148,7 @@ describe.skipIf(!hasStripeKey)(
       ).toMatchObject({
         type: ContributionType.Manual,
         amount: 7,
-        paymentSource: { method: null, reference: 'REF-2' },
+        paymentSource: { method: PaymentMethod.Manual, reference: 'REF-2' },
       });
       // Nothing of the cancelled contribution is left
       expect(await getContributionRow(contactId)).toMatchObject({

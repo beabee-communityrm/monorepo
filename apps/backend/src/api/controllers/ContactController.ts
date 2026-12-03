@@ -2,6 +2,7 @@ import {
   ContributionType,
   GetContactWith,
   LOGIN_CODES,
+  PaymentMethod,
 } from '@beabee/beabee-common';
 import {
   BadRequestError,
@@ -320,12 +321,11 @@ export class ContactController {
 
     // A manual contribution is the admins' to change
     const contribution = await PaymentService.getContribution(target);
-    if (contribution.type === ContributionType.Manual) {
-      if (!auth.roles.includes('admin')) {
-        throw new CantUpdateContributionError();
-      }
-      await PaymentService.updateManualContribution(target, form);
-      return await this.getContribution(target);
+    if (
+      contribution.type === ContributionType.Manual &&
+      !auth.roles.includes('admin')
+    ) {
+      throw new CantUpdateContributionError();
     }
 
     if (!(await PaymentService.canUpdateContribution(target, form))) {
@@ -377,7 +377,13 @@ export class ContactController {
       period: data.period,
     };
 
-    if (!(await PaymentService.canProcessPaymentFlow(target, form))) {
+    if (
+      !(await PaymentService.canProcessPaymentFlow(
+        target,
+        form,
+        data.paymentMethod
+      ))
+    ) {
       throw new CantUpdateContributionError();
     }
 
@@ -532,11 +538,8 @@ export class ContactController {
     data: StartManualContributionDto
   ): ManualContributionForm {
     return {
-      ...(data.amount &&
-        data.period && {
-          monthlyAmount: getMonthlyAmount(data.amount, data.period),
-          period: data.period,
-        }),
+      monthlyAmount: getMonthlyAmount(data.amount, data.period),
+      period: data.period,
       ...(data.payment.source && { source: data.payment.source }),
       ...(data.payment.reference && { reference: data.payment.reference }),
     };
@@ -553,7 +556,13 @@ export class ContactController {
       payFee: data.payFee,
     };
 
-    if (!(await PaymentService.canProcessPaymentFlow(target, form))) {
+    if (
+      !(await PaymentService.canProcessPaymentFlow(
+        target,
+        form,
+        data.paymentMethod
+      ))
+    ) {
       throw new CantUpdateContributionError();
     }
 
@@ -601,10 +610,12 @@ export class ContactController {
   ): Promise<PaymentFlowResultDto> {
     // Use existing payment method if one is not provided.
     // This means the user is changing to the same payment method but with new
-    // payment details (e.g. new card)
+    // payment details (e.g. new card). A manual one has no details to change
+    const saved = (await PaymentService.getAccounts(target)).find(
+      (a) => a.method
+    )?.method;
     const paymentMethod =
-      data.paymentMethod ||
-      (await PaymentService.getAccounts(target)).find((a) => a.method)?.method;
+      data.paymentMethod || (saved !== PaymentMethod.Manual && saved);
     if (!paymentMethod) {
       throw new NoPaymentMethodError();
     }
@@ -613,7 +624,9 @@ export class ContactController {
       action: 'update-payment-method' as const,
     };
 
-    if (!(await PaymentService.canProcessPaymentFlow(target, form))) {
+    if (
+      !(await PaymentService.canProcessPaymentFlow(target, form, paymentMethod))
+    ) {
       throw new CantUpdateContributionError();
     }
 

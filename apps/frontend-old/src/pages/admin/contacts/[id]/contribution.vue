@@ -61,6 +61,7 @@ import {
   ContributionType,
   type GetContactData,
   GetContactWith,
+  PaymentMethod,
 } from '@beabee/beabee-common';
 import {
   App2ColGrid,
@@ -101,7 +102,7 @@ onBeforeMount(async () => {
     type: contact.contribution.type,
     amount: contact.contribution.amount,
     period: contact.contribution.period,
-    ...(contact.paymentSource?.method === null
+    ...(contact.paymentSource?.method === PaymentMethod.Manual
       ? {
           source: contact.paymentSource.source,
           reference: contact.paymentSource.reference,
@@ -119,11 +120,12 @@ async function handleUpdateContribution() {
   const { type, amount, period, source, reference } = contributionData.value;
   if (type === ContributionType.None) {
     await client.contact.contribution.remove(props.contact.id);
-  } else if (type === ContributionType.Manual) {
+  } else if (type === ContributionType.Manual && amount && period) {
     await client.contact.contribution.startManual(props.contact.id, {
-      ...(amount && period && { amount, period }),
+      amount,
+      period,
       payment: {
-        method: 'manual',
+        method: PaymentMethod.Manual,
         ...(source && { source }),
         ...(reference && { reference }),
       },

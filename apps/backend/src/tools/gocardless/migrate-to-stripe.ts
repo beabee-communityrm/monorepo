@@ -147,7 +147,7 @@ runApp(async () => {
             mandateId: migrationRow.source_id,
           }
         );
-        await PaymentService.updateData(contact, {
+        await PaymentService.updateContribution(contact, contribution, {
           provider: PaymentProviderName.Stripe,
           subscriptionId: null,
           payFee: null,

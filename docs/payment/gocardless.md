@@ -82,8 +82,8 @@ example because the bank or the member cancelled the direct debit.
 
 ## One-time donations
 
-Not taken. A contact whose contribution is collected by GoCardless cannot
-donate through another provider either: the request is refused.
+Not taken. A contact whose contribution is collected by GoCardless can donate
+through a provider that takes them.
 
 ## Renewals and failed payments
 

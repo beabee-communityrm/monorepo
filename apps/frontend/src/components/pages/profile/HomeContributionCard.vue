@@ -92,6 +92,7 @@ import {
   ContributionType,
   type GetPaymentData,
   MembershipStatus,
+  PaymentMethod,
   type PaymentSource,
   PaymentStatus,
 } from '@beabee/beabee-common';
@@ -159,7 +160,7 @@ const actionKeys = {
 } as const;
 
 const paidBy = (source: PaymentSource) => {
-  if (!source.method) return undefined;
+  if (source.method === PaymentMethod.Manual) return undefined;
   const method = t(`paymentMethods.${source.method}.label`);
   const digits =
     'last4' in source

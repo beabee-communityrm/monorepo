@@ -26,7 +26,6 @@ import {
 import {
   DAY,
   advanceTestClock,
-  confirmSepaSetupIntent,
   confirmSetupIntent,
   deleteCustomer,
   getPaymentMethodCustomer,
@@ -104,9 +103,8 @@ describe.skipIf(!hasStripeKey)(
       expect(contribution).toMatchObject({
         type: ContributionType.None,
         membershipStatus: MembershipStatus.None,
-        paymentSource: { method: null },
       });
-      expect(contribution.paymentSource).not.toHaveProperty('reference');
+      expect(contribution.paymentSource).toBeUndefined();
     });
 
     it('reports a declined one-time payment and marks it as failed', async () => {
@@ -177,7 +175,7 @@ describe.skipIf(!hasStripeKey)(
       await client.contact.contribution.startManual(contact.id, {
         amount: 5,
         period: ContributionPeriod.Monthly,
-        payment: { method: 'manual', reference: 'REF-1' },
+        payment: { method: PaymentMethod.Manual, reference: 'REF-1' },
       });
 
       await completePayment(
@@ -199,7 +197,7 @@ describe.skipIf(!hasStripeKey)(
       expect(await getContribution(contact.id)).toMatchObject({
         type: ContributionType.Manual,
         amount: 5,
-        paymentSource: { method: null, reference: 'REF-1' },
+        paymentSource: { method: PaymentMethod.Manual, reference: 'REF-1' },
       });
     });
   }
@@ -246,44 +244,30 @@ describe.skipIf(!hasStripeKey)(
       ]);
     });
 
-    it('ends the subscription when the type of payment method changes', async () => {
-      const { contactId, email, contribution } = await createContributor(
+    it('refuses another type of payment method while the subscription runs', async () => {
+      const { contactId } = await createContributor(
         5,
         ContributionPeriod.Monthly
       );
       const before = await getContributionRow(contactId);
 
-      const { data: flow } = await client.contact.paymentMethod.fetch.put<{
-        clientSecret: string;
-      }>(`/${contactId}/payment-method`, {
-        completeUrl: client.signup.completeUrl,
-        paymentMethod: PaymentMethod.StripeSEPA,
+      await expect(
+        client.contact.paymentMethod.fetch.put(`/${contactId}/payment-method`, {
+          completeUrl: client.signup.completeUrl,
+          paymentMethod: PaymentMethod.StripeSEPA,
+        })
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION,
       });
-      const updated = await completePaymentMethodUpdate(
-        contactId,
-        await confirmSepaSetupIntent(flow.clientSecret, email)
-      );
 
-      // The contact keeps their Stripe customer but gets no new subscription
-      const after = await getContributionRow(contactId);
-      expect(after).toMatchObject({
-        method: PaymentMethod.StripeSEPA,
-        customerId: before.customerId,
-        subscriptionId: null,
+      expect(await getContributionRow(contactId)).toMatchObject({
+        method: PaymentMethod.StripeCard,
+        mandateId: before.mandateId,
+        subscriptionId: before.subscriptionId,
       });
       expect(await getSubscriptionStatus(before.subscriptionId!)).toBe(
-        'canceled'
+        'active'
       );
-
-      // Yet the contribution still looks active
-      expect(updated).toMatchObject({
-        type: ContributionType.Automatic,
-        amount: 5,
-        membershipStatus: MembershipStatus.Active,
-        membershipExpiryDate: contribution.membershipExpiryDate,
-        paymentSource: { method: PaymentMethod.StripeSEPA },
-      });
-      expect(updated.cancellationDate).toBeUndefined();
     });
   }
 );

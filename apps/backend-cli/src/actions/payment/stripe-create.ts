@@ -122,9 +122,11 @@ export async function createStripePayment(
       customerId: customer.id,
       mandateId: paymentMethod.id,
     });
-    await paymentService.updateData(contact, {
-      subscriptionId: subscription.id,
-    });
+    await paymentService.updateContribution(
+      contact,
+      await paymentService.getContribution(contact),
+      { subscriptionId: subscription.id }
+    );
 
     console.log('Payment setup completed successfully!');
     console.log(`Customer ID: ${customer.id}`);
