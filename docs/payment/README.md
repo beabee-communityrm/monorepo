@@ -498,30 +498,35 @@ expiry date is provider-specific.
 
 A contribution that is paid outside beabee, for example by bank transfer. An
 admin records it; beabee collects nothing, stores no payments for it and does
-not touch the membership.
+not touch the membership. All three requests are for admins only.
 
-The admin sets the type to Manual or None and can give an amount, a period, a
-source and a reference (`PATCH /contact/:id/contribution/force`, or together
-with a new contact in `POST /contact`).
+| Request                                                    | Contribution                                 | Manual account                  |
+| ---------------------------------------------------------- | -------------------------------------------- | ------------------------------- |
+| `POST /contact/:id/contribution` with a manual payment     | Provider `manual`, with the amount and period | Set, with source and reference  |
+| `PATCH /contact/:id/contribution` on a manual contribution | New amount and period                        | Unchanged                       |
+| `DELETE /contact/:id/contribution`                         | No provider, no amount, no period            | Removed                         |
 
-| Admin sets | Contribution                                  | Manual account                  |
-| ---------- | --------------------------------------------- | ------------------------------- |
-| Manual     | Provider `manual`, with the amount and period | Kept, with source and reference |
-| None       | No provider, amount and period as sent        | Removed                         |
+The `POST` is the same request that starts an automatic contribution. What
+tells them apart is the payment object, `{ "method": "manual" }` with an
+optional source and reference. It sets the contribution or replaces the one
+that is there, and can also be sent along with a new contact in
+`POST /contact`.
 
 - **Amount and period go together.** If either is missing, neither is stored.
 - **The membership is the admin's job.** They set its dates on the role;
   nothing extends or ends it for a manual contributor.
-- **An automatic contribution cannot be changed this way.** The request is
-  refused, also after the contribution was cancelled or the membership ran
-  out, because the contact stays an automatic contributor.
-- **The member cannot change a manual contribution.** A change request is
-  refused because there is no saved payment method. What they can do is start
-  an automatic contribution, which follows
+- **A contribution that a provider is collecting cannot be replaced or
+  removed.** It has to be cancelled first. Once no subscription is running, an
+  admin can turn the former automatic contributor into a manual one, or remove
+  the contribution; what the cancelled one left behind, such as the
+  cancellation date, is cleared.
+- **The member cannot change a manual contribution.** Their change request is
+  refused. What they can do is start an automatic contribution, which follows
   [Starting a contribution](#starting-a-contribution) and first charges on the
   Renewal Date. Their manual account is removed.
 
-The change is added to the contact's activity and passed on to the newsletter.
+Each of the three requests is added to the contact's activity and passed on to
+the newsletter.
 
 ### Changes made at the provider
 

@@ -1,4 +1,8 @@
-import { GetContactWith, LOGIN_CODES } from '@beabee/beabee-common';
+import {
+  ContributionType,
+  GetContactWith,
+  LOGIN_CODES,
+} from '@beabee/beabee-common';
 import {
   BadRequestError,
   CantUpdateContributionError,
@@ -17,7 +21,7 @@ import IdpService from '@beabee/core/services/IdpService';
 import NewsletterService from '@beabee/core/services/NewsletterService';
 import PaymentFlowService from '@beabee/core/services/PaymentFlowService';
 import PaymentService from '@beabee/core/services/PaymentService';
-import { AuthInfo } from '@beabee/core/type';
+import { AuthInfo, ManualContributionForm } from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
@@ -71,8 +75,8 @@ import {
   UpdateContactRoleDto,
 } from '#api/dto/ContactRoleDto';
 import {
-  ForceUpdateContributionDto,
   StartContributionDto,
+  StartManualContributionDto,
   UpdateContributionDto,
 } from '#api/dto/ContributionDto';
 import { PaginatedDto } from '#api/dto/PaginatedDto';
@@ -99,6 +103,7 @@ import {
   assertOidcAuthEnabled,
   assertPasswordAuthEnabled,
 } from '#api/utils/auth';
+import { validateOrReject } from '#api/utils/validation';
 import { endSessions } from '#core/lib/sessions';
 
 @JsonController('/contact')
@@ -143,7 +148,10 @@ export class ContactController {
     }
 
     if (data.contribution) {
-      await PaymentService.forceUpdateContribution(contact, data.contribution);
+      await PaymentService.setManualContribution(
+        contact,
+        this.toManualContributionForm(data.contribution)
+      );
     }
 
     return ContactTransformer.convert(contact, auth, {
@@ -299,6 +307,7 @@ export class ContactController {
 
   @Patch('/:id/contribution')
   async updateContribution(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
     @Body() data: UpdateContributionDto
   ): Promise<GetContactContributionDto> {
@@ -308,6 +317,16 @@ export class ContactController {
       payFee: data.payFee,
       prorate: data.prorate,
     };
+
+    // A manual contribution is the admins' to change
+    const contribution = await PaymentService.getContribution(target);
+    if (contribution.type === ContributionType.Manual) {
+      if (!auth.roles.includes('admin')) {
+        throw new CantUpdateContributionError();
+      }
+      await PaymentService.updateManualContribution(target, form);
+      return await this.getContribution(target);
+    }
 
     if (!(await PaymentService.canUpdateContribution(target, form))) {
       throw new CantUpdateContributionError();
@@ -322,11 +341,35 @@ export class ContactController {
     return await this.getContribution(target);
   }
 
+  /**
+   * Start a contribution. A request with a payment object sets the
+   * contribution straight away, one without starts a payment flow
+   */
   @Post('/:id/contribution')
   async startContribution(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    @Body() data: StartContributionDto
-  ): Promise<PaymentFlowResultDto> {
+    // The two request shapes have no common class, so each is validated here
+    @Body({ validate: false })
+    body: StartContributionDto | StartManualContributionDto
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    if ('payment' in body) {
+      const manual = plainToInstance(StartManualContributionDto, body);
+      await validateOrReject(manual);
+      if (!auth.roles.includes('admin')) {
+        throw new UnauthorizedError();
+      }
+
+      await PaymentService.setManualContribution(
+        target,
+        this.toManualContributionForm(manual)
+      );
+      return await this.getContribution(target);
+    }
+
+    const data = plainToInstance(StartContributionDto, body);
+    await validateOrReject(data);
+
     const form = {
       action: 'start-contribution' as const,
       monthlyAmount: getMonthlyAmount(data.amount, data.period),
@@ -477,21 +520,26 @@ export class ContactController {
     return await this.getContribution(target);
   }
 
-  /**
-   * TODO: Remove this!
-   * @deprecated This is a temporary API endpoint until we rework the contribution/payment tables
-   * @param target
-   * @param data
-   * @returns
-   */
+  /** Remove a contact's contribution, unless a provider is collecting it */
   @Authorized('admin')
-  @Patch('/:id/contribution/force')
-  async forceUpdateContribution(
-    @TargetUser() target: Contact,
-    @Body() data: ForceUpdateContributionDto
-  ): Promise<GetContactContributionDto> {
-    await PaymentService.forceUpdateContribution(target, data);
-    return await this.getContribution(target);
+  @OnUndefined(204)
+  @Delete('/:id/contribution')
+  async removeContribution(@TargetUser() target: Contact): Promise<void> {
+    await PaymentService.removeContribution(target);
+  }
+
+  private toManualContributionForm(
+    data: StartManualContributionDto
+  ): ManualContributionForm {
+    return {
+      ...(data.amount &&
+        data.period && {
+          monthlyAmount: getMonthlyAmount(data.amount, data.period),
+          period: data.period,
+        }),
+      ...(data.payment.source && { source: data.payment.source }),
+      ...(data.payment.reference && { reference: data.payment.reference }),
+    };
   }
 
   @Post('/:id/payment')

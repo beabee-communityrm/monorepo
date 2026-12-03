@@ -1,11 +1,11 @@
 import {
   type ContactContributionData,
   ContributionPeriod,
-  type ForceUpdateContributionData,
   type PaymentFlowResult,
   type Serial,
   type SetContributionData,
   type StartContributionData,
+  type StartManualContributionData,
 } from '@beabee/beabee-common';
 
 import type { BaseClientOptions } from '../types/index.js';
@@ -68,17 +68,25 @@ export class ContactContributionClient extends BaseClient {
   }
 
   /**
-   * Force update a contribution for a specific contact
+   * Set or replace a contact's manual contribution
    */
-  async forceUpdate(
+  async startManual(
     id: string,
-    updateData: ForceUpdateContributionData
+    startData: StartManualContributionData
   ): Promise<ContactContributionData> {
-    const { data } = await this.fetch.patch(
-      `/${id}/contribution/force`,
-      updateData
+    const { data } = await this.fetch.post<Serial<ContactContributionData>>(
+      `/${id}/contribution`,
+      startData
     );
     return ContactContributionClient.deserialize(data);
+  }
+
+  /**
+   * Remove a contact's contribution. One that a provider is collecting has to
+   * be cancelled first
+   */
+  async remove(id: string): Promise<void> {
+    await this.fetch.delete(`/${id}/contribution`);
   }
 
   /**
