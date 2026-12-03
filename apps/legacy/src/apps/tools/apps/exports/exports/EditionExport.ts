@@ -33,6 +33,7 @@ export default class EditionExport extends ActiveMembersExport {
   protected get query(): SelectQueryBuilder<Contact> {
     return createQueryBuilder(Contact, 'm')
       .innerJoinAndSelect('m.profile', 'profile')
+      .innerJoinAndSelect('m.contribution', 'cc')
       .orderBy({
         firstname: 'ASC',
         lastname: 'ASC',
@@ -42,7 +43,7 @@ export default class EditionExport extends ActiveMembersExport {
   protected getNewItemsQuery(): SelectQueryBuilder<Contact> {
     const query = super
       .getNewItemsQuery()
-      .andWhere('m.contributionMonthlyAmount >= :amount')
+      .andWhere('cc.monthlyAmount >= :amount')
       .setParameters({
         now: new Date(),
         amount: this.ex!.params?.monthlyAmountThreshold || 3,
@@ -73,7 +74,7 @@ export default class EditionExport extends ActiveMembersExport {
         City: deliveryAddress.city,
         Postcode: deliveryAddress.postcode.trim().toUpperCase(),
         ReferralCode: contact.referralCode,
-        ContributionMonthlyAmount: contact.contributionMonthlyAmount,
+        ContributionMonthlyAmount: contact.contribution.monthlyAmount,
       };
     });
   }

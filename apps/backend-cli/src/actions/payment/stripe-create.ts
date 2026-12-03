@@ -6,7 +6,7 @@ import {
 } from '@beabee/core/lib/stripe';
 import { Contact } from '@beabee/core/models';
 import { paymentService } from '@beabee/core/services';
-import { UpdateContributionForm } from '@beabee/core/type';
+import { PaymentProviderName, UpdateContributionForm } from '@beabee/core/type';
 
 import Stripe from 'stripe';
 
@@ -118,9 +118,11 @@ export async function createStripePayment(
     );
 
     // Update contact with payment data
-    await paymentService.updateData(contact, {
+    await paymentService.updateAccount(contact, PaymentProviderName.Stripe, {
       customerId: customer.id,
       mandateId: paymentMethod.id,
+    });
+    await paymentService.updateData(contact, {
       subscriptionId: subscription.id,
     });
 

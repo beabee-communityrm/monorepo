@@ -99,12 +99,14 @@ describe.skipIf(!hasStripeKey)(
       ]);
       expect(payment).toMatchObject({ amount: 20, type: PaymentType.OneTime });
 
-      // The Stripe customer is reported as a manual payment reference
-      expect(await getContribution(contact.id)).toMatchObject({
+      // The Stripe customer is no part of a contribution
+      const contribution = await getContribution(contact.id);
+      expect(contribution).toMatchObject({
         type: ContributionType.None,
         membershipStatus: MembershipStatus.None,
-        paymentSource: { method: null, reference: customerId },
+        paymentSource: { method: null },
       });
+      expect(contribution.paymentSource).not.toHaveProperty('reference');
     });
 
     it('reports a declined one-time payment and marks it as failed', async () => {
@@ -165,7 +167,7 @@ describe.skipIf(!hasStripeKey)(
       );
     });
 
-    it('fails with a server error for a manual contributor with a reference', async () => {
+    it('takes a one-time payment from a manual contributor with a reference', async () => {
       const contact = await client.contact.create({
         email: `stripe-one-time-${Date.now()}@example.com`,
         firstname: 'Test',
@@ -179,20 +181,26 @@ describe.skipIf(!hasStripeKey)(
         reference: 'REF-1',
       });
 
-      // The reference is stored where a Stripe customer ID is expected
-      await expect(
-        completePayment(
-          contact.id,
-          await confirmSetupIntent(
-            await startPayment(contact.id, 20),
-            'pm_card_visa'
-          )
+      await completePayment(
+        contact.id,
+        await confirmSetupIntent(
+          await startPayment(contact.id, 20),
+          'pm_card_visa'
         )
-      ).rejects.toMatchObject({ httpCode: 500 });
+      );
 
-      expect(await getContributionRow(contact.id)).toMatchObject({
-        method: null,
-        customerId: 'REF-1',
+      const { customerId, method } = await getContributionRow(contact.id);
+      onTestFinished(() => deleteCustomer(customerId!));
+      expect(customerId).toMatch(/^cus_/);
+      expect(method).toBeNull();
+
+      await waitForPayments(contact.id, [PaymentStatus.Successful]);
+
+      // The payment leaves the manual contribution as it was
+      expect(await getContribution(contact.id)).toMatchObject({
+        type: ContributionType.Manual,
+        amount: 5,
+        paymentSource: { method: null, reference: 'REF-1' },
       });
     });
   }
@@ -257,13 +265,13 @@ describe.skipIf(!hasStripeKey)(
         await confirmSepaSetupIntent(flow.clientSecret, email)
       );
 
-      // The contact gets a new Stripe customer and no new subscription
+      // The contact keeps their Stripe customer but gets no new subscription
       const after = await getContributionRow(contactId);
       expect(after).toMatchObject({
         method: PaymentMethod.StripeSEPA,
+        customerId: before.customerId,
         subscriptionId: null,
       });
-      expect(after.customerId).not.toBe(before.customerId);
       expect(await getSubscriptionStatus(before.subscriptionId!)).toBe(
         'canceled'
       );

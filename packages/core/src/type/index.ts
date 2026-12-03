@@ -49,6 +49,7 @@ export * from './payment-bulk-fetch-opts.js';
 export * from './payment-bulk-provider.js';
 export * from './payment-flow-form.js';
 export * from './payment-flow-setup.js';
+export * from './payment-provider-name.js';
 export * from './payment-record.js';
 export * from './pg-error.js';
 export * from './rate-limiter.js';

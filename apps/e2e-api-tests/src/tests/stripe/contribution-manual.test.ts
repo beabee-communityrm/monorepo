@@ -7,6 +7,7 @@ import {
 
 import { describe, expect, it } from 'vitest';
 
+import { query } from '#utils/db.ts';
 import { waitForEmailSubject } from '#utils/mail.ts';
 import {
   client,
@@ -14,7 +15,6 @@ import {
   createClockContact,
   getContributionRow,
   startContribution,
-  useClockCustomer,
   waitForPayments,
 } from '#utils/stripe-contact.ts';
 import {
@@ -41,8 +41,6 @@ async function createManualContributor(daysLeft: number) {
     dateAdded: new Date(),
     dateExpires,
   });
-  // Setting a manual contribution replaces the customer with its reference
-  await useClockCustomer(contact.contactId, contact.customerId);
 
   return { ...contact, dateExpires };
 }
@@ -80,6 +78,13 @@ describe.skipIf(!hasStripeKey)(
         Math.abs(+contribution.membershipExpiryDate! - +dateExpires)
       ).toBeLessThan(1000);
       expect((await getContributionRow(contactId)).nextAmount).toBeNull();
+      // Only a manual contributor has a manual account
+      expect(
+        await query(
+          `SELECT 1 FROM contact_payment_account WHERE "contactId" = $1 AND provider = 'manual'`,
+          [contactId]
+        )
+      ).toEqual([]);
       await waitForEmailSubject(email, 'Your payment was updated');
 
       // Nothing is charged yet, Stripe only issues an empty invoice

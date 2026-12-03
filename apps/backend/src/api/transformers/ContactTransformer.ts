@@ -2,7 +2,12 @@ import { GetContactWith, Rule, RuleGroup } from '@beabee/beabee-common';
 import { createQueryBuilder, getRepository } from '@beabee/core/database';
 import { BadRequestError, UnauthorizedError } from '@beabee/core/errors';
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
-import { CalloutReviewer, Contact, ContactRole } from '@beabee/core/models';
+import {
+  CalloutReviewer,
+  Contact,
+  ContactContribution,
+  ContactRole,
+} from '@beabee/core/models';
 import ContactsService from '@beabee/core/services/ContactsService';
 import IdpService from '@beabee/core/services/IdpService';
 import NewsletterService from '@beabee/core/services/NewsletterService';
@@ -143,6 +148,16 @@ class ContactTransformer extends BaseContactTransformer<
             "COALESCE(cr.dateExpires, '-infinity'::timestamp)",
             'membershipExpires'
           )
+          .orderBy(`"${query.sort}"`, query.order || 'ASC', 'NULLS LAST');
+        break;
+
+      case 'contributionMonthlyAmount':
+        qb.leftJoin(
+          ContactContribution,
+          'cc',
+          `cc.contactId = ${fieldPrefix}id`
+        )
+          .addSelect('cc.monthlyAmount', 'contributionMonthlyAmount')
           .orderBy(`"${query.sort}"`, query.order || 'ASC', 'NULLS LAST');
         break;
 

@@ -8,6 +8,7 @@ import { Contact, ContactRole } from '@beabee/core/models';
 import { ContactTagAssignment } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
 import ContactsService from '@beabee/core/services/ContactsService';
+import PaymentService from '@beabee/core/services/PaymentService';
 import { normalizeEmailAddress } from '@beabee/core/utils/email';
 
 import { parse } from 'csv-parse';
@@ -145,9 +146,10 @@ async function setContributionData(contact: Contact, row: SteadyRow) {
  * @returns
  */
 async function updateExistingContact(contact: Contact, row: SteadyRow) {
-  if (contact.contributionType !== ContributionType.Manual) {
+  const { type } = await PaymentService.getContribution(contact);
+  if (type !== ContributionType.Manual) {
     console.error(
-      `${contact.email} has contribution type ${contact.contributionType}, can't update`
+      `${contact.email} has contribution type ${type}, can't update`
     );
     return;
   }
@@ -157,8 +159,10 @@ async function updateExistingContact(contact: Contact, row: SteadyRow) {
     return;
   }
 
+  await ContactsService.updateContactContribution(contact, {
+    monthlyAmount: row.plan_monthly_amount_cents / 100,
+  });
   await ContactsService.updateContact(contact, {
-    contributionMonthlyAmount: row.plan_monthly_amount_cents / 100,
     firstname: row.first_name,
     lastname: row.last_name,
   });

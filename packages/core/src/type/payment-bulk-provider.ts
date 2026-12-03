@@ -1,6 +1,6 @@
 import type { PaymentStatus } from '@beabee/beabee-common';
 
-import type { ContactContribution } from '#models/index';
+import type { ContactPaymentAccount } from '#models/index';
 
 import type { ContributionStates } from './contribution-state.js';
 import type {
@@ -21,11 +21,11 @@ export interface PaymentBulkProvider {
   isPaymentId(id: string): boolean;
 
   /**
-   * Fetch the states of the contributions' subscriptions, mandates and
-   * customers
+   * Fetch the states of the accounts' subscriptions, mandates and customers
+   * @param accounts This provider's accounts, with their contacts
    */
   fetchContributionStates(
-    contributions: ContactContribution[],
+    accounts: ContactPaymentAccount[],
     opts: PaymentBulkFetchContributionsOpts
   ): Promise<ContributionStates>;
 

@@ -3,16 +3,23 @@ import {
   ApiHealthStatus,
   ContactContributionData,
   ContributionPeriod,
+  ContributionType,
   MembershipStatus,
-  PaymentFlowParams,
   PaymentMethod,
   PaymentSource,
 } from '@beabee/beabee-common';
 
+import { Not } from 'typeorm';
+
 import { getRepository, runTransaction } from '#database';
 import { CantUpdateContributionError } from '#errors/index';
 import { log as mainLogger } from '#logging';
-import { Contact, ContactContribution, Payment } from '#models/index';
+import {
+  Contact,
+  ContactContribution,
+  ContactPaymentAccount,
+  Payment,
+} from '#models/index';
 import {
   GCProvider,
   ManualProvider,
@@ -23,21 +30,22 @@ import ActivityService from '#services/ActivityService';
 import {
   CompletedPaymentFlow,
   PaymentFlowForm,
-  PaymentFlowFormCreateOneTimePayment,
   UpdateContributionForm,
   UpdateContributionResult,
 } from '#type/index';
-import { calcRenewalDate, getActualAmount } from '#utils/payment';
+import { PaymentProviderName } from '#type/payment-provider-name';
+import {
+  calcRenewalDate,
+  getActualAmount,
+  getPaymentProviderName,
+} from '#utils/payment';
 
 const log = mainLogger.child({ app: 'payment-service' });
 
 const PaymentProviders = {
-  [PaymentMethod.StripeCard]: StripeProvider,
-  [PaymentMethod.StripeSEPA]: StripeProvider,
-  [PaymentMethod.StripeBACS]: StripeProvider,
-  [PaymentMethod.StripePayPal]: StripeProvider,
-  [PaymentMethod.StripeIdeal]: StripeProvider,
-  [PaymentMethod.GoCardlessDirectDebit]: GCProvider,
+  [PaymentProviderName.Stripe]: StripeProvider,
+  [PaymentProviderName.GoCardless]: GCProvider,
+  [PaymentProviderName.Manual]: ManualProvider,
 };
 
 export function getMembershipStatus(contact: Contact): MembershipStatus {
@@ -50,59 +58,181 @@ export function getMembershipStatus(contact: Contact): MembershipStatus {
     : MembershipStatus.None;
 }
 
-type ProviderFn<T> = (
-  p: PaymentProvider,
-  data: ContactContribution
-) => Promise<T>;
-
 class PaymentService {
+  /**
+   * Fetch a contact's contribution and attach it to the contact, so changes
+   * made to it reach the contact too
+   *
+   * @param contact The contact
+   * @returns The contribution
+   */
   async getContribution(contact: Contact): Promise<ContactContribution> {
     const contribution = await getRepository(
       ContactContribution
     ).findOneByOrFail({
       contactId: contact.id,
     });
-    // No need to refetch contact, just add it in
-    return { ...contribution, contact };
+    contact.contribution = contribution;
+    return contribution;
   }
 
-  async getContributionBy(
-    key: 'customerId' | 'mandateId' | 'subscriptionId',
-    value: string
-  ): Promise<ContactContribution | null> {
-    return await getRepository(ContactContribution).findOne({
-      where: { [key]: value },
-      relations: { contact: true },
+  async getAccounts(contact: Contact): Promise<ContactPaymentAccount[]> {
+    return await getRepository(ContactPaymentAccount).findBy({
+      contactId: contact.id,
     });
   }
 
-  async updateData(contact: Contact, updates: Partial<ContactContribution>) {
+  /**
+   * Find the contact whose contribution is collected by a subscription
+   *
+   * @param subscriptionId The provider's ID for the subscription
+   * @returns The contact with their contribution
+   */
+  async getContactBySubscription(
+    subscriptionId: string
+  ): Promise<Contact | null> {
+    return await getRepository(Contact).findOne({
+      where: { contribution: { subscriptionId } },
+      relations: { contribution: true },
+    });
+  }
+
+  /**
+   * Find the contact who holds an account with a provider
+   *
+   * @param provider The provider
+   * @param key The account field to match
+   * @param value The provider's ID for the customer or mandate
+   * @returns The contact with their contribution
+   */
+  async getContactByAccount(
+    provider: PaymentProviderName,
+    key: 'customerId' | 'mandateId',
+    value: string
+  ): Promise<Contact | null> {
+    const account = await getRepository(ContactPaymentAccount).findOne({
+      where: { provider, [key]: value },
+      relations: { contact: { contribution: true } },
+    });
+    return account?.contact || null;
+  }
+
+  async updateData(
+    contact: Contact,
+    updates: Partial<
+      Pick<
+        ContactContribution,
+        | 'provider'
+        | 'period'
+        | 'monthlyAmount'
+        | 'subscriptionId'
+        | 'payFee'
+        | 'nextAmount'
+        | 'cancelledAt'
+      >
+    >
+  ): Promise<void> {
     await getRepository(ContactContribution).update(contact.id, updates);
+    if (contact.contribution) {
+      Object.assign(contact.contribution, updates);
+    }
   }
 
-  private async provider(contact: Contact, fn: ProviderFn<void>): Promise<void>;
-  private async provider<T>(contact: Contact, fn: ProviderFn<T>): Promise<T>;
-  private async provider<T>(contact: Contact, fn: ProviderFn<T>): Promise<T> {
-    return this.providerFromData(await this.getContribution(contact), fn);
+  async updateAccount(
+    contact: Contact,
+    provider: PaymentProviderName,
+    updates: Partial<Pick<ContactPaymentAccount, 'customerId' | 'mandateId'>>
+  ): Promise<void> {
+    await getRepository(ContactPaymentAccount).save({
+      contactId: contact.id,
+      provider,
+      ...updates,
+    });
   }
 
-  private async providerFromData<T>(
-    data: ContactContribution,
-    fn: ProviderFn<T>
-  ): Promise<T> {
-    const Provider = data.method
-      ? PaymentProviders[data.method]
-      : ManualProvider;
-    return await fn(new Provider(data), data);
+  /**
+   * Make an account the one that holds the contact's payment method. Only one
+   * account per contact can, so every other account loses its method first
+   *
+   * @param contact The contact
+   * @param provider The provider of the account
+   * @param method The kind of payment method
+   * @param updates Other updates to apply to the account
+   */
+  async setAccountMethod(
+    contact: Contact,
+    provider: PaymentProviderName,
+    method: PaymentMethod,
+    updates: Partial<
+      Pick<ContactPaymentAccount, 'customerId' | 'mandateId'>
+    > = {}
+  ): Promise<void> {
+    await runTransaction(async (em) => {
+      await em
+        .getRepository(ContactPaymentAccount)
+        .update(
+          { contactId: contact.id, provider: Not(provider) },
+          { method: null }
+        );
+      await em
+        .getRepository(ContactPaymentAccount)
+        .save({ contactId: contact.id, provider, method, ...updates });
+    });
+  }
+
+  async deleteAccount(
+    contact: Contact,
+    provider: PaymentProviderName
+  ): Promise<void> {
+    await getRepository(ContactPaymentAccount).delete({
+      contactId: contact.id,
+      provider,
+    });
+  }
+
+  /**
+   * Get the provider that looks after a contact: the one that collects their
+   * contribution, otherwise one that holds a saved payment method for them
+   */
+  private async currentProvider(
+    contact: Contact,
+    accounts?: ContactPaymentAccount[]
+  ): Promise<PaymentProvider> {
+    const contribution = await this.getContribution(contact);
+    accounts ||= await this.getAccounts(contact);
+    const name =
+      (contribution.provider !== PaymentProviderName.Manual &&
+        contribution.provider) ||
+      accounts.find((a) => a.method)?.provider ||
+      PaymentProviderName.Manual;
+
+    return new PaymentProviders[name](
+      contact,
+      contribution,
+      accounts.find((a) => a.provider === name) ||
+        this.newAccount(contact, name)
+    );
+  }
+
+  private newAccount(
+    contact: Contact,
+    provider: PaymentProviderName
+  ): ContactPaymentAccount {
+    return getRepository(ContactPaymentAccount).create({
+      contactId: contact.id,
+      provider,
+      customerId: null,
+      mandateId: null,
+      method: null,
+    });
   }
 
   async canProcessPaymentFlow(
     contact: Contact,
     form: PaymentFlowForm
   ): Promise<boolean> {
-    const ret = await this.provider(contact, (p) =>
-      p.canProcessPaymentFlow(form)
-    );
+    const provider = await this.currentProvider(contact);
+    const ret = await provider.canProcessPaymentFlow(form);
     log.info(
       `Contact ${contact.id} ${ret ? 'can' : 'cannot'} process payment flow`,
       { form }
@@ -118,34 +248,56 @@ class PaymentService {
       flow,
     });
 
-    const contribution = await this.getContribution(contact);
+    const accounts = await this.getAccounts(contact);
+    const current = await this.currentProvider(contact, accounts);
+    const contribution = contact.contribution;
 
     const newMethod = flow.params.paymentMethod;
+    const newProvider = getPaymentProviderName(newMethod);
+    const oldAccount = accounts.find((a) => a.method);
+    const account =
+      accounts.find((a) => a.provider === newProvider) ||
+      (await getRepository(ContactPaymentAccount).save(
+        this.newAccount(contact, newProvider)
+      ));
 
     // If the saved payment method is changing then cancel the old one, except
     // in the case of one-time payments as the payment method won't be saved
     if (
       flow.form.action !== 'create-one-time-payment' &&
-      contribution.method !== newMethod
+      oldAccount?.method !== newMethod
     ) {
       log.info('Changing payment method, cancelling previous contribution', {
-        oldMethod: contribution.method,
+        oldMethod: oldAccount?.method,
         newMethod,
       });
-      await this.providerFromData(contribution, (p) =>
-        p.cancelContribution(false)
-      );
+      await current.cancelContribution(false);
 
-      // Clear the old payment data, set the new method
-      Object.assign(contribution, {
-        ...ContactContribution.empty,
-        method: newMethod,
+      // The old account stays as the contact's identity at that provider,
+      // without its method
+      await this.setAccountMethod(contact, newProvider, newMethod, {
+        mandateId: null,
       });
-      await getRepository(ContactContribution).save(contribution);
+      account.method = newMethod;
+      account.mandateId = null;
+
+      // Clear the old payment data, the new provider now collects a
+      // contribution that a provider collected before
+      await this.updateData(contact, {
+        subscriptionId: null,
+        payFee: null,
+        nextAmount: null,
+        cancelledAt: null,
+        ...(contribution.type === ContributionType.Automatic && {
+          provider: newProvider,
+        }),
+      });
     }
 
-    const ret = await new PaymentProviders[newMethod](
-      contribution
+    const ret = await new PaymentProviders[newProvider](
+      contact,
+      contribution,
+      account
     ).processPaymentFlow(flow as any); // TODO: improve type
 
     if (flow.form.action === 'start-contribution') {
@@ -173,9 +325,8 @@ class PaymentService {
     contact: Contact,
     form: UpdateContributionForm
   ): Promise<boolean> {
-    const ret = await this.provider(contact, (p) =>
-      p.canUpdateContribution(form)
-    );
+    const provider = await this.currentProvider(contact);
+    const ret = await provider.canUpdateContribution(form);
     log.info(
       `Contact ${contact.id} ${ret ? 'can' : 'cannot'} update contribution`
     );
@@ -188,22 +339,22 @@ class PaymentService {
   ): Promise<UpdateContributionResult> {
     log.info('Update contribution for contact ' + contact.id);
 
+    const provider = await this.currentProvider(contact);
+    const contribution = contact.contribution;
+
     // Active members can't change from annual to monthly contributions at the
     // moment as the behaviour of the necessary proration is unclear (i.e. do
     // they get a refund for time not used, does it only change in the next
     // contribution period)
     if (
       contact.membership?.isActive &&
-      contact.contributionPeriod === ContributionPeriod.Annually &&
+      contribution.period === ContributionPeriod.Annually &&
       form.period !== ContributionPeriod.Annually
     ) {
       throw new CantUpdateContributionError();
     }
 
-    const contribution = await this.getContribution(contact);
-    const ret = await this.providerFromData(contribution, (p) =>
-      p.processUpdateContribution(form)
-    );
+    const ret = await provider.processUpdateContribution(form);
 
     await this.handlePostContributionUpdate(contact);
 
@@ -236,20 +387,13 @@ class PaymentService {
     const renewalDate = !d.cancelledAt && calcRenewalDate(contact);
 
     return {
-      type: contact.contributionType,
-      ...(contact.contributionAmount !== null && {
-        amount: contact.contributionAmount,
-      }),
-      ...(contact.contributionPeriod !== null && {
-        period: contact.contributionPeriod,
-      }),
+      type: d.type,
+      ...(d.amount !== null && { amount: d.amount }),
+      ...(d.period !== null && { period: d.period }),
       ...(d.payFee !== null && { payFee: d.payFee }),
       ...(d.nextAmount &&
-        contact.contributionPeriod && {
-          nextAmount: getActualAmount(
-            d.nextAmount.monthly,
-            contact.contributionPeriod
-          ),
+        d.period && {
+          nextAmount: getActualAmount(d.nextAmount.monthly, d.period),
           ...(d.nextAmount.pending && { nextAmountPending: true }),
         }),
       ...(contact.membership?.dateExpires && {
@@ -268,24 +412,20 @@ class PaymentService {
    * @returns The payment source, if the contact has one
    */
   async getPaymentSource(contact: Contact): Promise<PaymentSource | undefined> {
-    return await this.provider(
-      contact,
-      async (p) => (await p.getContributionInfo()).paymentSource
-    );
+    const provider = await this.currentProvider(contact);
+    return (await provider.getContributionInfo()).paymentSource;
   }
 
   async getContributionInfo(
     contact: Contact
   ): Promise<ContactContributionData> {
-    return await this.provider(contact, async (p, d) => {
-      contact.contribution = d;
-      const { paymentSource } = await p.getContributionInfo();
+    const provider = await this.currentProvider(contact);
+    const { paymentSource } = await provider.getContributionInfo();
 
-      return {
-        ...this.getStoredContributionInfo(contact),
-        ...(paymentSource && { paymentSource }),
-      };
-    });
+    return {
+      ...this.getStoredContributionInfo(contact),
+      ...(paymentSource && { paymentSource }),
+    };
   }
 
   async cancelContribution(
@@ -293,14 +433,12 @@ class PaymentService {
     keepMandate = false
   ): Promise<void> {
     log.info('Cancel contribution for contact ' + contact.id);
+    const provider = await this.currentProvider(contact);
     // Keep subscription ID for activity feed event, the provider clears it
-    const subscriptionId = (await this.getContribution(contact)).subscriptionId;
-    await this.provider(contact, (p) => p.cancelContribution(keepMandate));
+    const subscriptionId = contact.contribution.subscriptionId;
+    await provider.cancelContribution(keepMandate);
 
-    await getRepository(ContactContribution).update(
-      { contactId: contact.id },
-      { cancelledAt: new Date() }
-    );
+    await this.updateData(contact, { cancelledAt: new Date() });
 
     await ActivityService.addEvent({
       eventType: ActivityEventType.ContactContributionCancelled,
@@ -315,7 +453,18 @@ class PaymentService {
 
   async createContact(contact: Contact): Promise<void> {
     log.info('Create contribution for contact ' + contact.id);
-    await getRepository(ContactContribution).save({ contact });
+    const contribution = getRepository(ContactContribution).create({
+      contactId: contact.id,
+      provider: null,
+      period: null,
+      monthlyAmount: null,
+      subscriptionId: null,
+      payFee: null,
+      nextAmount: null,
+      cancelledAt: null,
+    });
+    await getRepository(ContactContribution).save(contribution);
+    contact.contribution = contribution;
   }
 
   async updateContact(
@@ -323,7 +472,8 @@ class PaymentService {
     updates: Partial<Contact>
   ): Promise<void> {
     log.info('Update contact for contact ' + contact.id);
-    await this.provider(contact, (p) => p.updateContact(updates));
+    const provider = await this.currentProvider(contact);
+    await provider.updateContact(updates);
   }
 
   /**
@@ -367,11 +517,15 @@ class PaymentService {
    */
   async permanentlyDeleteContact(contact: Contact): Promise<void> {
     log.info('Permanently delete payment data for contact ' + contact.id);
-    await this.provider(contact, (p) => p.permanentlyDeleteContact());
+    const provider = await this.currentProvider(contact);
+    await provider.permanentlyDeleteContact();
 
     await runTransaction(async (em) => {
       await em
         .getRepository(ContactContribution)
+        .delete({ contactId: contact.id });
+      await em
+        .getRepository(ContactPaymentAccount)
         .delete({ contactId: contact.id });
       await em
         .getRepository(Payment)
@@ -387,10 +541,7 @@ class PaymentService {
    * @param contact The contact
    */
   private async handlePostContributionUpdate(contact: Contact) {
-    await getRepository(ContactContribution).update(
-      { contactId: contact.id },
-      { cancelledAt: null }
-    );
+    await this.updateData(contact, { cancelledAt: null });
   }
 }
 

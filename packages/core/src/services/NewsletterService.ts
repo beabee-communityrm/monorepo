@@ -13,7 +13,13 @@ import {
   CantUpdateNewsletterGroupsError,
 } from '#errors/index';
 import { log as mainLogger } from '#logging';
-import { Callout, Contact, ContactNewsletter, Content } from '#models/index';
+import {
+  Callout,
+  Contact,
+  ContactContribution,
+  ContactNewsletter,
+  Content,
+} from '#models/index';
 import {
   MailchimpProvider,
   NoneProvider,
@@ -36,8 +42,8 @@ import optionsService from './OptionsService.js';
 const log = mainLogger.child({ app: 'newsletter-service' });
 
 /**
- * Ensure the contact's newsletter state is loaded then creates a newsletter
- * update object to be sent to the newsletter provider
+ * Ensure the contact's newsletter state and contribution are loaded then
+ * creates a newsletter update object to be sent to the newsletter provider
  *
  * @param contact The contact
  * @param updates Optional updates to apply
@@ -53,6 +59,14 @@ async function contactToNlUpdate(
     contact.newsletter = await getRepository(ContactNewsletter).findOneByOrFail(
       { contactId: contact.id }
     );
+  }
+
+  // Read here and not through PaymentService: this service must not depend
+  // on it, so that PaymentService can call the newsletter sync
+  if (!contact.contribution) {
+    contact.contribution = await getRepository(
+      ContactContribution
+    ).findOneByOrFail({ contactId: contact.id });
   }
 
   return convertContactToNlUpdate(contact, updates, opts);

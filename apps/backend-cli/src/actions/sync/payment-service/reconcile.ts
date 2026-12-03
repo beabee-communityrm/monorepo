@@ -1,7 +1,11 @@
 import { ActivityEventType, PaymentStatus } from '@beabee/beabee-common';
-import { getRepository } from '@beabee/core/database';
+import { getRepository, runTransaction } from '@beabee/core/database';
 import { log as mainLogger } from '@beabee/core/logging';
-import { ContactContribution, Payment } from '@beabee/core/models';
+import {
+  ContactContribution,
+  ContactPaymentAccount,
+  Payment,
+} from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
 import {
   activityService,
@@ -15,6 +19,7 @@ import type {
   ContributionSubscriptionState,
   PaymentRecord,
 } from '@beabee/core/type';
+import { getAccountSubscriptionId } from '@beabee/core/utils/payment';
 
 import { In, IsNull, Not } from 'typeorm';
 
@@ -68,7 +73,7 @@ function syncSubscription(
  *
  * @param mandateId The mandate ID
  * @param state The mandate's state at the payment provider
- * @returns Any updates to be applied to the contribution
+ * @returns Any updates to be applied to the account
  */
 function syncPaymentMethod(
   mandateId: string,
@@ -89,19 +94,21 @@ function syncPaymentMethod(
  *
  * @param customerId The customer ID
  * @param state The customer's state at the payment provider
- * @returns Any updates to be applied to the contribution
+ * @returns Whether the account is gone, along with its subscription
  */
 function syncCustomer(
   customerId: string,
   state: ContributionCustomerState
-): { customerId: null; mandateId: null; subscriptionId: null } | undefined {
+): boolean {
   switch (state) {
     case 'deleted':
       log.info(`    🗑️ Removing deleted customer ${customerId}`);
-      return { customerId: null, mandateId: null, subscriptionId: null };
+      return true;
     case 'missing':
       log.info(`    🗑️ Removing missing customer ${customerId}`);
-      return { customerId: null, mandateId: null, subscriptionId: null };
+      return true;
+    default:
+      return false;
   }
 }
 
@@ -114,21 +121,18 @@ function syncCustomer(
  * never older than ours. Read the other way round, a payment that a webhook
  * updated in between would be set back to the provider's earlier state.
  *
- * @param contributions The contributions to reconcile payments for
+ * @param accounts The accounts to reconcile payments for
  * @param argv The command line arguments
  * @returns The payment reconciliation data
  */
 async function fetchPayments(
-  contributions: ContactContribution[],
+  accounts: ContactPaymentAccount[],
   argv: SyncPaymentServiceReconcileArgs
 ): Promise<PaymentReconciliation> {
   const contactIdByCustomerId = new Map<string, string>();
-  for (const contribution of contributions) {
-    if (contribution.customerId) {
-      contactIdByCustomerId.set(
-        contribution.customerId,
-        contribution.contact.id
-      );
+  for (const account of accounts) {
+    if (account.customerId) {
+      contactIdByCustomerId.set(account.customerId, account.contactId);
     }
   }
 
@@ -303,82 +307,109 @@ async function fixPayments(
 }
 
 /**
- * Process a single contribution, syncing its subscription, mandate and
- * customer with their states at the payment provider.
+ * Process a single account, syncing its subscription, mandate and customer
+ * with their states at the payment provider.
  *
- * @param contribution The contribution to process
+ * @param account The account to process, with its contact
  * @param argv The command line arguments
- * @param state The states of the contribution's objects at the payment provider
+ * @param state The states of the account's objects at the payment provider
  */
-async function processContribution(
-  contribution: ContactContribution,
+async function processAccount(
+  account: ContactPaymentAccount,
   argv: SyncPaymentServiceReconcileArgs,
   state: ContributionState
 ) {
-  log.info(`👤 Syncing ${contribution.contact.email}`);
+  const contact = account.contact;
+  const subscriptionId = getAccountSubscriptionId(account);
+  log.info(`👤 Syncing ${contact.email}`);
 
-  const updates: Partial<ContactContribution> = {};
+  const updates: Partial<
+    Pick<ContactContribution, 'subscriptionId' | 'cancelledAt'>
+  > = {};
+  const accountUpdates: Partial<Pick<ContactPaymentAccount, 'mandateId'>> = {};
+  let removeAccount = false;
   let revokeMember = false;
 
-  if (contribution.subscriptionId && state.subscription) {
-    log.info(`  📋 Syncing subscription ${contribution.subscriptionId}`);
-    const result = syncSubscription(
-      contribution.subscriptionId,
-      state.subscription
-    );
+  if (subscriptionId && state.subscription) {
+    log.info(`  📋 Syncing subscription ${subscriptionId}`);
+    const result = syncSubscription(subscriptionId, state.subscription);
     Object.assign(updates, result?.updates);
     revokeMember = !!result?.revokeMember;
   }
 
-  if (contribution.mandateId && state.mandate) {
-    log.info(`  💳 Syncing mandate ${contribution.mandateId}`);
+  if (account.mandateId && state.mandate) {
+    log.info(`  💳 Syncing mandate ${account.mandateId}`);
     Object.assign(
-      updates,
-      syncPaymentMethod(contribution.mandateId, state.mandate)
+      accountUpdates,
+      syncPaymentMethod(account.mandateId, state.mandate)
     );
   }
 
-  if (contribution.customerId && state.customer) {
-    log.info(`  👤 Syncing customer ${contribution.customerId}`);
-    Object.assign(
-      updates,
-      syncCustomer(contribution.customerId, state.customer)
-    );
+  if (account.customerId && state.customer) {
+    log.info(`  👤 Syncing customer ${account.customerId}`);
+    removeAccount = syncCustomer(account.customerId, state.customer);
+    if (removeAccount && subscriptionId) {
+      updates.subscriptionId = null;
+    }
   }
+
+  const hasUpdates = Object.keys(updates).length > 0;
+  const hasAccountUpdates = Object.keys(accountUpdates).length > 0;
 
   // Apply updates
-  if (Object.keys(updates).length > 0) {
+  if (hasUpdates || hasAccountUpdates || removeAccount) {
     log.info(
-      `  🔄 Updating contribution`,
-      { ...contribution, contact: undefined },
-      updates
+      `  🔄 Updating account`,
+      { ...account, contact: undefined, subscriptionId },
+      { ...updates, ...accountUpdates, removeAccount }
     );
 
     if (argv.danger) {
-      // The contribution can change while the provider's objects are fetched, so
-      // only write if it still has the ids that were checked
-      const result = await getRepository(ContactContribution).update(
-        {
-          contactId: contribution.contact.id,
-          subscriptionId: contribution.subscriptionId ?? IsNull(),
-          mandateId: contribution.mandateId ?? IsNull(),
-          customerId: contribution.customerId ?? IsNull(),
-        },
-        updates
-      );
-      if (!result.affected) {
-        log.info('  ⏭️ Skipped, the contribution changed in the meantime');
+      // The account and the contribution can change while the provider's
+      // objects are fetched, so only write if they still have the ids that
+      // were checked
+      const accountGuard = {
+        contactId: contact.id,
+        provider: account.provider,
+        mandateId: account.mandateId ?? IsNull(),
+        customerId: account.customerId ?? IsNull(),
+      };
+      const written = await runTransaction(async (em) => {
+        if (
+          !(await em.getRepository(ContactPaymentAccount).countBy(accountGuard))
+        ) {
+          return false;
+        }
+        if (hasUpdates && subscriptionId) {
+          const result = await em
+            .getRepository(ContactContribution)
+            .update({ contactId: contact.id, subscriptionId }, updates);
+          if (!result.affected) {
+            return false;
+          }
+        }
+        if (removeAccount) {
+          await em.getRepository(ContactPaymentAccount).delete(accountGuard);
+        } else if (hasAccountUpdates) {
+          await em
+            .getRepository(ContactPaymentAccount)
+            .update(accountGuard, accountUpdates);
+        }
+        return true;
+      });
+      if (!written) {
+        log.info('  ⏭️ Skipped, the account changed in the meantime');
         return;
       }
 
       if (revokeMember) {
-        await contactsService.revokeContactRole(contribution.contact, 'member');
+        await contactsService.revokeContactRole(contact, 'member');
       }
       if (updates.cancelledAt) {
         await activityService.addEvent({
           eventType: ActivityEventType.ContactContributionCancelled,
-          targetId: contribution.contact.id,
-          metadata: { subscriptionId: contribution.subscriptionId },
+          targetId: contact.id,
+          metadata: { subscriptionId },
         });
       }
     }
@@ -402,24 +433,22 @@ export const reconcile = async (
   }
 
   await runApp(async () => {
-    log.info('📡 Loading contributions...');
-    const contributions = (
-      await getRepository(ContactContribution).find({
+    log.info('📡 Loading accounts...');
+    const accounts = (
+      await getRepository(ContactPaymentAccount).find({
         where: {
           customerId: Not(IsNull()),
           ...(argv.contactIds && { contactId: In(argv.contactIds) }),
         },
-        relations: { contact: true },
+        relations: { contact: { contribution: true } },
       })
     ).filter(
-      (contribution) =>
-        !!contribution.customerId &&
-        paymentBulkService.isCustomerId(contribution.customerId)
+      (account) =>
+        !!account.customerId &&
+        paymentBulkService.isCustomerId(account.customerId)
     );
 
-    log.info(
-      `📊 Found ${contributions.length} contributions with the payment provider`
-    );
+    log.info(`📊 Found ${accounts.length} accounts with the payment provider`);
 
     if (!argv.danger) {
       log.info('🔍 DRY RUN - No changes will actually be made');
@@ -432,7 +461,7 @@ export const reconcile = async (
       argv.fix.includes('customers')
     ) {
       const { states, failures } =
-        await paymentBulkService.fetchContributionStates(contributions, {
+        await paymentBulkService.fetchContributionStates(accounts, {
           partial: !!argv.contactIds,
           subscriptions: argv.fix.includes('subscriptions'),
           mandates: argv.fix.includes('mandates'),
@@ -447,16 +476,16 @@ export const reconcile = async (
         );
       }
 
-      for (const contribution of contributions) {
-        const state = states.get(contribution.contactId);
+      for (const account of accounts) {
+        const state = states.get(account.contactId);
         if (!state) {
           continue;
         }
         try {
-          await processContribution(contribution, argv, state);
+          await processAccount(account, argv, state);
         } catch (e) {
           failed++;
-          log.error(`  ❌ Failed to sync ${contribution.contact.email}`, e);
+          log.error(`  ❌ Failed to sync ${account.contact.email}`, e);
         }
       }
     }
@@ -465,7 +494,7 @@ export const reconcile = async (
       argv.fix.includes('payments') ||
       argv.fix.includes('missing-payments')
     ) {
-      const data = await fetchPayments(contributions, argv);
+      const data = await fetchPayments(accounts, argv);
       if (argv.report) {
         printPaymentReport(data);
       }

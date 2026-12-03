@@ -1,23 +1,28 @@
-import {
-  ContributionPeriod,
-  ContributionType,
-  PaymentMethod,
-} from '@beabee/beabee-common';
+import { ContributionPeriod, PaymentMethod } from '@beabee/beabee-common';
 
 import { add } from 'date-fns/add';
 import { sub } from 'date-fns/sub';
 import { describe, expect, test } from 'vitest';
 
 import config from '#config/config';
-import { Contact, ContactRole, Password } from '#models/index';
+import {
+  Contact,
+  ContactContribution,
+  ContactRole,
+  Password,
+} from '#models/index';
 import {
   PaymentFlowFormCreateOneTimePayment,
   UpdateContributionForm,
 } from '#type/index';
+import { PaymentProviderName } from '#type/payment-provider-name';
 
 import { calcRenewalDate, getChargeableAmount } from './payment';
 
-function createContact(contact?: Partial<Contact>): Contact {
+function createContact(
+  contact?: Partial<Contact>,
+  contribution?: Partial<ContactContribution>
+): Contact {
   return Object.assign(new Contact(), {
     referralCode: 'AB123',
     pollsCode: 'AB234',
@@ -26,8 +31,11 @@ function createContact(contact?: Partial<Contact>): Contact {
     email: 'test@example.com',
     firstname: '',
     lastname: '',
-    contributionType: ContributionType.Manual,
-    contributionPeriod: ContributionPeriod.Monthly,
+    contribution: Object.assign(new ContactContribution(), {
+      provider: PaymentProviderName.Manual,
+      period: ContributionPeriod.Monthly,
+      ...contribution,
+    }),
     ...contact,
   });
 }
@@ -49,7 +57,7 @@ describe('Renewal calculation should be', () => {
   const twoYearsFromNow = add(now, { years: 2 });
 
   test('undefined if contact has no contribution', () => {
-    const contact = createContact({ contributionType: ContributionType.None });
+    const contact = createContact({}, { provider: null });
     expect(calcRenewalDate(contact, now)).toBeUndefined();
   });
 
@@ -62,7 +70,6 @@ describe('Renewal calculation should be', () => {
 
   test('expiry date minus grace period if membership has an expiry date', () => {
     const contact = createContact({
-      contributionType: ContributionType.Manual,
       roles: [
         createRole({ dateAdded: oneYearAgo, dateExpires: oneMonthFromNow }),
       ],
@@ -73,13 +80,14 @@ describe('Renewal calculation should be', () => {
   });
 
   test('a maximum of one contribution period if the expiry date is too far in the future', () => {
-    const contact = createContact({
-      contributionType: ContributionType.Manual,
-      contributionPeriod: ContributionPeriod.Annually,
-      roles: [
-        createRole({ dateAdded: oneYearAgo, dateExpires: twoYearsFromNow }),
-      ],
-    });
+    const contact = createContact(
+      {
+        roles: [
+          createRole({ dateAdded: oneYearAgo, dateExpires: twoYearsFromNow }),
+        ],
+      },
+      { period: ContributionPeriod.Annually }
+    );
     expect(calcRenewalDate(contact, now)).toEqual(add(now, { years: 1 }));
   });
 
@@ -91,10 +99,10 @@ describe('Renewal calculation should be', () => {
   });
 
   test('next year if the membership has no expiry date, is annual and the date has passed this year', () => {
-    const contact = createContact({
-      contributionPeriod: ContributionPeriod.Annually,
-      roles: [createRole({ dateAdded: sub(oneYearAgo, { days: 5 }) })],
-    });
+    const contact = createContact(
+      { roles: [createRole({ dateAdded: sub(oneYearAgo, { days: 5 }) })] },
+      { period: ContributionPeriod.Annually }
+    );
     expect(calcRenewalDate(contact, now)).toEqual(
       add(now, { years: 1, days: -5 })
     );
@@ -102,10 +110,10 @@ describe('Renewal calculation should be', () => {
 
   test('this year if membership has no expiry date, is annual and date has not passed this year', () => {
     const oneYearAgoAnd5Days = add(oneYearAgo, { days: 5 });
-    const contact = createContact({
-      contributionPeriod: ContributionPeriod.Annually,
-      roles: [createRole({ dateAdded: oneYearAgoAnd5Days })],
-    });
+    const contact = createContact(
+      { roles: [createRole({ dateAdded: oneYearAgoAnd5Days })] },
+      { period: ContributionPeriod.Annually }
+    );
     expect(calcRenewalDate(contact, now)).toEqual(
       add(oneYearAgoAnd5Days, { years: 1 })
     );
