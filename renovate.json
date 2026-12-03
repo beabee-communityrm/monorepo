@@ -1,4 +1,6 @@
 {
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 10,
   "packageRules": [
     {
       "description": "Don't update anything in apps/legacy",
@@ -25,5 +27,5 @@
       "enabled": false
     }
   ],
-  "dependencyDashboard": false
+  "dependencyDashboard": true
 }
