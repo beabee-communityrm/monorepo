@@ -5,4 +5,6 @@ export enum PaymentMethod {
   StripePayPal = 's_paypal',
   StripeIdeal = 's_ideal',
   GoCardlessDirectDebit = 'gc_direct-debit',
+  /** Paid outside beabee, an admin records it */
+  Manual = 'manual',
 }

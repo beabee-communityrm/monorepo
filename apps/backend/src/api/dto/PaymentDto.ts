@@ -1,4 +1,5 @@
 import {
+  PaymentFlowParams,
   PaymentMethod,
   PaymentStatus,
   PaymentType,
@@ -14,6 +15,7 @@ import {
   IsOptional,
   IsString,
   Min,
+  NotEquals,
   ValidateNested,
 } from 'class-validator';
 
@@ -30,7 +32,8 @@ export class CreatePaymentDto extends StartPaymentFlowDto {
   payFee!: boolean;
 
   @IsEnum(PaymentMethod)
-  paymentMethod!: PaymentMethod;
+  @NotEquals(PaymentMethod.Manual)
+  paymentMethod!: PaymentFlowParams['paymentMethod'];
 }
 
 export class GetPaymentDto {

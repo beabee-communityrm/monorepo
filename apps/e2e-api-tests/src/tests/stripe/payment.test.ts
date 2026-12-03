@@ -103,9 +103,8 @@ describe.skipIf(!hasStripeKey)(
       expect(contribution).toMatchObject({
         type: ContributionType.None,
         membershipStatus: MembershipStatus.None,
-        paymentSource: { method: null },
       });
-      expect(contribution.paymentSource).not.toHaveProperty('reference');
+      expect(contribution.paymentSource).toBeUndefined();
     });
 
     it('reports a declined one-time payment and marks it as failed', async () => {
@@ -176,7 +175,7 @@ describe.skipIf(!hasStripeKey)(
       await client.contact.contribution.startManual(contact.id, {
         amount: 5,
         period: ContributionPeriod.Monthly,
-        payment: { method: 'manual', reference: 'REF-1' },
+        payment: { method: PaymentMethod.Manual, reference: 'REF-1' },
       });
 
       await completePayment(
@@ -198,7 +197,7 @@ describe.skipIf(!hasStripeKey)(
       expect(await getContribution(contact.id)).toMatchObject({
         type: ContributionType.Manual,
         amount: 5,
-        paymentSource: { method: null, reference: 'REF-1' },
+        paymentSource: { method: PaymentMethod.Manual, reference: 'REF-1' },
       });
     });
   }

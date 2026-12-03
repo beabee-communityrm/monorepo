@@ -1,6 +1,7 @@
 import {
   ContributionPeriod,
   ManualPaymentData,
+  PaymentFlowParams,
   PaymentMethod,
   StartManualContributionData,
 } from '@beabee/beabee-common';
@@ -13,6 +14,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  NotEquals,
   ValidateNested,
 } from 'class-validator';
 
@@ -44,12 +46,13 @@ export class StartContributionDto
   completeUrl!: string;
 
   @IsEnum(PaymentMethod)
-  paymentMethod!: PaymentMethod;
+  @NotEquals(PaymentMethod.Manual)
+  paymentMethod!: PaymentFlowParams['paymentMethod'];
 }
 
 export class ManualPaymentDto implements ManualPaymentData {
-  @Equals('manual')
-  method!: 'manual';
+  @Equals(PaymentMethod.Manual)
+  method!: PaymentMethod.Manual;
 
   @IsOptional()
   @IsString()

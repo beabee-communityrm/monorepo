@@ -1,6 +1,7 @@
 import {
   ContactContributionData,
   ContributionType,
+  PaymentMethod,
 } from '@beabee/beabee-common';
 
 import { getRepository } from '#database';
@@ -54,8 +55,7 @@ export class ManualProvider extends PaymentProvider {
   }
 
   /**
-   * Store where the contribution is paid from, creating the account if the
-   * contact doesn't have one yet
+   * Store where the contribution is paid from
    * @param source - Where the payments come from
    * @param reference - The reference the payments carry
    */
@@ -65,17 +65,21 @@ export class ManualProvider extends PaymentProvider {
   ): Promise<void> {
     this.account.mandateId = source || null;
     this.account.customerId = reference || null;
-    await getRepository(ContactPaymentAccount).save(this.account);
+    await this.save();
   }
 
   /**
    * Gets current contribution information
-   * @returns Promise resolving to partial contribution info with basic payment source data
+   * @returns Where the contribution is paid from, if the contact has a manual
+   * account
    */
   async getContributionInfo(): Promise<Partial<ContactContributionData>> {
+    if (this.account.method !== PaymentMethod.Manual) {
+      return {};
+    }
     return {
       paymentSource: {
-        method: null,
+        method: PaymentMethod.Manual,
         ...(this.account.customerId && {
           reference: this.account.customerId,
         }),

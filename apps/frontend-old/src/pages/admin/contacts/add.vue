@@ -59,6 +59,7 @@ import {
   type ContactRoleData,
   ContributionType,
   NewsletterStatus,
+  PaymentMethod,
   type RoleType,
 } from '@beabee/beabee-common';
 import {
@@ -141,7 +142,7 @@ async function saveContact() {
           amount,
           period,
           payment: {
-            method: 'manual' as const,
+            method: PaymentMethod.Manual,
             ...(source && { source }),
             ...(reference && { reference }),
           },

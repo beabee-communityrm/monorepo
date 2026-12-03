@@ -475,6 +475,8 @@ export function paymentMethodToStripeType(
       return 'ideal';
     case PaymentMethod.GoCardlessDirectDebit:
       return 'bacs_debit';
+    case PaymentMethod.Manual:
+      throw new Error('A manual payment has no Stripe payment type');
   }
 }
 

@@ -29,10 +29,15 @@ import { PaymentProviderName } from '#type/payment-provider-name';
  */
 export function getPaymentProviderName(
   method: PaymentMethod
-): PaymentProviderName.Stripe | PaymentProviderName.GoCardless {
-  return method === PaymentMethod.GoCardlessDirectDebit
-    ? PaymentProviderName.GoCardless
-    : PaymentProviderName.Stripe;
+): PaymentProviderName {
+  switch (method) {
+    case PaymentMethod.GoCardlessDirectDebit:
+      return PaymentProviderName.GoCardless;
+    case PaymentMethod.Manual:
+      return PaymentProviderName.Manual;
+    default:
+      return PaymentProviderName.Stripe;
+  }
 }
 
 /**

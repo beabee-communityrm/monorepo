@@ -2,6 +2,7 @@ import {
   ContributionType,
   GetContactWith,
   LOGIN_CODES,
+  PaymentMethod,
 } from '@beabee/beabee-common';
 import {
   BadRequestError,
@@ -609,10 +610,12 @@ export class ContactController {
   ): Promise<PaymentFlowResultDto> {
     // Use existing payment method if one is not provided.
     // This means the user is changing to the same payment method but with new
-    // payment details (e.g. new card)
+    // payment details (e.g. new card). A manual one has no details to change
+    const saved = (await PaymentService.getAccounts(target)).find(
+      (a) => a.method
+    )?.method;
     const paymentMethod =
-      data.paymentMethod ||
-      (await PaymentService.getAccounts(target)).find((a) => a.method)?.method;
+      data.paymentMethod || (saved !== PaymentMethod.Manual && saved);
     if (!paymentMethod) {
       throw new NoPaymentMethodError();
     }

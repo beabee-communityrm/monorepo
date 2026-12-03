@@ -154,7 +154,15 @@ class PaymentService {
     log.info('Set manual contribution for contact ' + contact.id);
 
     const contribution = await this.getContribution(contact);
-    await this.release(contact, contribution, await this.getAccounts(contact));
+    const accounts = await this.getAccounts(contact);
+    if (accounts.find((a) => a.method)?.method !== PaymentMethod.Manual) {
+      await this.release(contact, contribution, accounts);
+      await this.setAccountMethod(
+        contact,
+        PaymentProviderName.Manual,
+        PaymentMethod.Manual
+      );
+    }
 
     const provider = new ManualProvider(
       contact,
@@ -339,7 +347,7 @@ class PaymentService {
     // The collecting provider goes first, it is the one that knows the
     // subscription
     const names = new Set([
-      contribution.provider || PaymentProviderName.Manual,
+      ...(contribution.provider ? [contribution.provider] : []),
       ...accounts.filter((a) => a.method).map((a) => a.provider),
     ]);
     for (const name of names) {
@@ -350,10 +358,6 @@ class PaymentService {
         name
       ).cancelContribution(false);
     }
-    await getRepository(ContactPaymentAccount).update(
-      { contactId: contact.id },
-      { method: null }
-    );
 
     await this.updateContribution(contact, contribution, {
       subscriptionId: null,

@@ -34,12 +34,12 @@ it or switching to a payment provider removes the account. An account at a
 payment provider needs no contribution: a contact who gave a one-time donation
 has an account and nothing else.
 
-An account at a payment provider also records the kind of payment method
-saved with it, such as card or direct debit. At most one of a contact's
-accounts has one, which the database enforces: saving a payment method with
-one provider clears the kind from any other account. The kind stays when the
-payment method itself is removed on cancelling, and is cleared when the
-contact [switches](#switching).
+An account also records the kind of payment method saved with it: card or
+direct debit, for example, or `manual` for a manual account. At most one of a
+contact's accounts has one, which the database enforces: saving a payment
+method with one provider clears the kind from any other account. At a payment
+provider the kind stays when the payment method itself is removed, as it is
+on cancelling.
 
 **Contribution.** The amount is stored per month. The period is monthly or
 annually; an annual contribution is charged twelve times the monthly amount
@@ -222,13 +222,12 @@ flowchart TD
     collecting{"Subscription running and<br/>membership active?"}
     refused(["Refused: the contribution<br/>has to be cancelled first"])
     providers["The provider that collects the contribution and the one<br/>that holds the payment method remove what they hold:<br/>subscription, payment method, manual account"]
-    accounts["Accounts: none records a kind of payment method"]
     contribution["Contribution: subscription, fee choice,<br/>Next Amount and cancellation cleared"]
     done(["The request goes on"])
 
     start --> collecting
     collecting -- "yes" --> refused
-    collecting -- "no" --> providers --> accounts --> contribution --> done
+    collecting -- "no" --> providers --> contribution --> done
 ```
 
 **A subscription whose membership has run out is failing.** It collects
@@ -568,7 +567,13 @@ The `POST` is the same request that starts an automatic contribution. What
 tells them apart is the payment object, `{ "method": "manual" }` with an
 optional source and reference. It sets the contribution or replaces the one
 that is there, and can also be sent along with a new contact in
-`POST /contact`.
+`POST /contact`. The API reports the contact's payment source in the same
+shape, as long as the manual account exists.
+
+`manual` is a payment method like card or direct debit, and the manual account
+records it as the kind it holds. It is only accepted in this payment object:
+requests that set up a payment method at a provider refuse it, and it cannot
+be offered on the join form.
 
 - **Amount and period are required.**
 - **The membership is the admin's job.** They set its dates on the role;
