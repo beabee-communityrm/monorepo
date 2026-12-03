@@ -1,1 +1,15 @@
-{}
+{
+  "packageRules": [
+    {
+      "description": "Don't update anything in apps/legacy",
+      "matchFileNames": ["apps/legacy/**"],
+      "enabled": false
+    },
+    {
+      "description": "Keep @formio/vue on the current version",
+      "matchPackageNames": ["@formio/vue"],
+      "enabled": false
+    }
+  ],
+  "dependencyDashboard": false
+}
