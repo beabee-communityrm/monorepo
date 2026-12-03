@@ -49,11 +49,19 @@ import { generalContentLoaded } from '../store/generalContent';
 const { t } = useI18n();
 
 const banner = useTemplateRef('banner');
+let previouslyFocusedElement: HTMLElement | null = null;
 
 watch(matomoConsentOpen, async (open) => {
   if (open) {
+    previouslyFocusedElement =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     await nextTick();
     banner.value?.focus();
+  } else if (previouslyFocusedElement?.isConnected) {
+    previouslyFocusedElement.focus();
+    previouslyFocusedElement = null;
   }
 });
 </script>
