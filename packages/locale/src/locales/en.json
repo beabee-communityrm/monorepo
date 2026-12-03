@@ -187,6 +187,7 @@
       "actor": "Initiated by",
       "actorType": "User or system",
       "eventType": "Event",
+      "eventTypeFilter": "Event type",
       "target": "Applies to",
       "time": "Date"
     },

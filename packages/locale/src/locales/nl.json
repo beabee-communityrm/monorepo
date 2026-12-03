@@ -188,6 +188,7 @@
       "actor": "Gestart door",
       "actorType": "Gebruiker of systeem",
       "eventType": "Gebeurtenis",
+      "eventTypeFilter": "Gebeurtenistype",
       "target": "Betreft",
       "time": "Datum"
     },

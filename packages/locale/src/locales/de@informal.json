@@ -188,6 +188,7 @@
       "actor": "Ausgeführt von",
       "actorType": "Nutzer oder System",
       "eventType": "Ereignis",
+      "eventTypeFilter": "Ereignistyp",
       "target": "Betrifft",
       "time": "Datum"
     },
