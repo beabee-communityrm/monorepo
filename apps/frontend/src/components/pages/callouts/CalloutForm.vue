@@ -124,7 +124,7 @@ import { useRoute } from 'vue-router';
 import FormRenderer from '#components/form-renderer/FormRenderer.vue';
 import AppNewsletterOptIn from '#components/newsletter/AppNewsletterOptIn.vue';
 import { trackMatomoEvent } from '#lib/matomo';
-import type { MatomoSlideAction } from '#type/matomo';
+import type { MatomoFormCategory, MatomoSlideAction } from '#type/matomo';
 import { currentUser } from '#store';
 import { client } from '#utils/api';
 import { getNextSlideId, getVisibleSlides } from '#utils/callouts';
@@ -252,7 +252,7 @@ async function handleSubmit() {
       captchaToken.value
     );
     if (isNonAdminPage.value) {
-      trackMatomoEvent('CrowdNewsroom', 'Submit', props.callout.slug);
+      trackMatomoEvent(matomoCategory.value, 'Submit', props.callout.slug);
     }
     emit('submitted');
   } catch (err) {
@@ -278,12 +278,15 @@ async function focusCurrentSlide() {
 }
 
 const isNonAdminPage = computed(() => !route.path.startsWith('/admin'));
+const matomoCategory = computed<MatomoFormCategory>(() =>
+  route.path.startsWith('/join') ? 'Join survey' : 'CrowdNewsroom'
+);
 
 /** Sends a slide button click, named for the slide being left */
 function trackSlideEvent(action: MatomoSlideAction) {
   if (isNonAdminPage.value && !props.preview) {
     trackMatomoEvent(
-      'CrowdNewsroom',
+      matomoCategory.value,
       action,
       `${props.callout.slug} slide ${currentSlideNo.value + 1}`
     );
