@@ -55,6 +55,9 @@ test("Cookie settings reopens the banner and keeps the answer until a new one", 
   await getBanner(page).getByRole("button", { name: "Decline" }).click();
 
   await expect(getBanner(page)).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Cookie settings" }),
+  ).toBeFocused();
   expect(await getStoredAnswer(page)).toBe("declined");
   await expectMatomoCommand(page, ["forgetCookieConsentGiven"]);
   await expectMatomoCommand(page, ["resetUserId"]);
