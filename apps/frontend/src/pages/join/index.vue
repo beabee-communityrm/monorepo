@@ -128,7 +128,6 @@ const formData = reactive<JoinFormData>({
 });
 
 async function submitStep1() {
-  trackContinue();
   try {
     const clientData: SignupData = {
       email: formData.email,
@@ -159,6 +158,7 @@ async function submitStep1() {
     };
 
     const data = await client.signup.start(clientData);
+    trackContinue();
     const topWindow = window.top || window;
     if (data?.redirectUrl) {
       topWindow.location.href = data.redirectUrl;
