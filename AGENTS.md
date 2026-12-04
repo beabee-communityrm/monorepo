@@ -116,7 +116,7 @@ For all TypeScript, JavaScript, and Vue files:
 
 **UI:** Mobile-first Tailwind CSS | Responsive design | hover/active states
 
-**Accessibility:** Semantic HTML (`header`, `main`, `footer`) | ARIA attrs (`role`, `aria-label`, `aria-describedby`) | Keyboard nav (Tab, Enter, Space) | Focus mgmt + visual indicators | Touch targets min 44x44px | `alt` on images, `aria-hidden="true"` for decorative
+**Accessibility:** Semantic HTML (`header`, `main`, `footer`) | ARIA attrs (`role`, `aria-label`, `aria-describedby`) | Keyboard nav (Tab, Enter, Space) | Focus mgmt + visual indicators | Touch targets min 24x24px (WCAG AA) | `alt` on images, `aria-hidden="true"` for decorative
 
 **Code:** TypeScript prop interfaces with JSDoc | `defineEmits<>()` syntax | `computed` for class logic | `withDefaults()` for props | Defensive event handlers
 
