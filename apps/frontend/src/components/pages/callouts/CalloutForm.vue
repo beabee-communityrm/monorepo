@@ -119,6 +119,7 @@ import useVuelidate from '@vuelidate/core';
 import { requiredIf } from '@vuelidate/validators';
 import { computed, nextTick, reactive, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 
 import FormRenderer from '#components/form-renderer/FormRenderer.vue';
 import AppNewsletterOptIn from '#components/newsletter/AppNewsletterOptIn.vue';
@@ -131,6 +132,7 @@ import CalloutFormCaptcha from './CalloutFormCaptcha.vue';
 import CalloutFormGuestFields from './CalloutFormGuestFields.vue';
 
 const { t } = useI18n();
+const route = useRoute();
 
 const emit = defineEmits<{ (e: 'submitted'): void }>();
 const props = defineProps<{
@@ -248,7 +250,7 @@ async function handleSubmit() {
       },
       captchaToken.value
     );
-    if (!props.preview) {
+    if (isNonAdminPage.value) {
       trackMatomoEvent('CrowdNewsroom', 'Submit', props.callout.slug);
     }
     emit('submitted');
@@ -274,9 +276,11 @@ async function focusCurrentSlide() {
     ?.focus({ preventScroll: true });
 }
 
+const isNonAdminPage = computed(() => !route.path.startsWith('/admin'));
+
 /** Sends a slide button click, named for the slide being left */
 function trackSlideEvent(action: 'Next slide' | 'Previous slide') {
-  if (!props.preview) {
+  if (isNonAdminPage.value && !props.preview) {
     trackMatomoEvent(
       'CrowdNewsroom',
       action,
