@@ -20,6 +20,9 @@ export type MatomoCommand =
       value?: number,
     ];
 
+/** The CrowdNewsroom form's slide buttons */
+export type MatomoSlideAction = 'Next slide' | 'Previous slide';
+
 /**
  * The events we send. The positions are Matomo's category, action, name and
  * value; the labels say what each event puts there.
@@ -28,11 +31,7 @@ export type MatomoEvent =
   | [category: 'Join', action: 'Continue', period?: string, amount?: number]
   | [category: 'Join', action: 'Chosen method', method: string]
   | [category: 'Join', action: 'Pay']
-  | [
-      category: 'CrowdNewsroom',
-      action: 'Next slide' | 'Previous slide',
-      slide: string,
-    ]
+  | [category: 'CrowdNewsroom', action: MatomoSlideAction, slide: string]
   | [category: 'CrowdNewsroom', action: 'Submit', slug: string];
 
 /** The visitor's answer to the Matomo consent banner */
