@@ -53,6 +53,15 @@
           rel="noreferrer"
           >{{ t('join.privacy') }}</a>.
       </p>
+      <p v-if="matomoEnabled" class="mb-2">
+        <button
+          type="button"
+          class="text-link underline hover:text-main"
+          @click="openMatomoConsent"
+        >
+          {{ t('matomoConsent.settings') }}
+        </button>
+      </p>
       <p>
         <a href="https://beabee.io" target="_blank">
           <img class="inline" :src="beabeeLogo" width="30" />
@@ -77,6 +86,7 @@ import beabeeLogo from '#assets/images/beabee-logo.png';
 import AuthBox from '#components/AuthBox.vue';
 import AppContribution from '#components/contribution/AppContribution.vue';
 import AppApiForm from '#components/forms/AppApiForm.vue';
+import { matomoEnabled, openMatomoConsent } from '#lib/matomo';
 import { generalContent, isEmbed } from '#store';
 import type { JoinFormData } from '#type/join-form-data';
 import { calcJoinFormTotalAmount } from '#utils/payment';

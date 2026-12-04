@@ -1,14 +1,75 @@
+import { ref } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 
-import type { MatomoCommand } from '#type/matomo';
+import type { MatomoCommand, MatomoConsent } from '#type/matomo';
 
 import env from '../env';
+import { currentUser } from '../store';
 import { i18n } from './i18n';
 
 const CAMPAIGN_PARAM = /^(mtm|pk|utm|matomo|piwik)_/;
+const CONSENT_KEY = 'matomo-consent';
+
+function readConsent(): MatomoConsent | null {
+  try {
+    const value = localStorage.getItem(CONSENT_KEY);
+    return value === 'given' || value === 'declined' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether this instance has Matomo set up */
+export const matomoEnabled = !!env.matomoUrl && !!env.matomoSiteId;
+
+/** The visitor's answer to the consent banner, `null` until they answer */
+export const matomoConsent = ref<MatomoConsent | null>(readConsent());
+
+/** Whether the banner shows: until the first answer, and when opened from "Cookie settings" */
+export const matomoConsentOpen = ref(matomoConsent.value === null);
+
+function storeConsent(consent: MatomoConsent) {
+  matomoConsent.value = consent;
+  matomoConsentOpen.value = false;
+  try {
+    localStorage.setItem(CONSENT_KEY, consent);
+  } catch {
+    // Storage can be blocked, e.g. in an iframe: the answer lasts this page load
+  }
+}
 
 function push(...command: MatomoCommand) {
   window._paq?.push(command);
+}
+
+function pushUserId() {
+  if (matomoConsent.value === 'given' && currentUser.value) {
+    push('setUserId', currentUser.value.id);
+  } else {
+    push('resetUserId');
+  }
+}
+
+/** Turns on Matomo's cookies and the User ID */
+export function giveMatomoConsent(): void {
+  storeConsent('given');
+  push('setCookieConsentGiven');
+  pushUserId();
+}
+
+/** Keeps tracking cookieless, undoing an earlier yes */
+export function declineMatomoConsent(): void {
+  if (matomoConsent.value === 'given') {
+    push('forgetCookieConsentGiven');
+    push('disableBrowserFeatureDetection');
+    push('resetUserId');
+  }
+  storeConsent('declined');
+}
+
+/** Shows the banner again, keeping the current answer until a new one */
+export function openMatomoConsent(): void {
+  matomoConsentOpen.value = true;
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {
@@ -37,7 +98,7 @@ function trackedUrl(to: RouteLocationNormalized): string {
  * site ID.
  */
 export function initMatomo(router: Router): void {
-  if (!env.matomoUrl || !env.matomoSiteId) {
+  if (!matomoEnabled) {
     return;
   }
 
@@ -49,6 +110,21 @@ export function initMatomo(router: Router): void {
   push('setSiteId', env.matomoSiteId);
   push('requireCookieConsent');
   push('disableBrowserFeatureDetection');
+  if (matomoConsent.value === 'given') {
+    push('setCookieConsentGiven');
+  }
+
+  // An answer given in another tab
+  window.addEventListener('storage', (event) => {
+    if (event.key !== CONSENT_KEY || event.newValue === matomoConsent.value) {
+      return;
+    }
+    if (event.newValue === 'given') {
+      giveMatomoConsent();
+    } else if (event.newValue === 'declined') {
+      declineMatomoConsent();
+    }
+  });
 
   const script = document.createElement('script');
   script.async = true;
@@ -73,6 +149,7 @@ export function initMatomo(router: Router): void {
     if (previousUrl) {
       push('setReferrerUrl', previousUrl);
     }
+    pushUserId();
     push('setCustomUrl', pageUrl);
     push('setDocumentTitle', i18n.global.t(to.meta.pageTitle));
     push('trackPageView');

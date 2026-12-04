@@ -1910,6 +1910,13 @@
     "text": "",
     "title": ""
   },
+  "matomoConsent": {
+    "accept": "Aceitar",
+    "decline": "Recusar",
+    "label": "Consentimento de cookies",
+    "settings": "Definições de cookies",
+    "text": "Contamos as visitas a este site com o Matomo, sem cookies. Com o teu consentimento, o Matomo também usa cookies para reconhecer o teu browser em visitas seguintes e associa as tuas visitas à tua conta quando tens sessão iniciada."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {

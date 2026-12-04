@@ -26,6 +26,11 @@
               t('footer.privacyPolicy')
             }}</a>
           </li>
+          <li v-if="matomoEnabled">
+            <button type="button" class="text-link" @click="openMatomoConsent">
+              {{ t('matomoConsent.settings') }}
+            </button>
+          </li>
           <li v-if="generalContent.termsLink">
             <a :href="generalContent.termsLink">{{ t('footer.terms') }}</a>
           </li>
@@ -68,6 +73,7 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
 
+import { matomoEnabled, openMatomoConsent } from '../lib/matomo';
 import { canAdmin, generalContent } from '../store';
 
 const { t } = useI18n();
