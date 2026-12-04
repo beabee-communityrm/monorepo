@@ -115,9 +115,9 @@
         <span class="text-sm text-muted">
           {{
             t('callouts.archiveRange', {
-              start: archivePage * archivePageSize + 1,
+              start: archivePage * pageSize + 1,
               end: Math.min(
-                (archivePage + 1) * archivePageSize,
+                (archivePage + 1) * pageSize,
                 archivedCallouts?.total ?? 0
               ),
               total: archivedCallouts?.total ?? 0,
@@ -129,7 +129,7 @@
           :default-page="archivePage + 1"
           :page="archivePage + 1"
           :total="archivedCallouts?.total ?? 0"
-          :items-per-page="archivePageSize"
+          :items-per-page="pageSize"
           @update:page="(p: number) => (archivePage = p - 1)"
         />
       </div>
@@ -138,19 +138,27 @@
 </template>
 
 <script lang="ts" setup>
+import type { Paginated } from '@beabee/beabee-common';
+
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
 
 import CalloutArchiveRow from '#components/callout/CalloutArchiveRow.vue';
 import LoadError from '#components/LoadError.vue';
-import { useLazyQuery } from '#composables/useLazyQuery';
-import {
-  archiveParams,
-  archivePageSize,
-  calloutListQueries,
-} from '#route-queries/callout-list-queries';
+import type { CalloutCardData, LazyQuery } from '#type';
 import { defineParam } from '#utils/pagination';
+
+/** Props for CalloutArchivePanel */
+export interface CalloutArchivePanelProps {
+  /** How many CrowdNewsrooms the archive holds */
+  totalQuery: LazyQuery<number>;
+  /** The page of the archive in the URL, with its search and filter */
+  pageQuery: LazyQuery<Paginated<CalloutCardData>>;
+  /** How many CrowdNewsrooms a page holds */
+  pageSize: number;
+}
+
+const props = defineProps<CalloutArchivePanelProps>();
 
 const { t } = useI18n();
 
@@ -175,22 +183,18 @@ function clearArchiveSearch() {
   archiveSearch.value = '';
 }
 
-const route = useRoute();
-
-const { data: archivedTotal, skeleton: totalSkeleton } = useLazyQuery(
-  calloutListQueries.archivedTotal
-);
+const { data: archivedTotal, skeleton: totalSkeleton } = props.totalQuery;
 
 const {
   data: archivedCallouts,
   skeleton: listSkeleton,
   failed: listFailed,
   retry: retryList,
-} = useLazyQuery(() => calloutListQueries.archived(archiveParams(route.query)));
+} = props.pageQuery;
 
 const archiveTotalPages = computed(() =>
   archivedCallouts.value
-    ? Math.ceil(archivedCallouts.value.total / archivePageSize)
+    ? Math.ceil(archivedCallouts.value.total / props.pageSize)
     : 0
 );
 watch(

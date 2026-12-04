@@ -12,5 +12,8 @@ export interface RouteQuery {
   prefetch: () => Promise<void>;
 }
 
-/** The queries a page starts on each visit, exported as `routeQueries` */
+/**
+ * The queries a page starts on each visit, exported as `routeQueries`. The
+ * page passes them to its components as props.
+ */
 export type RouteQueries = (to: RouteLocationNormalized) => RouteQuery[];
