@@ -114,6 +114,18 @@ export function initMatomo(router: Router): void {
     push('setCookieConsentGiven');
   }
 
+  // An answer given in another tab
+  window.addEventListener('storage', (event) => {
+    if (event.key !== CONSENT_KEY || event.newValue === matomoConsent.value) {
+      return;
+    }
+    if (event.newValue === 'given') {
+      giveMatomoConsent();
+    } else if (event.newValue === 'declined') {
+      declineMatomoConsent();
+    }
+  });
+
   const script = document.createElement('script');
   script.async = true;
   script.src = `${url}/matomo.js`;
