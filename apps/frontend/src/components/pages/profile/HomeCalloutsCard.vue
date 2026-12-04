@@ -73,7 +73,7 @@ import { routeIcons } from '#utils/route-nav';
 
 /** Props for HomeCalloutsCard */
 export interface HomeCalloutsCardProps {
-  /** The open CrowdNewsrooms, newest first */
+  /** The three newest open CrowdNewsrooms */
   query: LazyQuery<Paginated<CalloutCardData>>;
 }
 
@@ -83,6 +83,6 @@ const { t } = useI18n();
 
 const { data: page, skeleton, failed, retry } = props.query;
 
-const callouts = computed(() => page.value?.items.slice(0, 3));
+const callouts = computed(() => page.value?.items);
 const total = computed(() => page.value?.total ?? 0);
 </script>
