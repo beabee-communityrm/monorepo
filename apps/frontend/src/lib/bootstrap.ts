@@ -10,6 +10,7 @@ import { waitForBackend } from '#utils/api/client';
 import App from '../App.vue';
 import { init as initErrorHandler } from './appsignal';
 import { i18n } from './i18n';
+import { initMatomo } from './matomo';
 import { clearCacheOnUserChange, queryClient } from './query';
 import { installRouteGuard } from './route-guard';
 import { installRouteQueries } from './route-queries';
@@ -36,6 +37,7 @@ export async function startMainApp() {
 
   const app = createApp(App);
   initErrorHandler(app);
+  initMatomo(router);
 
   installRouteGuard(router);
   installRouteQueries(router);

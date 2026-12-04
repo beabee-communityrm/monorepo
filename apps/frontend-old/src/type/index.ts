@@ -13,6 +13,7 @@ export * from './item-with-status';
 export * from './join-form-data';
 export * from './locale-prop';
 export * from './map';
+export * from './matomo';
 export * from './navigation';
 export * from './notification';
 export * from './paginated';
