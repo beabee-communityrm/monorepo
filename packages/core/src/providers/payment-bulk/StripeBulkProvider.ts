@@ -4,7 +4,7 @@ import { setTimeout } from 'node:timers/promises';
 
 import { Stripe, convertInvoiceToPayment, stripe } from '#lib/stripe';
 import { log as mainLogger } from '#logging';
-import type { ContactContribution } from '#models/index';
+import type { ContactPaymentAccount } from '#models/index';
 import type {
   ContributionCustomerState,
   ContributionMandateState,
@@ -16,6 +16,7 @@ import type {
   PaymentBulkProvider,
   PaymentRecord,
 } from '#type/index';
+import { getAccountSubscriptionId } from '#utils/payment';
 import { getCreatedWindows } from '#utils/stripe';
 
 const log = mainLogger.child({ app: 'stripe-bulk-provider' });
@@ -216,7 +217,7 @@ export class StripeBulkProvider implements PaymentBulkProvider {
   }
 
   async fetchContributionStates(
-    contributions: ContactContribution[],
+    accounts: ContactPaymentAccount[],
     opts: PaymentBulkFetchContributionsOpts
   ): Promise<ContributionStates> {
     // Listing the whole account takes far fewer requests than retrieving
@@ -227,7 +228,7 @@ export class StripeBulkProvider implements PaymentBulkProvider {
       opts.subscriptions && !opts.partial
         ? await fetchKnown(
             'subscriptions',
-            new Set(contributions.map((c) => c.subscriptionId)),
+            new Set(accounts.map(getAccountSubscriptionId)),
             (page) => stripe.subscriptions.list({ status: 'all', ...page })
           )
         : new Map<string, Stripe.Subscription>();
@@ -235,14 +236,15 @@ export class StripeBulkProvider implements PaymentBulkProvider {
       (opts.mandates || opts.customers) && !opts.partial
         ? await fetchKnown(
             'customers',
-            new Set(contributions.map((c) => c.customerId)),
+            new Set(accounts.map((a) => a.customerId)),
             (page) => stripe.customers.list(page)
           )
         : new Map<string, Stripe.Customer>();
 
     const results: ContributionStates = { states: new Map(), failures: [] };
-    for (const contribution of contributions) {
-      const { subscriptionId, mandateId, customerId } = contribution;
+    for (const account of accounts) {
+      const { mandateId, customerId } = account;
+      const subscriptionId = getAccountSubscriptionId(account);
       const customer = customerId ? customers.get(customerId) : undefined;
       try {
         const state: ContributionState = {};
@@ -258,9 +260,9 @@ export class StripeBulkProvider implements PaymentBulkProvider {
         if (customerId && opts.customers) {
           state.customer = await getCustomerState(customerId, customer);
         }
-        results.states.set(contribution.contactId, state);
+        results.states.set(account.contactId, state);
       } catch (error) {
-        results.failures.push({ contactId: contribution.contactId, error });
+        results.failures.push({ contactId: account.contactId, error });
       }
     }
     return results;

@@ -32,6 +32,11 @@ export function calcPaymentFee(
   feeable: Feeable,
   country: StripeFeeCountry
 ): number {
+  // Nothing is collected for a manual payment
+  if (feeable.paymentMethod === PaymentMethod.Manual) {
+    return 0;
+  }
+
   const feeFn =
     feeable.paymentMethod === PaymentMethod.GoCardlessDirectDebit
       ? gcFee

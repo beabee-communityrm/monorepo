@@ -25,6 +25,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  NotEquals,
   ValidateNested,
 } from 'class-validator';
 
@@ -132,6 +133,7 @@ export class GetContentJoinDto implements ContentJoinData {
   showNoContribution!: boolean;
 
   @IsEnum(PaymentMethod, { each: true })
+  @NotEquals(PaymentMethod.Manual, { each: true })
   paymentMethods!: PaymentMethod[];
 
   @IsNumber()

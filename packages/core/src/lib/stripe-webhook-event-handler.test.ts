@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getRepository } from '../database.js';
 import { Contact, ContactContribution } from '../models/index.js';
-import ContactsService from '../services/ContactsService.js';
 import PaymentService from '../services/PaymentService.js';
 import { StripeWebhookEventHandler } from './stripe-webhook-event-handler.js';
 
@@ -15,7 +14,6 @@ vi.mock(import('../database.js'), async (importOriginal) => ({
 }));
 
 const contact = Object.assign(new Contact(), { id: 'contact-1' });
-
 const contribution = new ContactContribution();
 
 function createContact(nextAmount: ContactContribution['nextAmount']): Contact {
@@ -54,13 +52,12 @@ function createEvent(
 }
 
 describe('StripeWebhookEventHandler', () => {
-  const cancelContactContribution = vi
-    .spyOn(ContactsService, 'cancelContactContribution')
+  const cancelContribution = vi
+    .spyOn(PaymentService, 'cancelContribution')
     .mockResolvedValue();
-  const updateContact = vi
-    .spyOn(ContactsService, 'updateContact')
+  const updateContribution = vi
+    .spyOn(PaymentService, 'updateContribution')
     .mockResolvedValue();
-  const updateData = vi.spyOn(PaymentService, 'updateData').mockResolvedValue();
   vi.spyOn(PaymentService, 'getContribution').mockResolvedValue(contribution);
   const getContactBySubscription = vi.spyOn(
     PaymentService,
@@ -110,7 +107,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(cancelContactContribution).toHaveBeenCalledWith(
+      expect(cancelContribution).toHaveBeenCalledWith(
         contact,
         'cancelled-contribution-payment-failed'
       );
@@ -132,7 +129,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(cancelContactContribution).toHaveBeenCalledWith(
+      expect(cancelContribution).toHaveBeenCalledWith(
         contact,
         'cancelled-contribution'
       );
@@ -159,10 +156,10 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContact).toHaveBeenCalledWith(contact, {
-        contributionMonthlyAmount: 15,
+      expect(updateContribution).toHaveBeenCalledWith(contact, contribution, {
+        monthlyAmount: 15,
+        nextAmount: null,
       });
-      expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
     });
 
     it('clears the next amount when a pending update expired unpaid', async () => {
@@ -176,8 +173,9 @@ describe('StripeWebhookEventHandler', () => {
         })
       );
 
-      expect(updateContact).not.toHaveBeenCalled();
-      expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
+      expect(updateContribution).toHaveBeenCalledWith(contact, contribution, {
+        nextAmount: null,
+      });
     });
 
     it('keeps a scheduled next amount when a pending update expired', async () => {
@@ -191,8 +189,7 @@ describe('StripeWebhookEventHandler', () => {
         })
       );
 
-      expect(updateContact).not.toHaveBeenCalled();
-      expect(updateData).not.toHaveBeenCalled();
+      expect(updateContribution).not.toHaveBeenCalled();
     });
 
     it('ignores an update that is still pending', async () => {
@@ -208,8 +205,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContact).not.toHaveBeenCalled();
-      expect(updateData).not.toHaveBeenCalled();
+      expect(updateContribution).not.toHaveBeenCalled();
     });
   });
 

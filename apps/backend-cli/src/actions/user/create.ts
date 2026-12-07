@@ -1,7 +1,4 @@
-import {
-  ContributionType,
-  RESET_SECURITY_FLOW_TYPE,
-} from '@beabee/beabee-common';
+import { RESET_SECURITY_FLOW_TYPE } from '@beabee/beabee-common';
 import { config } from '@beabee/core/config';
 import { getRepository } from '@beabee/core/database';
 import { ContactRole } from '@beabee/core/models';
@@ -52,7 +49,6 @@ export const createUser = async (argv: CreateUserArgs): Promise<void> => {
       firstname: argv.firstname,
       lastname: argv.lastname,
       email: argv.email,
-      contributionType: ContributionType.None,
       roles: roles,
       ...(argv.password && {
         password: await generatePassword(argv.password),

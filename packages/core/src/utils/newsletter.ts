@@ -1,23 +1,23 @@
 import { NewsletterStatus } from '@beabee/beabee-common';
 
-import { Contact } from '#models';
+import { Contact, ContactContribution } from '#models';
 import {
   ContactNewsletterUpdates,
   NewsletterGroupChange,
   UpdateNewsletterContact,
 } from '#type';
 
-import { getContributionDescription } from './contact.js';
-
 /**
  * Convert a contact to a newsletter update object that can be sent to the
  * newsletter provider
  *
  * @param contact The contact
+ * @param contribution The contact's contribution
  * @returns A newsletter contact update
  */
 export function convertContactToNlUpdate(
   contact: Contact,
+  contribution: ContactContribution,
   updates?: ContactNewsletterUpdates,
   opts?: { newsletterGroupChange?: NewsletterGroupChange }
 ): UpdateNewsletterContact | undefined {
@@ -51,13 +51,9 @@ export function convertContactToNlUpdate(
     fields: {
       REFCODE: contact.referralCode || '',
       POLLSCODE: contact.pollsCode || '',
-      C_DESC: getContributionDescription(
-        contact.contributionType,
-        contact.contributionMonthlyAmount,
-        contact.contributionPeriod
-      ),
-      C_MNTHAMT: contact.contributionMonthlyAmount?.toFixed(2) || '',
-      C_PERIOD: contact.contributionPeriod || '',
+      C_DESC: contribution.description,
+      C_MNTHAMT: contribution.monthlyAmount?.toFixed(2) || '',
+      C_PERIOD: contribution.period || '',
     },
     isActiveMember: contact.membership?.isActive || false,
     isActiveUser: !!contact.password.hash,

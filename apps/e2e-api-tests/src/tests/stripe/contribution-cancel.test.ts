@@ -8,9 +8,8 @@ import {
   PaymentStatus,
 } from '@beabee/beabee-common';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { query } from '#utils/db.ts';
 import {
   client,
   completeContribution,
@@ -248,16 +247,6 @@ describe.skipIf(!hasStripeKey)(
         ContributionPeriod.Monthly
       );
 
-      // The webhook handlers for the deleted customer and its cancelled
-      // subscription run side by side, and the cancellation can write the
-      // customer ID back. Deleting the contact fails while it is there
-      onTestFinished(async () => {
-        await query(
-          'UPDATE contact_contribution SET "customerId" = NULL WHERE "contactId" = $1',
-          [contactId]
-        );
-      });
-
       await deleteCustomer(customerId);
 
       // Stripe cancels the customer's subscription as well, which ends the
@@ -266,7 +255,12 @@ describe.skipIf(!hasStripeKey)(
         const current = await getContributionRow(contactId);
         return current.cancelledAt ? current : undefined;
       });
-      expect(row).toMatchObject({ mandateId: null, subscriptionId: null });
+      // The contact's Stripe account goes with the customer
+      expect(row).toMatchObject({
+        customerId: null,
+        mandateId: null,
+        subscriptionId: null,
+      });
 
       const current = await getContribution(contactId);
       expect(current).toMatchObject({
