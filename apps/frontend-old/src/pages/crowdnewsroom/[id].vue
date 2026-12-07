@@ -1,3 +1,8 @@
+<route lang="yaml">
+meta:
+  matomoRealPath: true
+</route>
+
 <template>
   <router-view v-if="callout" :callout="callout" />
 </template>

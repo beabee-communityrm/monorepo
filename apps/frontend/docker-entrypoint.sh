@@ -16,6 +16,8 @@ if [ ! -f /.installed ]; then
     -e "s|__appsignalKey__|$APPSIGNAL_KEY|g" \
     -e "s|__captchafoxKey__|$CAPTCHAFOX_KEY|g" \
     -e "s|__maptilerKey__|$MAPTILER_KEY|g" \
+    -e "s|__matomoUrl__|$MATOMO_URL|g" \
+    -e "s|__matomoSiteId__|$MATOMO_SITE_ID|g" \
     -e "s|__cnrMode__|$CNR_MODE|g" \
     {} +
 fi

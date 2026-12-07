@@ -14,5 +14,7 @@ declare module 'vue-router' {
     role?: RoleType;
     embeddable?: boolean;
     noCnrMode?: boolean;
+    /** Matomo tracks the real path rather than the route pattern */
+    matomoRealPath?: boolean;
   }
 }

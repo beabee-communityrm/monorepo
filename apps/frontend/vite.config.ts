@@ -79,6 +79,8 @@ export default ({ command, mode }) => {
           __appsignalKey__: env.BEABEE_APPSIGNAL_KEY || '',
           __captchafoxKey__: env.BEABEE_CAPTCHAFOX_KEY || '',
           __maptilerKey__: env.BEABEE_MAPTILER_KEY || '',
+          __matomoUrl__: env.BEABEE_MATOMO_URL || '',
+          __matomoSiteId__: env.BEABEE_MATOMO_SITE_ID || '',
           __cnrMode__: env.BEABEE_CNR_MODE || '',
         },
         preventAssignment: true,
