@@ -3,8 +3,9 @@
   "prHourlyLimit": 10,
   "packageRules": [
     {
-      "description": "Don't update anything in apps/legacy",
+      "description": "Don't apply major updates in apps/legacy",
       "matchFileNames": ["apps/legacy/**"],
+      "matchUpdateTypes": ["major"],
       "enabled": false
     },
     {
@@ -12,7 +13,9 @@
       "matchPackageNames": [
         "@formio/vue",
         "maplibre-gl",
-        "@maptiler/geocoding-control"
+        "@maptiler/geocoding-control",
+        "stripe",
+        "@stripe/**"
       ],
       "enabled": false
     },
