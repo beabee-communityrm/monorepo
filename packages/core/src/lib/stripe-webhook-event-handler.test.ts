@@ -11,9 +11,11 @@ import {
 } from '../models/index.js';
 import { StripeProvider } from '../providers/payment/StripeProvider.js';
 import ActivityService from '../services/ActivityService.js';
+import EmailService from '../services/EmailService.js';
 import PaymentService from '../services/PaymentService.js';
 import { PaymentProviderName } from '../type/payment-provider-name.js';
 import { StripeWebhookEventHandler } from './stripe-webhook-event-handler.js';
+import { stripe } from './stripe.js';
 
 vi.mock(import('../database.js'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -59,9 +61,11 @@ function createEvent(
 }
 
 function createInvoiceFailedEvent(
-  status: Stripe.PaymentIntent.Status
+  status: Stripe.PaymentIntent.Status,
+  invoiceType?: string
 ): Stripe.Event {
-  // Only the fields the handler reads for a subscription's invoice
+  // Only the fields the handler reads. Without a type the invoice is a
+  // subscription's
   return {
     id: 'evt_1',
     type: 'invoice.payment_failed',
@@ -69,7 +73,8 @@ function createInvoiceFailedEvent(
       object: {
         id: 'in_1',
         customer: 'cus_1',
-        metadata: {},
+        total: 2000,
+        metadata: invoiceType ? { 'beabee-invoice-type': invoiceType } : {},
         payment_intent: { status, last_payment_error: null },
       },
     },
@@ -333,6 +338,64 @@ describe('StripeWebhookEventHandler', () => {
       );
 
       expect(addEvent).not.toHaveBeenCalled();
+    });
+
+    describe('of a one-time payment', () => {
+      // The handler reads only the status of the invoice it retrieves, and
+      // nothing of the one it settles
+      vi.spyOn(stripe.invoices, 'retrieve').mockResolvedValue({
+        status: 'open',
+      } as Stripe.Response<Stripe.Invoice>);
+      const markUncollectible = vi
+        .spyOn(stripe.invoices, 'markUncollectible')
+        .mockResolvedValue({} as Stripe.Response<Stripe.Invoice>);
+      const sendTemplateToContact = vi
+        .spyOn(EmailService, 'sendTemplateToContact')
+        .mockResolvedValue();
+
+      it('fails one that charges a saved payment method and waits for authentication', async () => {
+        getContactByAccount.mockResolvedValue(contact);
+
+        await StripeWebhookEventHandler.handleEvent(
+          createInvoiceFailedEvent(
+            'requires_action',
+            'one-time-payment-detach-mandate'
+          )
+        );
+
+        expect(markUncollectible).toHaveBeenCalledWith('in_1');
+        expect(sendTemplateToContact).toHaveBeenCalledWith(
+          'one-time-donation-failed',
+          contact,
+          { amount: 20 }
+        );
+      });
+
+      it('ignores one that a token pays and that waits for authentication', async () => {
+        getContactByAccount.mockResolvedValue(contact);
+
+        await StripeWebhookEventHandler.handleEvent(
+          createInvoiceFailedEvent('requires_action', 'one-time-payment')
+        );
+
+        expect(addEvent).not.toHaveBeenCalled();
+        expect(markUncollectible).not.toHaveBeenCalled();
+      });
+
+      it('fails one that a token pays without an email', async () => {
+        getContactByAccount.mockResolvedValue(contact);
+
+        await StripeWebhookEventHandler.handleEvent(
+          createInvoiceFailedEvent(
+            'requires_payment_method',
+            'one-time-payment'
+          )
+        );
+
+        expect(addEvent).toHaveBeenCalledOnce();
+        expect(markUncollectible).toHaveBeenCalledWith('in_1');
+        expect(sendTemplateToContact).not.toHaveBeenCalled();
+      });
     });
   });
 
