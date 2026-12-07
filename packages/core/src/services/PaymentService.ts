@@ -385,6 +385,23 @@ class PaymentService {
   }
 
   /**
+   * Whether a payment object may replace the contact's payment method: only
+   * with a method of the provider that has their contribution. Changing
+   * provider takes a new contribution, and without one there is no payment
+   * method to replace
+   */
+  private canReplacePaymentMethod(
+    form: PaymentFlowForm,
+    contribution: ContactContribution,
+    method: PaymentMethod
+  ): boolean {
+    return (
+      form.action !== 'update-payment-method' ||
+      contribution.provider === getPaymentProviderName(method)
+    );
+  }
+
+  /**
    * Start a payment for a contact: a contribution, a one-time payment or a
    * new payment method, paid as the payment object says. A provider that
    * sends the member away first has the payment completed when they return
@@ -402,14 +419,10 @@ class PaymentService {
     log.info('Start payment for contact ' + contact.id, { form });
 
     const contribution = await this.getContribution(contact);
-    // Without a contribution there is no payment method to replace
     if (
-      form.action === 'update-payment-method' &&
-      contribution.type === ContributionType.None
+      !this.canReplacePaymentMethod(form, contribution, payment.method) ||
+      !(await this.canProcessPaymentFlow(contact, form, payment.method))
     ) {
-      throw new CantUpdateContributionError();
-    }
-    if (!(await this.canProcessPaymentFlow(contact, form, payment.method))) {
       throw new CantUpdateContributionError();
     }
 
@@ -472,10 +485,18 @@ class PaymentService {
 
     log.info('Complete payment for contact ' + contact.id, { form: flow.form });
 
+    const contribution = await this.getContribution(contact);
+    // The contribution can have changed while the member was away
+    if (
+      !this.canReplacePaymentMethod(flow.form, contribution, payment.method)
+    ) {
+      throw new CantUpdateContributionError();
+    }
+
     const name = getPaymentProviderName(payment.method);
     const provider = this.providerFor(
       contact,
-      await this.getContribution(contact),
+      contribution,
       await this.getAccounts(contact),
       name
     );
