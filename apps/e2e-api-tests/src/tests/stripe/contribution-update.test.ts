@@ -225,7 +225,7 @@ describe.skipIf(!hasStripeKey)(
       });
     });
 
-    it('holds back an increase whose payment needs authentication, and keeps it pending after it expires', async () => {
+    it('holds back an increase whose payment needs authentication, and drops it after it expires', async () => {
       const { contactId, clockId } = await createContributor(
         120,
         ContributionPeriod.Annually,
@@ -270,13 +270,12 @@ describe.skipIf(!hasStripeKey)(
         PaymentStatus.Cancelled,
       ]);
 
-      // Stripe reports the expiry as customer.subscription.pending_update_expired,
-      // which the webhook handler doesn't process, so the amount stays pending
-      expect(await getContribution(contactId)).toMatchObject({
-        amount: 120,
-        nextAmount: 240,
-        nextAmountPending: true,
+      const expired = await waitFor('the pending amount to clear', async () => {
+        const current = await getContribution(contactId);
+        return current.nextAmount === undefined ? current : undefined;
       });
+      expect(expired.amount).toBe(120);
+      expect(expired.nextAmountPending).toBeUndefined();
     });
 
     it('reports a declined prorated increase like one waiting for authentication', async () => {
