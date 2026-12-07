@@ -254,6 +254,40 @@ The payment method is attached to the customer only for this invoice. beabee
 detaches it once the invoice is paid, voided or uncollectible, and never makes
 it the customer's default.
 
+## One-time donations with a token
+
+The donation is one request: `POST /contact/:id/payment` with the amount and a
+payment object, as at a
+[start with a token](#starting-a-contribution-with-a-token). The token is
+checked the same way, except that it must not save the payment method. The
+customer is created if there is none, and its address is replaced with the
+token's billing address.
+
+The donation is an invoice with one item that accepts only the payment method
+type the request names. beabee confirms its payment with the token. The
+invoice carries its own mark, which tells the webhooks that a token pays it.
+
+| Result               | Response                                    | Afterwards                                                         |
+| -------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
+| Paid                 | 204                                         | Donation email when Stripe reports the invoice as paid             |
+| Declined             | 400 payment-failed                          | Invoice marked uncollectible, no email: the donor saw it fail      |
+| Needs authentication | 400 payment-requires-action (client secret) | The payment stays pending until the donor has authenticated it     |
+| Never authenticated  |                                             | Invoice voided a day later, failed-donation email, see below       |
+| Debit accepted       | 204                                         | The payment stays pending until Stripe reports the debit's outcome |
+
+**Nothing is saved.** The payment method is never attached to the customer,
+and the contribution and its saved payment method stay as they are.
+
+**A donation that waits for authentication** is settled by the donor or by the
+nightly `database clean`. A challenge the donor fails is reported as a failed
+payment and marks the invoice uncollectible, like a decline. If they never
+answer it, the clean voids the invoice a day after the request and sends the
+failed-donation email. It voids because an uncollectible invoice could still
+be paid by a late authentication.
+
+**A SEPA direct debit** is answered as soon as Stripe has accepted it. A debit
+that fails afterwards marks the invoice uncollectible without an email.
+
 ## Renewals and failed payments
 
 A payment is a Stripe invoice. Its ID is the payment's ID in beabee, and its
@@ -280,8 +314,8 @@ Stripe retries a failed renewal on its own schedule. beabee does nothing until
 Stripe cancels the subscription.
 
 A payment that waits for the member's authentication has not failed:
-`invoice.payment_failed` is ignored for it, unless it is a one-time donation,
-which nobody is asked to authenticate.
+`invoice.payment_failed` is ignored for it, unless it is a one-time donation
+that charges a saved payment method, which nobody is asked to authenticate.
 
 Refunds made in Stripe are not recorded.
 

@@ -496,6 +496,9 @@ of a start: the donor sets up a payment method at the provider
 (`POST /contact/:id/payment`, with the amount), then beabee completes the
 donation (`POST /contact/:id/payment/complete`) and the provider charges it
 there and then. Which providers take one-time donations is in their documents.
+Stripe can also take a donation in one request, with a token for payment
+details the browser has collected: see
+[one-time donations with a token](./stripe.md#one-time-donations-with-a-token).
 
 ```mermaid
 flowchart TD
@@ -518,8 +521,9 @@ not make anyone a member.
 saved payment method of a contributor, and the account of someone who only
 donates never has one.
 
-**There is no authentication step.** A payment that would need the donor to
-authenticate fails like a declined one.
+**The two steps have no authentication step.** A payment that would need the
+donor to authenticate fails like a declined one. A donation with a token
+offers the authentication instead.
 
 **The fee option applies** as for a monthly contribution: it raises the charge.
 
