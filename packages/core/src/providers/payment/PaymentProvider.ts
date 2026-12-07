@@ -14,21 +14,24 @@ import {
  * Implemented by specific providers (Stripe, GoCardless) to manage contributions.
  */
 export abstract class PaymentProvider {
-  protected readonly data: ContactContribution;
+  protected readonly contribution: ContactContribution;
   protected readonly contact: Contact;
   protected readonly method: PaymentMethod;
 
-  constructor(data: ContactContribution) {
-    this.data = data;
-    this.contact = data.contact;
-    this.method = data.method as PaymentMethod;
+  constructor(contribution: ContactContribution) {
+    this.contribution = contribution;
+    this.contact = contribution.contact;
+    this.method = contribution.method as PaymentMethod;
   }
 
   /**
    * Updates the contribution data in the database
    */
-  protected async updateData() {
-    await getRepository(ContactContribution).update(this.contact.id, this.data);
+  protected async save(): Promise<void> {
+    await getRepository(ContactContribution).update(
+      this.contact.id,
+      this.contribution
+    );
   }
 
   /**
