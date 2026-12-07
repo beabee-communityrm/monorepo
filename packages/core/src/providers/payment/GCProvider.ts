@@ -2,6 +2,7 @@ import {
   ApiHealthStatus,
   ContactContributionData,
   ContributionPeriod,
+  PaymentInput,
   PaymentMethod,
   PaymentSource,
 } from '@beabee/beabee-common';
@@ -18,10 +19,12 @@ import gocardless, {
   updateSubscription,
 } from '#lib/gocardless';
 import { log as mainLogger } from '#logging';
-import { Contact } from '#models/index';
+import { Contact, PaymentFlow } from '#models/index';
 import {
   CompletedPaymentFlow,
   PaymentFlowForm,
+  PaymentReady,
+  PaymentStart,
   UpdateContributionForm,
   UpdateContributionResult,
 } from '#type/index';
@@ -60,16 +63,90 @@ export class GCProvider extends PaymentProvider {
   async processPaymentFlow(
     flow: CompletedPaymentFlow
   ): Promise<UpdateContributionResult | undefined> {
-    if (flow.form.action === 'create-one-time-payment') {
+    return await this.processPayment(flow.form, flow);
+  }
+
+  /**
+   * Start a payment by sending the member to GoCardless to set up a mandate
+   * @param form - What the payment is for
+   * @param payment - The GoCardless payment object
+   * @param flowId - The ID the redirect flow is tied to
+   * @returns The redirect
+   */
+  async startPayment(
+    form: PaymentFlowForm,
+    payment: PaymentInput,
+    flowId: string
+  ): Promise<PaymentStart> {
+    if (payment.method !== PaymentMethod.GoCardlessDirectDebit) {
+      throw new Error(`${payment.method} is not a GoCardless payment`);
+    }
+
+    const redirectFlow = await gocardless.redirectFlows.create({
+      session_token: flowId,
+      success_redirect_url: payment.returnUrl,
+    });
+    log.info('Created redirect flow ' + redirectFlow.id);
+
+    return {
+      status: 'redirect',
+      id: redirectFlow.id!,
+      redirectUrl: redirectFlow.redirect_url!,
+    };
+  }
+
+  /**
+   * Pick up a payment after the member has set up the mandate
+   * @param flow - The payment as it was stored when the member was sent away
+   * @returns The customer and the mandate GoCardless created
+   */
+  async completePayment(
+    flow: PaymentFlow<PaymentInput>
+  ): Promise<PaymentReady> {
+    const redirectFlow = await gocardless.redirectFlows.complete(
+      flow.paymentFlowId,
+      { session_token: flow.id }
+    );
+    log.info('Completed redirect flow ' + redirectFlow.id);
+
+    return {
+      customerId: redirectFlow.links!.customer!,
+      mandateId: redirectFlow.links!.mandate!,
+    };
+  }
+
+  /**
+   * Carry out a payment: take over the mandate and start the contribution if
+   * the payment is for one
+   * @param form - What the payment is for
+   * @param ready - The customer and the mandate
+   * @returns The contribution it started
+   */
+  async processPayment(
+    form: PaymentFlowForm,
+    ready: PaymentReady
+  ): Promise<UpdateContributionResult | undefined> {
+    if (form.action === 'create-one-time-payment') {
       throw new Error('One-time payments are not supported with GoCardless');
     } else {
-      await this.updatePaymentMethod(flow);
-      if (flow.form.action === 'start-contribution') {
+      await this.updatePaymentMethod(ready);
+      if (form.action === 'start-contribution') {
         return await this.processUpdateContribution({
-          ...flow.form,
+          ...form,
           prorate: false,
         });
       }
+    }
+  }
+
+  /**
+   * Cancel a mandate that was set up for a payment that did not go ahead
+   * @param ready - The customer and the mandate
+   */
+  async discardPayment(ready: PaymentReady): Promise<void> {
+    if (ready.mandateId) {
+      log.info('Cancel unused mandate ' + ready.mandateId);
+      await gocardless.mandates.cancel(ready.mandateId);
     }
   }
 
@@ -253,24 +330,22 @@ export class GCProvider extends PaymentProvider {
   }
 
   /**
-   * Updates payment method using completed payment flow
-   * @param completedPaymentFlow - The completed flow with new mandate
+   * Updates payment method to a new mandate
+   * @param ready - The customer and the new mandate
    */
-  private async updatePaymentMethod(
-    completedPaymentFlow: CompletedPaymentFlow
-  ): Promise<void> {
+  private async updatePaymentMethod(ready: PaymentReady): Promise<void> {
     log.info('Update payment source for ' + this.contact.id, {
       userId: this.contact.id,
       data: this.contribution,
-      completedPaymentFlow,
+      ready,
     });
 
     const hadSubscription = !!this.contribution.subscriptionId;
     const mandateId = this.account.mandateId;
 
     this.contribution.subscriptionId = null;
-    this.account.customerId = completedPaymentFlow.customerId;
-    this.account.mandateId = completedPaymentFlow.mandateId;
+    this.account.customerId = ready.customerId;
+    this.account.mandateId = ready.mandateId;
 
     // Save before cancelling to stop the webhook triggering a cancelled email
     await this.save();

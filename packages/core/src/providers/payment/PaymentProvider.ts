@@ -1,6 +1,7 @@
 import {
   ContactContributionData,
   ContributionPeriod,
+  PaymentInput,
   PaymentMethod,
 } from '@beabee/beabee-common';
 
@@ -9,10 +10,13 @@ import {
   Contact,
   ContactContribution,
   ContactPaymentAccount,
+  PaymentFlow,
 } from '#models/index';
 import {
   CompletedPaymentFlow,
   PaymentFlowForm,
+  PaymentReady,
+  PaymentStart,
   UpdateContributionForm,
   UpdateContributionResult,
 } from '#type/index';
@@ -91,6 +95,52 @@ export abstract class PaymentProvider {
   abstract processPaymentFlow(
     form: CompletedPaymentFlow
   ): Promise<UpdateContributionResult | undefined>;
+
+  /**
+   * Start a payment, without changing anything the contact has. A provider
+   * that sends the member away to set the payment up answers with the
+   * redirect, any other with what the payment runs on
+   * @param form - What the payment is for
+   * @param payment - How it is paid
+   * @param flowId - The ID a payment is recognised by when the member returns
+   * @returns How far the payment got
+   */
+  abstract startPayment(
+    form: PaymentFlowForm,
+    payment: PaymentInput,
+    flowId: string
+  ): Promise<PaymentStart>;
+
+  /**
+   * Pick up a payment the member returns from a redirect for. Only a provider
+   * that redirects has one
+   * @param flow - The payment as it was stored when the member was sent away
+   * @returns What the payment runs on
+   */
+  async completePayment(
+    flow: PaymentFlow<PaymentInput>
+  ): Promise<PaymentReady> {
+    throw new Error(`Payment flow ${flow.id} has no redirect to return from`);
+  }
+
+  /**
+   * Carry out a payment: store what it runs on and do what it is for
+   * @param form - What the payment is for
+   * @param ready - What the payment runs on
+   * @returns The contribution it started, if it is for one
+   */
+  abstract processPayment(
+    form: PaymentFlowForm,
+    ready: PaymentReady
+  ): Promise<UpdateContributionResult | undefined>;
+
+  /**
+   * Remove at the provider what a payment was set up to run on, when the
+   * payment did not go ahead. Only a provider that sets something up before
+   * the payment is carried out has anything to remove
+   * @param ready - What the payment was going to run on
+   */
+  async discardPayment(ready: PaymentReady): Promise<void> {}
 
   /**
    * Checks if contribution updates are allowed. This can be used to block

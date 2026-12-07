@@ -28,6 +28,7 @@ import optionsService from '#services/OptionsService';
 import {
   CompletedPaymentFlow,
   PaymentFlowFormCreateOneTimePayment,
+  PaymentStart,
   UpdateContributionForm,
   UpdateContributionResult,
 } from '#type/index';
@@ -61,6 +62,16 @@ export class StripeProvider extends PaymentProvider {
         });
       }
     }
+  }
+
+  /** Stripe payments are set up through a payment flow */
+  async startPayment(): Promise<PaymentStart> {
+    throw new Error('Stripe payments cannot be started with a payment object');
+  }
+
+  /** Stripe payments are set up through a payment flow */
+  async processPayment(): Promise<UpdateContributionResult | undefined> {
+    throw new Error('Stripe payments cannot be started with a payment object');
   }
 
   /**

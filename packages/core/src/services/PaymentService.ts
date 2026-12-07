@@ -3,20 +3,24 @@ import {
   ApiHealthStatus,
   ContactContributionData,
   ContributionType,
+  PaymentFlowParams,
+  PaymentInput,
   PaymentMethod,
   PaymentSource,
 } from '@beabee/beabee-common';
 
+import { randomUUID } from 'node:crypto';
 import { Not } from 'typeorm';
 
 import { getRepository, runTransaction } from '#database';
-import { CantUpdateContributionError } from '#errors/index';
+import { CantUpdateContributionError, NotFoundError } from '#errors/index';
 import { log as mainLogger } from '#logging';
 import {
   Contact,
   ContactContribution,
   ContactPaymentAccount,
   Payment,
+  PaymentFlow,
 } from '#models/index';
 import {
   GCProvider,
@@ -32,6 +36,8 @@ import {
   CompletedPaymentFlow,
   ManualContributionForm,
   PaymentFlowForm,
+  PaymentOutcome,
+  PaymentReady,
   UpdateContributionForm,
   UpdateContributionResult,
 } from '#type/index';
@@ -423,6 +429,168 @@ class PaymentService {
     return ret;
   }
 
+  /**
+   * Start a payment for a contact: a contribution, a one-time payment or a
+   * new payment method, paid as the payment object says. A provider that
+   * sends the member away first has the payment completed when they return
+   *
+   * @param contact The contact
+   * @param form What the payment is for
+   * @param payment How it is paid
+   * @returns How the payment went
+   */
+  async startPayment(
+    contact: Contact,
+    form: PaymentFlowForm,
+    payment: PaymentInput
+  ): Promise<PaymentOutcome> {
+    log.info('Start payment for contact ' + contact.id, { form });
+
+    const contribution = await this.getContribution(contact);
+    // Without a contribution there is no payment method to replace
+    if (
+      form.action === 'update-payment-method' &&
+      contribution.type === ContributionType.None
+    ) {
+      throw new CantUpdateContributionError();
+    }
+    if (!(await this.canProcessPaymentFlow(contact, form, payment.method))) {
+      throw new CantUpdateContributionError();
+    }
+
+    const flowId = randomUUID();
+    const start = await this.providerFor(
+      contact,
+      contribution,
+      await this.getAccounts(contact),
+      getPaymentProviderName(payment.method)
+    ).startPayment(form, payment, flowId);
+
+    if (start.status === 'redirect') {
+      await getRepository<PaymentFlow<PaymentInput>>(PaymentFlow).save({
+        id: flowId,
+        paymentFlowId: start.id,
+        form,
+        params: payment,
+      });
+      return { status: 'redirect', redirectUrl: start.redirectUrl };
+    }
+
+    const result = await this.processWithProvider(
+      contact,
+      form,
+      payment.method,
+      (collector) => collector.processPayment(form, start)
+    );
+    return { status: 'done', ...(result && { result }) };
+  }
+
+  /**
+   * Complete a payment after the member has returned from the redirect its
+   * provider sent them on
+   *
+   * @param contact The contact
+   * @param paymentFlowId The provider's ID for the redirect
+   * @returns How the payment went
+   */
+  async completePayment(
+    contact: Contact,
+    paymentFlowId: string
+  ): Promise<PaymentOutcome> {
+    const flows =
+      getRepository<PaymentFlow<PaymentFlowParams | PaymentInput>>(PaymentFlow);
+    const flow = await flows.findOneBy({ paymentFlowId });
+    const payment = flow?.params;
+    // A payment flow without a payment object wasn't started by startPayment
+    if (!flow || !payment || !('method' in payment)) {
+      throw new NotFoundError();
+    }
+
+    // Only one request gets to complete a payment
+    const res = await flows.update(
+      { id: flow.id, processing: false },
+      { processing: true }
+    );
+    if (res.affected === 0) {
+      return { status: 'done' };
+    }
+
+    log.info('Complete payment for contact ' + contact.id, { form: flow.form });
+
+    const name = getPaymentProviderName(payment.method);
+    const provider = this.providerFor(
+      contact,
+      await this.getContribution(contact),
+      await this.getAccounts(contact),
+      name
+    );
+    const ready = await provider.completePayment({ ...flow, params: payment });
+
+    try {
+      if (
+        !(await this.canProcessPaymentFlow(contact, flow.form, payment.method))
+      ) {
+        throw new CantUpdateContributionError();
+      }
+
+      const result = await this.processWithProvider(
+        contact,
+        flow.form,
+        payment.method,
+        (collector) => collector.processPayment(flow.form, ready)
+      );
+      return { status: 'done', ...(result && { result }) };
+    } catch (err) {
+      await this.discardUnusedPayment(
+        contact,
+        flow.form,
+        provider,
+        name,
+        ready
+      );
+      throw err;
+    }
+  }
+
+  /**
+   * Remove what a member set up for a payment that then failed, unless the
+   * contact pays with it now. A payment method whose contribution never
+   * started would otherwise stay behind as one nobody asked to save
+   *
+   * @param contact The contact
+   * @param form What the payment was for
+   * @param provider The provider the member set the payment up with
+   * @param name The name of that provider
+   * @param ready What the payment was going to run on
+   */
+  private async discardUnusedPayment(
+    contact: Contact,
+    form: PaymentFlowForm,
+    provider: PaymentProvider,
+    name: PaymentProviderName,
+    ready: PaymentReady
+  ): Promise<void> {
+    const account = await getRepository(ContactPaymentAccount).findOneBy({
+      contactId: contact.id,
+      provider: name,
+    });
+    const stored = !!ready.mandateId && account?.mandateId === ready.mandateId;
+    const inUse =
+      stored &&
+      (form.action !== 'start-contribution' ||
+        !!(await this.getContribution(contact)).subscriptionId);
+
+    if (!inUse) {
+      log.info('Discard unused payment for contact ' + contact.id);
+      // Forget the mandate first, so the provider's webhook for its removal
+      // finds nothing to cancel
+      if (stored) {
+        await this.updateAccount(contact, name, { mandateId: null });
+      }
+      await provider.discardPayment(ready);
+    }
+  }
+
   async processPaymentFlow(
     contact: Contact,
     flow: CompletedPaymentFlow
@@ -431,10 +599,36 @@ class PaymentService {
       flow,
     });
 
+    return await this.processWithProvider(
+      contact,
+      flow.form,
+      flow.params.paymentMethod,
+      (provider) => provider.processPaymentFlow(flow as any) // TODO: improve type
+    );
+  }
+
+  /**
+   * Have a provider carry out a payment for a contact. What the contact had
+   * is released first if the payment replaces the kind of payment method,
+   * and a contribution the payment starts is recorded
+   *
+   * @param contact The contact
+   * @param form What the payment is for
+   * @param newMethod The payment method it is paid with
+   * @param process Has the provider carry out the payment
+   * @returns The contribution the payment started, if it is for one
+   */
+  private async processWithProvider(
+    contact: Contact,
+    form: PaymentFlowForm,
+    newMethod: PaymentMethod,
+    process: (
+      provider: PaymentProvider
+    ) => Promise<UpdateContributionResult | undefined>
+  ): Promise<UpdateContributionResult | undefined> {
     const contribution = await this.getContribution(contact);
     const accounts = await this.getAccounts(contact);
 
-    const newMethod = flow.params.paymentMethod;
     const newProvider = getPaymentProviderName(newMethod);
     const account =
       accounts.find((a) => a.provider === newProvider) ||
@@ -443,7 +637,7 @@ class PaymentService {
       ));
 
     // One-time payments don't save their payment method
-    if (this.changesPaymentMethod(flow.form, accounts, newMethod)) {
+    if (this.changesPaymentMethod(form, accounts, newMethod)) {
       log.info('Changing payment method, releasing the previous one');
       // The new provider now collects a contribution that a provider
       // collected before
@@ -462,13 +656,11 @@ class PaymentService {
       account.mandateId = null;
     }
 
-    const ret = await new PaymentProviders[newProvider](
-      contact,
-      contribution,
-      account
-    ).processPaymentFlow(flow as any); // TODO: improve type
+    const ret = await process(
+      new PaymentProviders[newProvider](contact, contribution, account)
+    );
 
-    if (flow.form.action === 'start-contribution') {
+    if (form.action === 'start-contribution') {
       await this.handlePostContributionUpdate(contact, contribution);
 
       await ActivityService.addEvent({
