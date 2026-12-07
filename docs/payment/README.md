@@ -619,8 +619,10 @@ holds an account for the contact, whether or not it collects their
 contribution.
 
 **Deleting a contact for good** deletes their customer at each of those
-providers, which also ends its subscriptions there. beabee then removes the
-contribution and all accounts. Payments are kept without a contact.
+providers, which also ends its subscriptions there. A customer the provider
+has already deleted counts as done, any other error from a provider stops the
+deletion. beabee then removes the contribution and all accounts. Payments are
+kept without a contact.
 
 ## Operations
 
