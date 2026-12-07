@@ -25,6 +25,7 @@ export const ALWAYS_ANONYMIZED_MODELS = [
   models.contactProfileAnonymiser,
   models.contactNewsletterAnonymiser,
   models.contactContributionAnonymiser,
+  models.contactPaymentAccountAnonymiser,
   models.contactTagAnonymiser,
   models.contactTagAssignmentAnonymiser,
   models.emailAnonymiser,
@@ -114,6 +115,7 @@ export const DEMO_CONTACT_ANONYMIZERS = [
   models.contactNewsletterAnonymiser,
   models.paymentsAnonymiser,
   models.contactContributionAnonymiser,
+  models.contactPaymentAccountAnonymiser,
 ] as models.ModelAnonymiser[];
 
 /**

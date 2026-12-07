@@ -168,7 +168,7 @@ async function fetchContacts(
 ): Promise<ReconciliationData> {
   log.info('📡 Loading local contact list...');
   const contacts = await contactsService.find({
-    relations: { newsletter: true },
+    relations: { newsletter: true, contribution: true },
   });
 
   if (argv.since || argv.until) {

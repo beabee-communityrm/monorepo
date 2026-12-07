@@ -2,7 +2,7 @@ import type { PaymentStatus } from '@beabee/beabee-common';
 
 import config from '#config/config';
 import { log as mainLogger } from '#logging';
-import type { ContactContribution } from '#models/index';
+import type { ContactPaymentAccount } from '#models/index';
 import {
   NoneBulkProvider,
   StripeBulkProvider,
@@ -49,18 +49,17 @@ class PaymentBulkService {
   }
 
   /**
-   * Fetch the states of the contributions' subscriptions, mandates and
-   * customers
+   * Fetch the states of the accounts' subscriptions, mandates and customers
    *
-   * @param contributions The contributions
+   * @param accounts The provider's accounts, with their contacts
    * @param opts Which states to fetch
    */
   async fetchContributionStates(
-    contributions: ContactContribution[],
+    accounts: ContactPaymentAccount[],
     opts: PaymentBulkFetchContributionsOpts
   ): Promise<ContributionStates> {
-    log.info(`Fetch the states of ${contributions.length} contributions`);
-    return await this.provider.fetchContributionStates(contributions, opts);
+    log.info(`Fetch the states of ${accounts.length} accounts`);
+    return await this.provider.fetchContributionStates(accounts, opts);
   }
 
   /**

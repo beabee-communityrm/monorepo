@@ -11,9 +11,9 @@ import { log as mainLogger } from '../logging.js';
 import { Contact, Payment } from '../models/index.js';
 import ActivityService from '../services/ActivityService.js';
 import ContactRoleService from '../services/ContactRoleService.js';
-import ContactsService from '../services/ContactsService.js';
 import EmailService from '../services/EmailService.js';
 import PaymentService from '../services/PaymentService.js';
+import { PaymentProviderName } from '../type/payment-provider-name.js';
 import { STRIPE_WEBHOOK_EVENTS } from './stripe.js';
 import {
   convertInvoiceToPayment,
@@ -101,6 +101,7 @@ export class StripeWebhookEventHandler {
     customer: Stripe.Customer
   ): Promise<void> {
     const contact = await PaymentService.getContactByAccount(
+      PaymentProviderName.Stripe,
       'customerId',
       customer.id
     );
@@ -109,9 +110,7 @@ export class StripeWebhookEventHandler {
         customerId: customer.id,
         contactId: contact.id,
       });
-      await PaymentService.updateData(contact, {
-        customerId: null,
-      });
+      await PaymentService.deleteAccount(contact, PaymentProviderName.Stripe);
     }
   }
 
@@ -142,11 +141,12 @@ export class StripeWebhookEventHandler {
       const contact = await PaymentService.getContactBySubscription(
         subscription.id
       );
-      const nextAmount =
-        contact && (await PaymentService.getContribution(contact)).nextAmount;
+      const contribution =
+        contact && (await PaymentService.getContribution(contact));
+      const nextAmount = contribution?.nextAmount;
       // A next amount without the pending flag was scheduled for the renewal
       // after this update and must survive its expiry
-      if (contact && nextAmount?.pending) {
+      if (contact && contribution && nextAmount?.pending) {
         // Stripe only puts the new price on the items if the update was paid
         const applied =
           subscription.items.data[0]?.price.unit_amount ===
@@ -154,12 +154,8 @@ export class StripeWebhookEventHandler {
         log.info(
           `Pending update for subscription ${subscription.id} ${applied ? 'applied' : 'expired'}`
         );
-        if (applied) {
-          await ContactsService.updateContact(contact, {
-            contributionMonthlyAmount: nextAmount.monthly,
-          });
-        }
-        await PaymentService.updateData(contact, {
+        await PaymentService.updateContribution(contact, contribution, {
+          ...(applied && { monthlyAmount: nextAmount.monthly }),
           nextAmount: null,
         });
       }
@@ -200,7 +196,7 @@ export class StripeWebhookEventHandler {
     );
     if (contact) {
       // Stripe cancels the subscription itself once payment retries are exhausted
-      await ContactsService.cancelContactContribution(
+      await PaymentService.cancelContribution(
         contact,
         subscription.cancellation_details?.reason === 'payment_failed'
           ? 'cancelled-contribution-payment-failed'
@@ -462,7 +458,11 @@ export class StripeWebhookEventHandler {
     await ContactRoleService.revokeContactRole(contact, 'member');
     // Cleared before the subscription is cancelled, so its
     // customer.subscription.deleted event finds no contribution to cancel
-    await PaymentService.updateData(contact, { subscriptionId: null });
+    await PaymentService.updateContribution(
+      contact,
+      await PaymentService.getContribution(contact),
+      { subscriptionId: null }
+    );
     if (cancelSubscriptionId) {
       await deleteSubscription(cancelSubscriptionId);
     }
@@ -526,6 +526,7 @@ export class StripeWebhookEventHandler {
     paymentMethod: Stripe.PaymentMethod
   ): Promise<void> {
     const contact = await PaymentService.getContactByAccount(
+      PaymentProviderName.Stripe,
       'mandateId',
       paymentMethod.id
     );
@@ -534,7 +535,7 @@ export class StripeWebhookEventHandler {
         mandateId: paymentMethod.id,
         contactId: contact.id,
       });
-      await PaymentService.updateData(contact, {
+      await PaymentService.updateAccount(contact, PaymentProviderName.Stripe, {
         mandateId: null,
       });
     }
@@ -556,6 +557,7 @@ export class StripeWebhookEventHandler {
     }
 
     const contact = await PaymentService.getContactByAccount(
+      PaymentProviderName.Stripe,
       'customerId',
       invoice.customer as string
     );
@@ -674,12 +676,11 @@ export class StripeWebhookEventHandler {
       add(new Date(line.period.end * 1000), config.gracePeriod)
     );
 
-    const { nextAmount } = await PaymentService.getContribution(contact);
+    const contribution = await PaymentService.getContribution(contact);
+    const nextAmount = contribution.nextAmount;
     if (line.amount === nextAmount?.chargeable) {
-      await ContactsService.updateContact(contact, {
-        contributionMonthlyAmount: nextAmount.monthly,
-      });
-      await PaymentService.updateData(contact, {
+      await PaymentService.updateContribution(contact, contribution, {
+        monthlyAmount: nextAmount.monthly,
         nextAmount: null,
       });
     }

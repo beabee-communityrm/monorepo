@@ -122,7 +122,12 @@ async function logContactVaryContributions(
           ...conditions,
           new Brackets((qb) =>
             qb.where(
-              'm.contributionMonthlyAmount = :amount AND m.contributionPeriod = :period',
+              `m.id IN ${createQueryBuilder()
+                .subQuery()
+                .select('cc.contactId')
+                .from(ContactContribution, 'cc')
+                .where('cc.monthlyAmount = :amount AND cc.period = :period')
+                .getQuery()}`,
               { amount, period }
             )
           ),

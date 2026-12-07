@@ -2,6 +2,7 @@ import { getRepository } from '#database';
 import { log as mainLogger } from '#logging';
 import { Contact, Referral, ReferralGift } from '#models/index';
 import EmailService from '#services/EmailService';
+import PaymentService from '#services/PaymentService';
 import { ReferralGiftForm } from '#type/index';
 
 const log = mainLogger.child({ app: 'referrals-service' });
@@ -61,17 +62,19 @@ export class ReferralsService {
     referee: Contact,
     giftForm: ReferralGiftForm
   ): Promise<void> {
+    const { monthlyAmount } = await PaymentService.getContribution(referee);
+
     log.info('Create referral', {
       referrerId: referrer?.id,
       refereeId: referee.id,
       giftForm,
-      refereeAmount: referee.contributionMonthlyAmount,
+      refereeAmount: monthlyAmount,
     });
 
     const referral = new Referral();
     referral.referrer = referrer || null;
     referral.referee = referee;
-    referral.refereeAmount = referee.contributionMonthlyAmount || 0;
+    referral.refereeAmount = monthlyAmount || 0;
     referral.refereeGift = {
       name: giftForm.referralGift || '',
     } as ReferralGift;
@@ -87,9 +90,7 @@ export class ReferralsService {
         referrer,
         {
           refereeName: referee.firstname,
-          isEligible:
-            !!referee.contributionMonthlyAmount &&
-            referee.contributionMonthlyAmount >= 3,
+          isEligible: !!monthlyAmount && monthlyAmount >= 3,
         }
       );
     }

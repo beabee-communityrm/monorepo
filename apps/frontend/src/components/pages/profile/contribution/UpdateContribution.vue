@@ -6,7 +6,7 @@
       {{
         t('contribution.manualPayment', {
           source:
-            (contribution.paymentSource?.method === null &&
+            (contribution.paymentSource?.method === PaymentMethod.Manual &&
               contribution.paymentSource.source) ||
             t('contribution.manualPaymentSource'),
         })
@@ -247,9 +247,11 @@ watch(
         : contribution.value.payFee
       : false;
     newContribution.prorate = true;
+    const savedMethod = contribution.value.paymentSource?.method;
     newContribution.paymentMethod =
-      contribution.value.paymentSource?.method ||
-      props.content.paymentMethods[0];
+      savedMethod && savedMethod !== PaymentMethod.Manual
+        ? savedMethod
+        : props.content.paymentMethods[0];
   },
   { immediate: true }
 );

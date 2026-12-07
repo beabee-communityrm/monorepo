@@ -2,7 +2,12 @@ import { GetContactWith, Rule, RuleGroup } from '@beabee/beabee-common';
 import { createQueryBuilder, getRepository } from '@beabee/core/database';
 import { BadRequestError, UnauthorizedError } from '@beabee/core/errors';
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
-import { CalloutReviewer, Contact, ContactRole } from '@beabee/core/models';
+import {
+  CalloutReviewer,
+  Contact,
+  ContactContribution,
+  ContactRole,
+} from '@beabee/core/models';
 import ContactsService from '@beabee/core/services/ContactsService';
 import IdpService from '@beabee/core/services/IdpService';
 import NewsletterService from '@beabee/core/services/NewsletterService';
@@ -146,6 +151,16 @@ class ContactTransformer extends BaseContactTransformer<
           .orderBy(`"${query.sort}"`, query.order || 'ASC', 'NULLS LAST');
         break;
 
+      case 'contributionMonthlyAmount':
+        qb.leftJoin(
+          ContactContribution,
+          'cc',
+          `cc.contactId = ${fieldPrefix}id`
+        )
+          .addSelect('cc.monthlyAmount', 'contributionMonthlyAmount')
+          .orderBy(`"${query.sort}"`, query.order || 'ASC', 'NULLS LAST');
+        break;
+
       // Always put empty first/last names at the bottom
       case 'firstname':
       case 'lastname':
@@ -177,8 +192,10 @@ class ContactTransformer extends BaseContactTransformer<
     if (contacts.length > 0) {
       if (query.with?.includes(GetContactWith.Contribution)) {
         for (const contact of contacts) {
-          contact.contributionInfo =
-            PaymentService.getStoredContributionInfo(contact);
+          contact.contributionInfo = PaymentService.getStoredContributionInfo(
+            contact,
+            contact.contribution
+          );
         }
       }
 
