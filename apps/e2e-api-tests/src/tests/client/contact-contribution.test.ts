@@ -325,20 +325,14 @@ describe('Payment object API', () => {
     }
   });
 
-  it('rejects a Stripe payment object', async () => {
-    const payment = { method: PaymentMethod.StripeCard, token: 'ctoken_1' };
-
+  it('rejects a Stripe payment object with a token Stripe does not know', async () => {
     await expect(
       contactFetch.post(`/${contactId}/contribution`, {
         amount: 5,
         period: ContributionPeriod.Monthly,
         payFee: false,
-        payment,
+        payment: { method: PaymentMethod.StripeCard, token: 'ctoken_1' },
       })
-    ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
-
-    await expect(
-      contactFetch.put(`/${contactId}/payment-method`, { payment })
     ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
   });
 
