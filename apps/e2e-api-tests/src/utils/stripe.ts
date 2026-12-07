@@ -197,6 +197,13 @@ export async function listInvoiceEvents(
   return events;
 }
 
+/** A customer as Stripe holds it, a deleted one only has `deleted: true` */
+export async function getCustomer(
+  customerId: string
+): Promise<Stripe.Customer | Stripe.DeletedCustomer> {
+  return await stripe().customers.retrieve(customerId);
+}
+
 /** Delete a customer, which also cancels their subscriptions */
 export async function deleteCustomer(customerId: string): Promise<void> {
   await stripe().customers.del(customerId);
