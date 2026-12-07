@@ -1,4 +1,5 @@
 import {
+  ActivityEventType,
   ApiErrorCode,
   ContributionPeriod,
   ContributionType,
@@ -313,12 +314,13 @@ describe.skipIf(!hasStripeKey)(
     });
 
     it('replaces the card and changes the amount when a subscription already pays', async () => {
-      const { contactId } = await createClockContact();
+      const { contactId, clockId } = await createClockContact();
       await startContributionWithToken(
         contactId,
         monthly,
         await createConfirmationToken('pm_card_visa')
       );
+      await waitForPayments(contactId, [PaymentStatus.Successful]);
       const before = await getContributionRow(contactId);
 
       const contribution = await startContributionWithToken(
@@ -337,6 +339,73 @@ describe.skipIf(!hasStripeKey)(
         row.mandateId
       );
       expect(await getPaymentMethodCustomer(before.mandateId!)).toBeNull();
+
+      // Stripe reports the new card as set up after the request has changed
+      // the contribution. That report is handled by the time the renewal is
+      // recorded, and changes nothing again
+      await advanceTestClock(clockId, 32 * DAY);
+      // The first, the empty one for the change, then the renewal
+      const payments = await waitForPayments(contactId, [
+        PaymentStatus.Successful,
+        PaymentStatus.Successful,
+        PaymentStatus.Successful,
+      ]);
+      expect(payments[2].amount).toBe(10);
+      expect(await getContributionRow(contactId)).toEqual(row);
+      expect(
+        await query(
+          `SELECT id FROM activity_event
+           WHERE "targetId" = $1 AND "eventType" = $2`,
+          [contactId, ActivityEventType.ContactContributionStarted]
+        )
+      ).toHaveLength(2);
+    });
+
+    it('changes nothing for a paying member until the new card is authenticated', async () => {
+      const { contactId } = await createClockContact();
+      await startContributionWithToken(
+        contactId,
+        monthly,
+        await createConfirmationToken('pm_card_visa')
+      );
+      await waitForPayments(contactId, [PaymentStatus.Successful]);
+      const before = await getContributionRow(contactId);
+      const token = await createConfirmationToken(
+        'pm_card_authenticationRequired'
+      );
+
+      await expect(
+        startContributionWithToken(
+          contactId,
+          { amount: 10, period: ContributionPeriod.Monthly },
+          token
+        )
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.PAYMENT_REQUIRES_ACTION,
+        clientSecret: expect.stringMatching(/^seti_.+_secret_/),
+      });
+
+      expect(await getContributionRow(contactId)).toEqual(before);
+      expect(await getContribution(contactId)).toMatchObject({
+        amount: 5,
+        paymentSource: { method: PaymentMethod.StripeCard, last4: '4242' },
+      });
+      expect(await getSubscriptionPaymentMethod(before.subscriptionId!)).toBe(
+        before.mandateId
+      );
+
+      // The nightly clean leaves the abandoned authentication alone: the
+      // subscription pays
+      await query(
+        `UPDATE payment_flow SET date = date - interval '25 hours'
+         WHERE "paymentFlowId" = $1`,
+        [token]
+      );
+      await cleanDatabase();
+      expect(await getContributionRow(contactId)).toEqual(before);
+      expect(await getSubscriptionStatus(before.subscriptionId!)).toBe(
+        'active'
+      );
     });
 
     it('lets a token start one payment only', async () => {
