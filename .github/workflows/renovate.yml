@@ -24,3 +24,23 @@ jobs:
           RENOVATE_DRY_RUN: full
           RENOVATE_GIT_AUTHOR: "renovate-bot <renovate-bot@beabee.io>"
           LOG_LEVEL: info
+          RENOVATE_REPORT_TYPE: file
+          RENOVATE_REPORT_PATH: /tmp/renovate-report.json
+
+      - name: Summarize Renovate findings
+        run: |
+          {
+            echo "| Branch | Dependency | Package file | Current | New | Update type | Result |"
+            echo "|---|---|---|---|---|---|---|"
+            jq -r '.repositories[].branches[] as $b
+              | $b.upgrades[]
+              | "| \($b.branchName) | \(.depName) | \(.packageFile) | \(.currentVersion // .currentValue) | \(.newVersion // .newValue) | \(.updateType) | \($b.result) |"' \
+              /tmp/renovate-report.json
+          } > renovate-summary.md
+          tee -a "$GITHUB_STEP_SUMMARY" < renovate-summary.md
+
+      - name: Upload Renovate summary
+        uses: actions/upload-artifact@v7
+        with:
+          name: renovate-summary
+          path: renovate-summary.md
