@@ -17,6 +17,9 @@ export function getConfirmationTokenMismatch(
   saves: boolean,
   origins: string[]
 ): string | undefined {
+  if (token.expires_at && token.expires_at * 1000 <= Date.now()) {
+    return 'The token has expired';
+  }
   if (token.payment_method_preview?.type !== type) {
     return 'The token is for another payment method';
   }

@@ -83,6 +83,7 @@ describe('getConfirmationTokenMismatch', () => {
   ): Stripe.ConfirmationToken {
     // The check only reads the fields set here
     return {
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
       payment_method_preview: { type: 'card' },
       return_url: 'https://beabee.example/profile/contribution',
       setup_future_usage: 'off_session',
@@ -105,6 +106,17 @@ describe('getConfirmationTokenMismatch', () => {
         origins
       )
     ).toBeUndefined();
+  });
+
+  it('refuses a token that has expired', () => {
+    expect(
+      getConfirmationTokenMismatch(
+        createToken({ expires_at: Math.floor(Date.now() / 1000) - 1 }),
+        'card',
+        true,
+        origins
+      )
+    ).toBe('The token has expired');
   });
 
   it('refuses a token for another payment method', () => {

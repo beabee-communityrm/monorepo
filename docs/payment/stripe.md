@@ -120,7 +120,8 @@ sequenceDiagram
 **The token is checked before anything is written.** It has to be for the
 payment method the request names, save the payment method for later charges,
 and return to a trusted origin if it names a return URL. A token that does not
-fit is a validation error. A token starts one payment only: a second request
+fit, or that has expired, is a validation error. A token starts one payment
+only: a second request
 with it, or a token that was already confirmed elsewhere, is answered with
 `payment-failed` and the code `confirmation_token_used`. That also holds for a
 token whose payment was declined.
