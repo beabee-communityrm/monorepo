@@ -72,12 +72,19 @@ export function openMatomoConsent(): void {
   matomoConsentOpen.value = true;
 }
 
+// Don't track admin pages
+function isAdminPage(path: string): boolean {
+  return path.startsWith('/admin');
+}
+
 /**
  * Tracks an action that doesn't change the page, such as a join form button.
  * Shows in Matomo under Behaviour › Events.
  */
 export function trackMatomoEvent(...event: MatomoEvent): void {
-  push('trackEvent', ...event);
+  if (!isAdminPage(window.location.pathname)) {
+    push('trackEvent', ...event);
+  }
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {
@@ -147,8 +154,7 @@ export function initMatomo(router: Router): void {
       // `/` only redirects
       to.path === '/' ||
       to.path === from.path ||
-      // Don't track admin pages
-      to.path.startsWith('/admin')
+      isAdminPage(to.path)
     ) {
       return;
     }

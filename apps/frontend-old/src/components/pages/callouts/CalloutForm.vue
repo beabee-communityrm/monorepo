@@ -271,9 +271,7 @@ async function handleSubmit() {
       },
       captchaToken.value
     );
-    if (isNonAdminPage.value) {
-      trackMatomoEvent(matomoCategory.value, 'Submit', props.callout.slug);
-    }
+    trackMatomoEvent(matomoCategory.value, 'Submit', props.callout.slug);
     emit('submitted');
   } catch (err) {
     formError.value = t('callout.form.submittingResponseError');
@@ -283,14 +281,13 @@ async function handleSubmit() {
   }
 }
 
-const isNonAdminPage = computed(() => !route.path.startsWith('/admin'));
 const matomoCategory = computed<MatomoFormCategory>(() =>
   route.path.startsWith('/join') ? 'Join survey' : 'CrowdNewsroom'
 );
 
 /** Sends a slide button click, named for the slide being left */
 function trackSlideEvent(action: MatomoSlideAction) {
-  if (isNonAdminPage.value && !props.preview) {
+  if (!props.preview) {
     trackMatomoEvent(
       matomoCategory.value,
       action,
