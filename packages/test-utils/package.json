@@ -9,6 +9,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./database": "./src/database.ts",
     "./test-data": "./fixtures/test-data.json"
   },
   "scripts": {
@@ -19,7 +20,10 @@
   },
   "dependencies": {
     "@beabee/beabee-common": "workspace:^",
-    "@beabee/client": "workspace:^"
+    "@beabee/client": "workspace:^",
+    "@beabee/core": "workspace:^",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.2"
   },
   "devDependencies": {
     "@beabee/prettier-config": "workspace:^",

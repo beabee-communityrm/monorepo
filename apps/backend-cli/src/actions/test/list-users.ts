@@ -1,10 +1,9 @@
-import { ContributionPeriod } from '@beabee/beabee-common';
+import { ContributionPeriod, getActualAmount } from '@beabee/beabee-common';
 import { config } from '@beabee/core/config';
 import { createQueryBuilder } from '@beabee/core/database';
 import { log as mainLogger } from '@beabee/core/logging';
 import { Contact, ContactContribution, Payment } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
-import { getActualAmount } from '@beabee/core/utils/payment';
 
 import { Brackets } from 'typeorm';
 

@@ -1,6 +1,7 @@
 import { RoleType } from '@beabee/beabee-common';
 import { Contact } from '@beabee/core/models';
 import { AuthInfo } from '@beabee/core/type';
+import { getContributionDescription } from '@beabee/core/utils/contact';
 import { getMembershipStatus } from '@beabee/core/utils/payment';
 
 import { stringify } from 'csv-stringify/sync';
@@ -29,7 +30,7 @@ class ContactExporter extends BaseContactTransformer<
       ContributionType: contact.contribution.type,
       ContributionMonthlyAmount: contact.contribution.monthlyAmount,
       ContributionPeriod: contact.contribution.period,
-      ContributionDescription: contact.contribution.description,
+      ContributionDescription: getContributionDescription(contact.contribution),
       ContributionCancelled:
         contact.contribution.cancelledAt?.toISOString() || '',
       MembershipStarts: contact.membership?.dateAdded.toISOString() || '',

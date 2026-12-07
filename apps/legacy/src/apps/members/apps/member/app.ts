@@ -6,6 +6,7 @@ import ContactsService from '@beabee/core/services/ContactsService';
 import OptionsService from '@beabee/core/services/OptionsService';
 import PaymentService from '@beabee/core/services/PaymentService';
 import { canChangeCredentials } from '@beabee/core/utils/auth';
+import { getContributionDescription } from '@beabee/core/utils/contact';
 import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { wrapAsync } from '@beabee/core/utils/express';
 
@@ -41,6 +42,8 @@ app.use(
       req.model = contact;
       const contribution = await PaymentService.getContribution(contact);
       res.locals.contribution = contribution;
+      res.locals.contributionDescription =
+        getContributionDescription(contribution);
       res.locals.account = (await PaymentService.getAccounts(contact)).find(
         (a) => a.provider === contribution.provider
       );
