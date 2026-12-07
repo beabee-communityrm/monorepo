@@ -3,10 +3,17 @@ import { textfield } from "@beabee/test-utils";
 import { cardInfo } from "@beabee/test-utils/test-data";
 
 import type { CalloutSlide } from "../types/callout";
-import { test, expect, waitForForm } from "../utils/fixtures";
-import { expectMatomoCommand } from "../utils/matomo";
+import { adminAuthFile } from "../setup/auth-states";
+import { getResponses } from "../utils/callout-response";
+import { test, expect, admin, waitForForm } from "../utils/fixtures";
+import { expectMatomoCommand, getMatomoCommands } from "../utils/matomo";
 
 const uniqueEmail = () => `matomo-${Date.now()}@example.com`;
+
+const slides: CalloutSlide[] = [
+  { id: "slide1", components: [textfield("first", "First question")] },
+  { id: "slide2", components: [textfield("second", "Second question")] },
+];
 
 test.describe("Join form", () => {
   test("Continue and Pay send the choice made", async ({ page }) => {
@@ -18,7 +25,7 @@ test.describe("Join form", () => {
     await page.getByRole("button", { name: /contribute/i }).click();
 
     await expectMatomoCommand(page, ["trackEvent", "Join", "Continue", "monthly", 10]);
-    await expectMatomoCommand(page, ["trackEvent", "Join", "Chosen method", "card"]);
+    await expectMatomoCommand(page, ["trackEvent", "Join", "Chosen method", "s_card"]);
 
     await page.locator('input[name="firstName"]').fill("Matomo");
     await page.locator('input[name="lastName"]').fill("Test");
@@ -61,10 +68,6 @@ test("CrowdNewsroom slide buttons and submit", async ({
   page,
   createCallout,
 }) => {
-  const slides: CalloutSlide[] = [
-    { id: "slide1", components: [textfield("first", "First question")] },
-    { id: "slide2", components: [textfield("second", "Second question")] },
-  ];
   const slug = await createCallout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
@@ -94,4 +97,30 @@ test("CrowdNewsroom slide buttons and submit", async ({
   await page.getByRole("button", { name: "Submit" }).click();
   await expectMatomoCommand(page, ["trackEvent", "CrowdNewsroom", "Submit", slug]);
   await expect(page).toHaveURL(new RegExp(`/crowdnewsroom/${slug}/thanks`));
+});
+
+test.describe("as an admin", () => {
+  test.use({ storageState: adminAuthFile });
+
+  test("Editing a response sends no events", async ({ page, createCallout }) => {
+    const slug = await createCallout({
+      access: CalloutAccess.Anonymous,
+      responseMode: CalloutResponseMode.Multiple,
+      slides,
+    });
+    await admin.callout.createResponse(slug, {
+      answers: { slide1: { first: "One" }, slide2: { second: "Two" } },
+    });
+    const [response] = await getResponses(slug);
+
+    await page.goto(`/admin/crowdnewsroom/view/${slug}/responses/${response.id}`);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await waitForForm(page);
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("textbox", { name: "First question" })).toBeVisible();
+
+    const commands = await getMatomoCommands(page);
+    expect(commands.filter(([method]) => method === "trackEvent")).toEqual([]);
+  });
 });
