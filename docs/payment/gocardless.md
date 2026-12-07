@@ -40,6 +40,15 @@ A start is refused while the contact has a subscription with a payment that
 is still being collected, because replacing the mandate then can charge the
 member twice.
 
+GoCardless sends the member back to the `returnUrl` of the payment object
+`{ "method": "gc_direct-debit", "returnUrl": "…" }`, or to the `completeUrl`
+of a request without one, with the redirect flow ID in `redirect_flow_id`.
+
+**A mandate that a payment object set up is cancelled again if it ends up
+unused**: the request is refused when the member returns, or the subscription
+cannot be created. The account forgets the mandate first, so that the webhook
+for its cancellation finds nothing to act on. The customer stays.
+
 ## Changing the amount or the period
 
 **The difference to pay** is the difference between the new and the old
