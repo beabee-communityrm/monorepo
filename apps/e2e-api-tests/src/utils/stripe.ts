@@ -149,6 +149,41 @@ export async function confirmSepaSetupIntent(
   return id;
 }
 
+/**
+ * Create a confirmation token, as Stripe Elements would do in the browser
+ * for a payment that saves its payment method
+ * @param paymentMethod A test payment method, or the details of one
+ * @param params What to create the token with instead of the defaults
+ * @returns The ID of the token
+ */
+export async function createConfirmationToken(
+  paymentMethod:
+    string | Stripe.TestHelpers.ConfirmationTokenCreateParams.PaymentMethodData,
+  params: Stripe.TestHelpers.ConfirmationTokenCreateParams = {}
+): Promise<string> {
+  const token = await stripe().testHelpers.confirmationTokens.create({
+    ...(typeof paymentMethod === 'string'
+      ? { payment_method: paymentMethod }
+      : { payment_method_data: paymentMethod }),
+    setup_future_usage: 'off_session',
+    return_url: process.env.BEABEE_AUDIENCE,
+    ...params,
+  });
+  return token.id;
+}
+
+/**
+ * Use a confirmation token up outside of beabee, on a setup intent without
+ * a customer
+ */
+export async function useConfirmationToken(token: string): Promise<void> {
+  await stripe().setupIntents.create({
+    confirm: true,
+    confirmation_token: token,
+    payment_method_types: ['card'],
+  });
+}
+
 /** The ID of the Stripe customer a payment method is attached to, if any */
 export async function getPaymentMethodCustomer(
   paymentMethodId: string
@@ -168,6 +203,25 @@ export async function getSetupIntentPaymentMethod(
     throw new Error('Setup intent has no payment method');
   }
   return setupIntent.payment_method;
+}
+
+/** The ID of the payment method a subscription itself charges, if any */
+export async function getSubscriptionPaymentMethod(
+  subscriptionId: string
+): Promise<string | null> {
+  const subscription = await stripe().subscriptions.retrieve(subscriptionId);
+  const paymentMethod = subscription.default_payment_method;
+  return typeof paymentMethod === 'string'
+    ? paymentMethod
+    : (paymentMethod?.id ?? null);
+}
+
+/** The city of a Stripe customer's address, if they have one */
+export async function getCustomerCity(
+  customerId: string
+): Promise<string | null> {
+  const customer = await stripe().customers.retrieve(customerId);
+  return customer.deleted ? null : (customer.address?.city ?? null);
 }
 
 export async function getSubscriptionStatus(

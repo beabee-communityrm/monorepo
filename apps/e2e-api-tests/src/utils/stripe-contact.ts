@@ -192,6 +192,44 @@ export async function completePaymentMethodUpdate(
 }
 
 /**
+ * Start a card contribution with a payment object that carries a
+ * confirmation token
+ * @param token The ID of the confirmation token
+ * @param method The payment method the payment object names
+ */
+export async function startContributionWithToken(
+  contactId: string,
+  form: ContributionForm,
+  token: string,
+  method = PaymentMethod.StripeCard
+): Promise<ContactContributionData> {
+  const { data } = await client.contact.contribution.fetch.post<
+    Serial<ContactContributionData>
+  >(`/${contactId}/contribution`, {
+    payFee: false,
+    ...form,
+    payment: { method, token },
+  });
+  return ContactContributionClient.deserialize(data);
+}
+
+/**
+ * Replace the saved payment method with the card of a confirmation token
+ * @param token The ID of the confirmation token
+ */
+export async function updatePaymentMethodWithToken(
+  contactId: string,
+  token: string
+): Promise<ContactContributionData> {
+  const { data } = await client.contact.paymentMethod.fetch.put<
+    Serial<ContactContributionData>
+  >(`/${contactId}/payment-method`, {
+    payment: { method: PaymentMethod.StripeCard, token },
+  });
+  return ContactContributionClient.deserialize(data);
+}
+
+/**
  * The contribution state the API doesn't expose, along with the contact's
  * Stripe account
  */
