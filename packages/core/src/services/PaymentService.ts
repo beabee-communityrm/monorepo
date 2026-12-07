@@ -66,13 +66,33 @@ class PaymentService {
     return { ...contribution, contact };
   }
 
-  async getContributionBy(
-    key: 'customerId' | 'mandateId' | 'subscriptionId',
+  /**
+   * Find the contact whose contribution is collected by a subscription
+   *
+   * @param subscriptionId The provider's ID for the subscription
+   * @returns The contact
+   */
+  async getContactBySubscription(
+    subscriptionId: string
+  ): Promise<Contact | null> {
+    return await getRepository(Contact).findOne({
+      where: { contribution: { subscriptionId } },
+    });
+  }
+
+  /**
+   * Find the contact who holds an account with a payment provider
+   *
+   * @param key The account field to match
+   * @param value The provider's ID for the customer or mandate
+   * @returns The contact
+   */
+  async getContactByAccount(
+    key: 'customerId' | 'mandateId',
     value: string
-  ): Promise<ContactContribution | null> {
-    return await getRepository(ContactContribution).findOne({
-      where: { [key]: value },
-      relations: { contact: true },
+  ): Promise<Contact | null> {
+    return await getRepository(Contact).findOne({
+      where: { contribution: { [key]: value } },
     });
   }
 
