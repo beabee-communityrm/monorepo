@@ -591,8 +591,8 @@ makes it manual is its payment object, `{ "method": "manual" }` with an
 optional source and reference. It sets the contribution or replaces the one
 that is there, and can also be sent along with a new contact in
 `POST /contact`. The `PUT` replaces the source and reference of a manual
-contribution, dropping one that is not sent. The API reports the contact's payment source in the same
-shape, as long as the manual account exists.
+contribution, dropping one that is not sent. The API reports the contact's
+payment source in the same shape, as long as the manual account exists.
 
 `manual` is a payment method like card or direct debit, and the manual account
 records it as the kind it holds. It is only accepted in this payment object:
