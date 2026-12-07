@@ -141,28 +141,26 @@ describe.skipIf(!hasStripeKey)(
       ).toHaveLength(2);
     });
 
-    it('fails a one-time payment that needs authentication', async () => {
+    it('refuses a one-time payment whose card setup is unfinished', async () => {
       const { contactId } = await createClockContact();
 
+      // Only a browser can authenticate the card, so its setup intent stays
+      // unfinished
       const setupIntentId = await confirmSetupIntent(
         await startPayment(contactId, 20),
         'pm_card_authenticationRequired'
       );
-      // The member is not offered the authentication, and the failure has
-      // no reason
       await expect(
         completePayment(contactId, setupIntentId)
-      ).rejects.toMatchObject({
-        code: ApiErrorCode.PAYMENT_FAILED,
-        subCode: undefined,
-      });
+      ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
 
-      await waitForPayments(contactId, [PaymentStatus.Failed]);
-      const paymentMethodId = await getSetupIntentPaymentMethod(setupIntentId);
-      await waitFor(
-        'the card to be detached',
-        async () => (await getPaymentMethodCustomer(paymentMethodId)) === null
-      );
+      const { items } = await client.contact.payment.list(contactId);
+      expect(items).toEqual([]);
+      expect(
+        await getPaymentMethodCustomer(
+          await getSetupIntentPaymentMethod(setupIntentId)
+        )
+      ).toBeNull();
     });
 
     it('fails with a server error for a manual contributor with a reference', async () => {

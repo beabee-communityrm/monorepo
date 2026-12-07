@@ -22,6 +22,7 @@ import type {
 import { query } from './db.ts';
 import {
   advanceTestClockToNow,
+  attachDefaultPaymentMethod,
   confirmSetupIntent,
   createTestClock,
   createTestClockCustomer,
@@ -75,6 +76,25 @@ export async function useClockCustomer(
   await query(
     'UPDATE contact_contribution SET method = $1, "customerId" = $2 WHERE "contactId" = $3',
     [PaymentMethod.StripeCard, customerId, contactId]
+  );
+}
+
+/**
+ * Save a card for a contact without a payment flow. Only a browser can finish
+ * the setup of a card that asks for authentication, so the flow can't save it
+ */
+export async function saveCard(
+  contactId: string,
+  customerId: string,
+  paymentMethod: string
+): Promise<void> {
+  await query(
+    'UPDATE contact_contribution SET method = $1, "mandateId" = $2 WHERE "contactId" = $3',
+    [
+      PaymentMethod.StripeCard,
+      await attachDefaultPaymentMethod(customerId, paymentMethod),
+      contactId,
+    ]
   );
 }
 

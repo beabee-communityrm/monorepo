@@ -13,6 +13,7 @@ import {
   createContributor,
   getContribution,
   getContributionRow,
+  saveCard,
   startPaymentMethodUpdate,
   updateContribution,
   waitForPayments,
@@ -226,22 +227,15 @@ describe.skipIf(!hasStripeKey)(
     });
 
     it('holds back an increase whose payment needs authentication, and keeps it pending after it expires', async () => {
-      const { contactId, clockId } = await createContributor(
+      const { contactId, clockId, customerId } = await createContributor(
         120,
         ContributionPeriod.Annually,
         200
       );
 
       // Replace the card with one that asks for authentication on every
-      // payment. Only a browser can complete the setup intent, and completing
-      // the flow doesn't check
-      await completePaymentMethodUpdate(
-        contactId,
-        await confirmSetupIntent(
-          await startPaymentMethodUpdate(contactId),
-          'pm_card_authenticationRequired'
-        )
-      );
+      // payment
+      await saveCard(contactId, customerId, 'pm_card_authenticationRequired');
 
       await expect(
         updateContribution(contactId, {
