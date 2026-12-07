@@ -1,5 +1,36 @@
 import type Stripe from 'stripe';
 
+import { isAllowedReturnUrl } from './url.js';
+
+/**
+ * Find out why a confirmation token doesn't fit the payment it was sent for
+ *
+ * @param token The token as Stripe holds it
+ * @param type The payment method type the payment names
+ * @param saves Whether the payment keeps the payment method for later charges
+ * @param origins The origins a member may be sent back to
+ * @returns What doesn't fit, or nothing for a token that fits
+ */
+export function getConfirmationTokenMismatch(
+  token: Stripe.ConfirmationToken,
+  type: Stripe.PaymentMethod.Type,
+  saves: boolean,
+  origins: string[]
+): string | undefined {
+  if (token.payment_method_preview?.type !== type) {
+    return 'The token is for another payment method';
+  }
+  if (token.return_url && !isAllowedReturnUrl(token.return_url, origins)) {
+    return 'The token returns to a URL that is not allowed';
+  }
+  // Stripe itself accepts a token that saves the payment method on any payment
+  if ((token.setup_future_usage || null) !== (saves ? 'off_session' : null)) {
+    return saves
+      ? 'The token does not save the payment method'
+      : 'The token saves the payment method';
+  }
+}
+
 /**
  * Splits a time range into consecutive windows of one calendar month, for
  * listing Stripe objects by creation time. Each window ends where the next

@@ -33,7 +33,13 @@ export const STRIPE_WEBHOOK_EVENTS = [
   'invoice.voided',
   'invoice.marked_uncollectible',
   'payment_method.detached',
+  'setup_intent.succeeded',
 ] as const;
+
+// Marks the setup intents that replace a contact's payment method
+const REPLACE_PAYMENT_METHOD_METADATA = {
+  'beabee-setup-intent-type': 'replace-payment-method',
+};
 
 const log = mainLogger.child({ app: 'stripe-utils' });
 
@@ -162,7 +168,6 @@ export const getCreateSubscriptionParams = (
   return {
     customer: customerId,
     items: [{ price_data: getPriceData(form, paymentMethod) }],
-    off_session: true,
     ...(renewalDate &&
       renewalDate > new Date() && {
         billing_cycle_anchor: Math.floor(+renewalDate / 1000),
@@ -174,8 +179,10 @@ export const getCreateSubscriptionParams = (
 
 /**
  * Create a new subscription in Stripe, optionally starting at a specific date.
+ * It charges the customer's saved payment method and keeps it as its own
  *
  * @param customerId The Stripe customer ID
+ * @param mandateId The ID of the customer's saved payment method
  * @param form The payment form data
  * @param paymentMethod The payment method to use
  * @param renewalDate The date the subscription should start
@@ -183,6 +190,7 @@ export const getCreateSubscriptionParams = (
  */
 export async function createSubscription(
   customerId: string,
+  mandateId: string,
   form: UpdateContributionForm,
   paymentMethod: PaymentMethod,
   renewalDate?: Date
@@ -198,8 +206,140 @@ export async function createSubscription(
       paymentMethod,
       renewalDate
     ),
+    default_payment_method: mandateId,
+    off_session: true,
     expand: ['latest_invoice.payment_intent'],
   });
+}
+
+/**
+ * Create a new subscription in Stripe that the member pays for in the
+ * browser, and confirm it with their confirmation token. The token confirms
+ * the first payment, or without one the payment method for the later ones.
+ * Either way the subscription keeps the payment method as its own. A
+ * subscription that can't be confirmed is removed again
+ *
+ * @param customerId The Stripe customer ID
+ * @param form The payment form data
+ * @param paymentMethod The payment method the token is for
+ * @param token The ID of the confirmation token
+ * @param renewalDate The date the subscription should start
+ * @returns The new subscription and the intent the token confirmed
+ */
+export async function createSubscriptionWithToken(
+  customerId: string,
+  form: UpdateContributionForm,
+  paymentMethod: PaymentMethod,
+  token: string,
+  renewalDate?: Date
+): Promise<{
+  subscription: Stripe.Subscription;
+  intent: Stripe.PaymentIntent | Stripe.SetupIntent;
+}> {
+  log.info('Creating subscription to confirm on ' + customerId, {
+    form,
+    renewalDate,
+  });
+  const subscription = await stripe.subscriptions.create({
+    ...getCreateSubscriptionParams(
+      customerId,
+      form,
+      paymentMethod,
+      renewalDate
+    ),
+    payment_behavior: 'default_incomplete',
+    payment_settings: {
+      // Stripe otherwise offers the account's default types, which leaves
+      // out SEPA
+      payment_method_types: [paymentMethodToStripeType(paymentMethod)],
+      save_default_payment_method: 'on_subscription',
+    },
+    expand: ['latest_invoice.payment_intent'],
+  });
+
+  try {
+    const paymentIntent = getInvoicePaymentIntent(subscription.latest_invoice);
+    if (paymentIntent) {
+      const intent = await stripe.paymentIntents.confirm(paymentIntent.id, {
+        confirmation_token: token,
+      });
+      return { subscription, intent };
+    }
+
+    // Stripe prepares a setup intent for a subscription that has nothing to
+    // pay yet
+    const setupIntent = subscription.pending_setup_intent;
+    if (!setupIntent) {
+      throw new Error(`Subscription ${subscription.id} has nothing to confirm`);
+    }
+    const intent = await stripe.setupIntents.confirm(
+      typeof setupIntent === 'string' ? setupIntent : setupIntent.id,
+      { confirmation_token: token }
+    );
+    return { subscription, intent };
+  } catch (err) {
+    log.info(`Subscription ${subscription.id} was not confirmed, cancelling`);
+    await deleteSubscription(subscription.id);
+    throw err;
+  }
+}
+
+/**
+ * Save a new payment method for a customer by confirming a setup intent with
+ * the member's confirmation token. The setup intent is marked as one of ours
+ *
+ * @param customerId The Stripe customer ID
+ * @param paymentMethod The payment method the token is for
+ * @param token The ID of the confirmation token
+ * @returns The setup intent
+ */
+export async function setupPaymentMethodWithToken(
+  customerId: string,
+  paymentMethod: PaymentMethod,
+  token: string
+): Promise<Stripe.SetupIntent> {
+  log.info('Setting up a new payment method on ' + customerId);
+  return await stripe.setupIntents.create({
+    customer: customerId,
+    confirm: true,
+    confirmation_token: token,
+    payment_method_types: [paymentMethodToStripeType(paymentMethod)],
+    metadata: REPLACE_PAYMENT_METHOD_METADATA,
+  });
+}
+
+/**
+ * Whether a setup intent replaces a contact's payment method
+ *
+ * @param setupIntent The setup intent
+ * @returns Whether it carries our marker
+ */
+export function isPaymentMethodReplacement(
+  setupIntent: Stripe.SetupIntent
+): boolean {
+  return Object.entries(REPLACE_PAYMENT_METHOD_METADATA).every(
+    ([key, value]) => setupIntent.metadata?.[key] === value
+  );
+}
+
+/**
+ * Detach a payment method from its customer. One that isn't attached is left
+ * as it is: a payment method only attaches once the member has authenticated
+ * it
+ *
+ * @param paymentMethodId The payment method ID
+ */
+export async function detachPaymentMethod(
+  paymentMethodId: string
+): Promise<void> {
+  try {
+    await stripe.paymentMethods.detach(paymentMethodId);
+  } catch (err) {
+    if (!(err instanceof Stripe.errors.StripeInvalidRequestError)) {
+      throw err;
+    }
+    log.info(`Payment method ${paymentMethodId} is not attached`);
+  }
 }
 
 /**
@@ -377,6 +517,26 @@ export async function deleteSubscription(
 }
 
 /**
+ * Create a customer in Stripe
+ *
+ * @param contact The contact information
+ * @param vatNumber The VAT number to attach to the customer
+ * @returns The Stripe customer ID
+ */
+export async function createCustomer(
+  contact: { email: string; firstname: string; lastname: string },
+  vatNumber?: string | null
+): Promise<string> {
+  log.info('Create new customer for ' + contact.email);
+  const customer = await stripe.customers.create({
+    email: contact.email,
+    name: `${contact.firstname} ${contact.lastname}`,
+    ...(vatNumber && { tax_id_data: [{ type: 'eu_vat', value: vatNumber }] }),
+  });
+  return customer.id;
+}
+
+/**
  * Create a customer in Stripe if needed and attach the payment mandate to them.
  *
  * @param contact The contact information
@@ -391,15 +551,7 @@ export async function ensureCustomerAndAttachPayment(
   mandateId: string,
   vatNumber?: string | null
 ): Promise<string> {
-  if (!customerId) {
-    log.info('Create new customer for ' + contact.email);
-    const customer = await stripe.customers.create({
-      email: contact.email,
-      name: `${contact.firstname} ${contact.lastname}`,
-      ...(vatNumber && { tax_id_data: [{ type: 'eu_vat', value: vatNumber }] }),
-    });
-    customerId = customer.id;
-  }
+  customerId ||= await createCustomer(contact, vatNumber);
 
   log.info('Attach payment method ' + mandateId + ' to customer ' + customerId);
   await stripe.paymentMethods.attach(mandateId, {
@@ -462,7 +614,7 @@ export function isOneTimePaymentInvoice(invoice: Stripe.Invoice): boolean {
  */
 export function paymentMethodToStripeType(
   method: PaymentMethod
-): Stripe.PaymentMethod.Type {
+): 'card' | 'sepa_debit' | 'bacs_debit' | 'paypal' | 'ideal' {
   switch (method) {
     case PaymentMethod.StripeCard:
       return 'card';

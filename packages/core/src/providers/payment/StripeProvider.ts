@@ -3,6 +3,7 @@ import {
   ContactContributionData,
   ContributionType,
   PaymentFlowParamsStripe,
+  PaymentInput,
   PaymentSource,
 } from '@beabee/beabee-common';
 
@@ -10,33 +11,92 @@ import { add } from 'date-fns/add';
 import Stripe from 'stripe';
 
 import config from '#config/config';
-import { NoPaymentMethodError, PaymentFailedError } from '#errors/index';
+import { getRepository } from '#database';
+import {
+  BadRequestError,
+  NoPaymentMethodError,
+  PaymentFailedError,
+  TOKEN_USED_SUBCODE,
+} from '#errors/index';
 import {
   chargeOneTimePayment,
+  createCustomer,
   createSubscription,
+  createSubscriptionWithToken,
   deleteSubscription,
+  detachPaymentMethod,
   ensureCustomerAndAttachPayment,
   getFailedFirstPaymentCode,
   getRequiresActionClientSecret,
   manadateToSource,
+  paymentMethodToStripeType,
+  setupPaymentMethodWithToken,
   stripe,
   updateSubscription,
 } from '#lib/stripe';
 import { log as mainLogger } from '#logging';
-import { Contact } from '#models/index';
+import { Contact, ContactPaymentAccount } from '#models/index';
 import optionsService from '#services/OptionsService';
 import {
   CompletedPaymentFlow,
+  PaymentFlowForm,
   PaymentFlowFormCreateOneTimePayment,
+  PaymentReady,
   PaymentStart,
   UpdateContributionForm,
   UpdateContributionResult,
 } from '#type/index';
 import { calcRenewalDate, getChargeableAmount } from '#utils/payment';
+import { getConfirmationTokenMismatch } from '#utils/stripe';
 
 import { PaymentProvider } from './PaymentProvider.js';
 
 const log = mainLogger.child({ app: 'stripe-payment-provider' });
+
+/**
+ * Convert a billing address to the address of a customer
+ *
+ * @param address The billing address of a payment method
+ * @returns The customer's address, null to clear it
+ */
+function toCustomerAddress(
+  address: Stripe.Address | null | undefined
+): Stripe.AddressParam | null {
+  return address
+    ? {
+        line1: address.line1 || '',
+        ...(address.city && { city: address.city }),
+        ...(address.country && { country: address.country }),
+        ...(address.line2 && { line2: address.line2 }),
+        ...(address.postal_code && { postal_code: address.postal_code }),
+        ...(address.state && { state: address.state }),
+      }
+    : null;
+}
+
+/**
+ * Get what a payment runs on from the intent its token confirmed
+ *
+ * @param customerId The Stripe customer ID
+ * @param intent The confirmed intent
+ * @returns The customer and the payment method, with the client secret if
+ * the member still has to authenticate
+ */
+function toPaymentReady(
+  customerId: string,
+  intent: Stripe.PaymentIntent | Stripe.SetupIntent
+): PaymentReady {
+  const paymentMethod = intent.payment_method;
+  return {
+    customerId,
+    mandateId:
+      typeof paymentMethod === 'string'
+        ? paymentMethod
+        : paymentMethod?.id || null,
+    ...(intent.status === 'requires_action' &&
+      intent.client_secret && { clientSecret: intent.client_secret }),
+  };
+}
 
 export class StripeProvider extends PaymentProvider {
   /**
@@ -64,14 +124,257 @@ export class StripeProvider extends PaymentProvider {
     }
   }
 
-  /** Stripe payments are set up through a payment flow */
-  async startPayment(): Promise<PaymentStart> {
-    throw new Error('Stripe payments cannot be started with a payment object');
+  /**
+   * Check that the confirmation token of a payment fits it and hasn't been
+   * used
+   * @param form - What the payment is for
+   * @param payment - The Stripe payment object
+   */
+  async checkPayment(
+    form: PaymentFlowForm,
+    payment: PaymentInput
+  ): Promise<void> {
+    if (!('token' in payment) || form.action === 'create-one-time-payment') {
+      throw new Error('Stripe cannot start this payment with a payment object');
+    }
+
+    let token: Stripe.ConfirmationToken;
+    try {
+      token = await stripe.confirmationTokens.retrieve(payment.token);
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeInvalidRequestError) {
+        throw new BadRequestError('The token is unknown');
+      } else {
+        throw err;
+      }
+    }
+
+    // These payments all keep the payment method for later charges
+    const mismatch = getConfirmationTokenMismatch(
+      token,
+      paymentMethodToStripeType(payment.method),
+      true,
+      [new URL(config.audience).origin, ...config.trustedOrigins]
+    );
+    if (mismatch) {
+      throw new BadRequestError(mismatch);
+    }
+    if (token.payment_intent || token.setup_intent) {
+      throw new PaymentFailedError(TOKEN_USED_SUBCODE);
+    }
   }
 
-  /** Stripe payments are set up through a payment flow */
-  async processPayment(): Promise<UpdateContributionResult | undefined> {
-    throw new Error('Stripe payments cannot be started with a payment object');
+  /**
+   * Start a payment with the confirmation token the member's browser created.
+   * A contribution gets a new subscription that the token pays for. If a
+   * subscription already pays for the membership, or there is no
+   * contribution to start, the token only sets up a new payment method
+   * @param form - What the payment is for
+   * @param payment - The Stripe payment object
+   * @returns The customer, the payment method and the new subscription
+   */
+  async startPayment(
+    form: PaymentFlowForm,
+    payment: PaymentInput
+  ): Promise<PaymentStart> {
+    if (!('token' in payment) || form.action === 'create-one-time-payment') {
+      throw new Error('Stripe cannot start this payment with a payment object');
+    }
+
+    const token = await stripe.confirmationTokens.retrieve(payment.token);
+
+    // The customer is stored at once, so that the events of the first
+    // payment find the contact
+    if (!this.account.customerId) {
+      this.account.customerId = await createCustomer(
+        this.contact,
+        payment.vatNumber
+      );
+      await getRepository(ContactPaymentAccount).save({
+        contactId: this.contact.id,
+        provider: this.account.provider,
+        customerId: this.account.customerId,
+      });
+    }
+    const customerId = this.account.customerId;
+
+    await stripe.customers.update(customerId, {
+      address: toCustomerAddress(
+        token.payment_method_preview?.billing_details.address
+      ),
+    });
+
+    const isIncomplete = await this.hasIncompleteSubscription();
+    const isCollecting =
+      !!this.contribution.subscriptionId &&
+      !!this.contact.membership?.isActive &&
+      !isIncomplete;
+
+    try {
+      if (form.action === 'start-contribution' && !isCollecting) {
+        const { subscription, intent } = await createSubscriptionWithToken(
+          customerId,
+          { ...form, prorate: false },
+          payment.method,
+          payment.token,
+          // The membership an incomplete subscription granted was never paid
+          // for, so its replacement charges straight away
+          isIncomplete
+            ? undefined
+            : calcRenewalDate(this.contact, this.contribution)
+        );
+        return {
+          status: 'ready',
+          ...toPaymentReady(customerId, intent),
+          subscription: {
+            id: subscription.id,
+            periodEnd: new Date(subscription.current_period_end * 1000),
+          },
+        };
+      }
+
+      const setupIntent = await setupPaymentMethodWithToken(
+        customerId,
+        payment.method,
+        payment.token
+      );
+      return { status: 'ready', ...toPaymentReady(customerId, setupIntent) };
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeCardError) {
+        throw new PaymentFailedError(
+          err.decline_code || err.code || 'generic_decline'
+        );
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  /**
+   * Carry out a payment that was started with a confirmation token: take
+   * over the subscription or the payment method Stripe has for it. A payment
+   * method that still waits for the member's authentication is taken over
+   * once Stripe reports it as set up
+   * @param form - What the payment is for
+   * @param ready - The customer, the payment method and the new subscription
+   * @returns The contribution it started
+   */
+  async processPayment(
+    form: PaymentFlowForm,
+    ready: PaymentReady
+  ): Promise<UpdateContributionResult | undefined> {
+    if (form.action === 'start-contribution' && ready.subscription) {
+      const previous = {
+        subscriptionId: this.contribution.subscriptionId,
+        mandateId: this.account.mandateId,
+      };
+
+      this.contribution.subscriptionId = ready.subscription.id;
+      this.contribution.payFee = form.payFee;
+      this.contribution.nextAmount = null;
+      this.account.mandateId = ready.mandateId;
+      await this.save();
+
+      // The previous subscription is only cancelled now that its ID is
+      // forgotten: the event for it would otherwise end the contribution
+      if (previous.subscriptionId) {
+        await deleteSubscription(previous.subscriptionId);
+      }
+      if (previous.mandateId && previous.mandateId !== ready.mandateId) {
+        await detachPaymentMethod(previous.mandateId);
+      }
+
+      return {
+        form: { ...form, prorate: false },
+        startNow: true,
+        expiryDate: add(ready.subscription.periodEnd, config.gracePeriod),
+      };
+    }
+
+    if (ready.mandateId && !ready.clientSecret) {
+      await this.replacePaymentMethod(ready.mandateId);
+      if (form.action === 'start-contribution') {
+        return await this.processUpdateContribution({
+          ...form,
+          prorate: false,
+        });
+      }
+    }
+  }
+
+  /**
+   * Remove the subscription and the payment method of a payment that was
+   * started but not carried out
+   * @param ready - What the payment was going to run on
+   */
+  async discardPayment(ready: PaymentReady): Promise<void> {
+    if (ready.subscription) {
+      await deleteSubscription(ready.subscription.id);
+    }
+    if (ready.mandateId) {
+      await detachPaymentMethod(ready.mandateId);
+    }
+  }
+
+  /**
+   * Make a payment method the one the contact pays with. The subscription
+   * charges it from now on and the previous one is removed
+   *
+   * @param paymentMethodId The ID of a payment method of the customer
+   */
+  async replacePaymentMethod(paymentMethodId: string): Promise<void> {
+    const previous = this.account.mandateId;
+    if (previous === paymentMethodId) {
+      return;
+    }
+
+    log.info('Replace payment method with ' + paymentMethodId);
+    if (this.contribution.subscriptionId) {
+      await stripe.subscriptions.update(this.contribution.subscriptionId, {
+        default_payment_method: paymentMethodId,
+      });
+    }
+
+    this.account.mandateId = paymentMethodId;
+    await this.save();
+
+    if (previous) {
+      await detachPaymentMethod(previous);
+    }
+  }
+
+  /**
+   * Cancel a subscription that started without a first payment and whose
+   * payment method the member never authenticated. Stripe keeps such a
+   * subscription active, while it expires one with an unpaid first invoice
+   * itself
+   * @returns Whether the subscription was cancelled
+   */
+  async cancelAbandonedContribution(): Promise<boolean> {
+    const subscriptionId = this.contribution.subscriptionId;
+    if (!subscriptionId) {
+      return false;
+    }
+
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const setupIntent = subscription.pending_setup_intent;
+    if (!setupIntent || subscription.default_payment_method) {
+      return false;
+    }
+
+    log.info(`Cancel subscription ${subscriptionId}, it was never set up`);
+    // The subscription is forgotten first: the event for its cancellation
+    // would otherwise end the contribution. The payment method was never
+    // attached to the customer
+    this.contribution.subscriptionId = null;
+    this.account.mandateId = null;
+    await this.save();
+
+    await deleteSubscription(subscriptionId);
+    await stripe.setupIntents.cancel(
+      typeof setupIntent === 'string' ? setupIntent : setupIntent.id
+    );
+    return true;
   }
 
   /**
@@ -110,6 +413,7 @@ export class StripeProvider extends PaymentProvider {
       log.info('Creating new subscription for manual contributor');
       const newSubscription = await createSubscription(
         this.account.customerId,
+        this.account.mandateId,
         {
           ...form,
           monthlyAmount: this.contribution.monthlyAmount || 0,
@@ -263,7 +567,6 @@ export class StripeProvider extends PaymentProvider {
     flow: CompletedPaymentFlow<PaymentFlowParamsStripe>
   ): Promise<void> {
     const paymentMethod = await stripe.paymentMethods.retrieve(flow.mandateId);
-    const address = paymentMethod.billing_details.address;
 
     this.account.customerId = await ensureCustomerAndAttachPayment(
       this.contact,
@@ -277,17 +580,15 @@ export class StripeProvider extends PaymentProvider {
       invoice_settings: {
         default_payment_method: flow.mandateId,
       },
-      address: address
-        ? {
-            line1: address.line1 || '',
-            ...(address.city && { city: address.city }),
-            ...(address.country && { country: address.country }),
-            ...(address.line2 && { line2: address.line2 }),
-            ...(address.postal_code && { postal_code: address.postal_code }),
-            ...(address.state && { state: address.state }),
-          }
-        : null,
+      address: toCustomerAddress(paymentMethod.billing_details.address),
     });
+
+    // A subscription with a payment method of its own would keep charging it
+    if (this.contribution.subscriptionId) {
+      await stripe.subscriptions.update(this.contribution.subscriptionId, {
+        default_payment_method: flow.mandateId,
+      });
+    }
 
     if (this.account.mandateId) {
       log.info('Detach old payment method ' + this.account.mandateId);
@@ -350,11 +651,7 @@ export class StripeProvider extends PaymentProvider {
     form: UpdateContributionForm
   ): Promise<Awaited<ReturnType<typeof updateSubscription>>> {
     // Stripe rejects amount or period changes on an incomplete subscription
-    const isIncomplete =
-      !!this.contribution.subscriptionId &&
-      !!this.contact.membership?.isActive &&
-      (await stripe.subscriptions.retrieve(this.contribution.subscriptionId))
-        .status === 'incomplete';
+    const isIncomplete = await this.hasIncompleteSubscription();
 
     if (
       this.contribution.subscriptionId &&
@@ -381,7 +678,9 @@ export class StripeProvider extends PaymentProvider {
 
       log.info('Create subscription');
       const subscription = await createSubscription(
-        this.account.customerId!, // customerId is asserted in updateContribution
+        // The customer and mandate are asserted in processUpdateContribution
+        this.account.customerId!,
+        this.account.mandateId!,
         form,
         this.method,
         // The membership an incomplete subscription granted was never paid
@@ -402,6 +701,19 @@ export class StripeProvider extends PaymentProvider {
 
       return { subscription, startNow: true };
     }
+  }
+
+  /**
+   * Whether the subscription that grants the membership still waits for its
+   * first payment
+   */
+  private async hasIncompleteSubscription(): Promise<boolean> {
+    return (
+      !!this.contribution.subscriptionId &&
+      !!this.contact.membership?.isActive &&
+      (await stripe.subscriptions.retrieve(this.contribution.subscriptionId))
+        .status === 'incomplete'
+    );
   }
 
   static async fetchInvoiceUrl(paymentId: string): Promise<string | null> {

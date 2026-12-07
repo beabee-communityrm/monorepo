@@ -10,10 +10,15 @@ import {
 } from '@beabee/beabee-common';
 
 import { randomUUID } from 'node:crypto';
-import { Not } from 'typeorm';
+import { LessThan, Not } from 'typeorm';
 
 import { getRepository, runTransaction } from '#database';
-import { CantUpdateContributionError, NotFoundError } from '#errors/index';
+import {
+  CantUpdateContributionError,
+  NotFoundError,
+  PaymentFailedError,
+  TOKEN_USED_SUBCODE,
+} from '#errors/index';
 import { log as mainLogger } from '#logging';
 import {
   Contact,
@@ -41,11 +46,13 @@ import {
   UpdateContributionResult,
 } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
+import { isDuplicateIndex } from '#utils/db';
 import {
   calcRenewalDate,
   getActualAmount,
   getMembershipStatus,
   getPaymentProviderName,
+  getTokenFlowId,
 } from '#utils/payment';
 
 const log = mainLogger.child({ app: 'payment-service' });
@@ -404,7 +411,8 @@ class PaymentService {
   /**
    * Start a payment for a contact: a contribution, a one-time payment or a
    * new payment method, paid as the payment object says. A provider that
-   * sends the member away first has the payment completed when they return
+   * sends the member away first has the payment completed when they return.
+   * A token starts one payment only
    *
    * @param contact The contact
    * @param form What the payment is for
@@ -426,16 +434,39 @@ class PaymentService {
       throw new CantUpdateContributionError();
     }
 
-    const flowId = randomUUID();
-    const start = await this.providerFor(
+    const name = getPaymentProviderName(payment.method);
+    const provider = this.providerFor(
       contact,
       contribution,
       await this.getAccounts(contact),
-      getPaymentProviderName(payment.method)
-    ).startPayment(form, payment, flowId);
+      name
+    );
+    await provider.checkPayment(form, payment);
+
+    const flows = getRepository<PaymentFlow<PaymentInput>>(PaymentFlow);
+    const flowId =
+      'token' in payment ? getTokenFlowId(payment.token) : randomUUID();
+    // The flow of a token is stored before the payment starts. Its ID comes
+    // from the token, so a second payment with the token ends here
+    if ('token' in payment) {
+      try {
+        await flows.insert({
+          id: flowId,
+          paymentFlowId: payment.token,
+          form,
+          params: payment,
+        });
+      } catch (err) {
+        throw isDuplicateIndex(err, 'id')
+          ? new PaymentFailedError(TOKEN_USED_SUBCODE)
+          : err;
+      }
+    }
+
+    const start = await provider.startPayment(form, payment, flowId);
 
     if (start.status === 'redirect') {
-      await getRepository<PaymentFlow<PaymentInput>>(PaymentFlow).save({
+      await flows.save({
         id: flowId,
         paymentFlowId: start.id,
         form,
@@ -444,13 +475,59 @@ class PaymentService {
       return { status: 'redirect', redirectUrl: start.redirectUrl };
     }
 
-    const result = await this.processWithProvider(
-      contact,
-      form,
-      payment.method,
-      (collector) => collector.processPayment(form, start)
-    );
+    let result: UpdateContributionResult | undefined;
+    try {
+      result = await this.processWithProvider(
+        contact,
+        form,
+        payment.method,
+        (collector) => collector.processPayment(form, start)
+      );
+    } catch (err) {
+      await this.discardUnusedPayment(contact, form, provider, name, start);
+      throw err;
+    }
+
+    if (start.clientSecret) {
+      // cancelAbandonedContributions finds the flow by the subscription that
+      // waits for the member
+      const { subscriptionId } = await this.getContribution(contact);
+      if (form.action === 'start-contribution' && subscriptionId) {
+        await flows.update(flowId, { paymentFlowId: subscriptionId });
+      }
+      return { status: 'requires-action', clientSecret: start.clientSecret };
+    }
     return { status: 'done', ...(result && { result }) };
+  }
+
+  /**
+   * Cancel the contributions whose start a member never authenticated and
+   * that their provider doesn't expire itself, and tell the contacts. The
+   * membership a contact already had is left as it is
+   *
+   * @param before When a start must have been made to count as abandoned
+   */
+  async cancelAbandonedContributions(before: Date): Promise<void> {
+    const flows = await getRepository<
+      PaymentFlow<PaymentFlowParams | PaymentInput>
+    >(PaymentFlow).findBy({ date: LessThan(before) });
+
+    for (const flow of flows) {
+      // Only a flow that waited for authentication holds a subscription
+      const contact =
+        'token' in flow.params &&
+        (await this.getContactBySubscription(flow.paymentFlowId));
+      if (!contact) continue;
+
+      const { provider } = await this.currentProvider(contact);
+      if (await provider.cancelAbandonedContribution()) {
+        log.info('Cancelled abandoned contribution for contact ' + contact.id);
+        await EmailService.sendTemplateToContact(
+          'contribution-didnt-start',
+          contact
+        );
+      }
+    }
   }
 
   /**

@@ -5,13 +5,15 @@ import {
   PaymentFlowParams,
   PaymentMethod,
   StartManualContributionData,
+  StripePaymentData,
 } from '@beabee/beabee-common';
 
-import { Type } from 'class-transformer';
+import { Type, TypeHelpOptions } from 'class-transformer';
 import {
   Equals,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -72,6 +74,34 @@ export class GoCardlessPaymentDto implements GoCardlessPaymentData {
   returnUrl!: string;
 }
 
+export class StripePaymentDto implements StripePaymentData {
+  @IsIn([
+    PaymentMethod.StripeCard,
+    PaymentMethod.StripeSEPA,
+    PaymentMethod.StripePayPal,
+  ])
+  method!: StripePaymentData['method'];
+
+  @IsString()
+  token!: string;
+
+  @IsOptional()
+  @IsString()
+  vatNumber?: string;
+}
+
+/**
+ * Pick the DTO of the payment object a member sends: GoCardless's if it
+ * names GoCardless, otherwise Stripe's, which refuses any other method
+ */
+function getPaymentDto(
+  options?: TypeHelpOptions
+): typeof GoCardlessPaymentDto | typeof StripePaymentDto {
+  return options?.object.payment?.method === PaymentMethod.GoCardlessDirectDebit
+    ? GoCardlessPaymentDto
+    : StripePaymentDto;
+}
+
 export class StartManualContributionDto implements StartManualContributionData {
   @IsInt()
   amount!: number;
@@ -95,8 +125,8 @@ export class StartContributionWithPaymentDto {
   payFee!: boolean;
 
   @ValidateNested()
-  @Type(() => GoCardlessPaymentDto)
-  payment!: GoCardlessPaymentDto;
+  @Type(getPaymentDto)
+  payment!: GoCardlessPaymentDto | StripePaymentDto;
 }
 
 export class UpdateManualPaymentMethodDto {
@@ -107,6 +137,6 @@ export class UpdateManualPaymentMethodDto {
 
 export class UpdatePaymentMethodDto {
   @ValidateNested()
-  @Type(() => GoCardlessPaymentDto)
-  payment!: GoCardlessPaymentDto;
+  @Type(getPaymentDto)
+  payment!: GoCardlessPaymentDto | StripePaymentDto;
 }
