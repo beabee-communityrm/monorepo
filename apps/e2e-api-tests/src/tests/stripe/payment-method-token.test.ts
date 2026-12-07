@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import type { ClockContact } from '#types/index.ts';
+import { query } from '#utils/db.ts';
 import {
   completePaymentMethodUpdate,
   createClockContact,
@@ -122,6 +123,12 @@ describe.skipIf(!hasStripeKey)(
       expect((await getContribution(contactId)).paymentSource).toMatchObject({
         last4: '4242',
       });
+      // The nightly clean only looks at subscriptions a start waits on
+      expect(
+        await query(`SELECT id FROM payment_flow WHERE "paymentFlowId" = $1`, [
+          before.subscriptionId,
+        ])
+      ).toEqual([]);
     });
 
     it('replaces the card of a contribution that a payment flow started', async () => {

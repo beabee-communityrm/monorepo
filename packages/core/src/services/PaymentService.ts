@@ -489,11 +489,10 @@ class PaymentService {
     }
 
     if (start.clientSecret) {
-      // cancelAbandonedContributions finds the flow by the subscription that
-      // waits for the member
-      const { subscriptionId } = await this.getContribution(contact);
-      if (form.action === 'start-contribution' && subscriptionId) {
-        await flows.update(flowId, { paymentFlowId: subscriptionId });
+      // cancelAbandonedContributions finds the flow by the subscription this
+      // payment started, which waits for the member
+      if (start.subscription) {
+        await flows.update(flowId, { paymentFlowId: start.subscription.id });
       }
       return { status: 'requires-action', clientSecret: start.clientSecret };
     }
