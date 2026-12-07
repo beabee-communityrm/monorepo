@@ -300,7 +300,8 @@ is provider-specific.
 
 **Joining.** The contact does not exist yet. The payment method is set up in
 the same way, and everything from step 2 on happens when the member confirms
-their email address, straight after the contact is created.
+their email address, straight after the contact is created. Every request,
+write and event of a join is in [Joining with a contribution](./flows/join.md).
 
 ### Changing the amount or the period
 
