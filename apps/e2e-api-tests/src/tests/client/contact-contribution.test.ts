@@ -9,7 +9,16 @@ import {
 import { BeabeeClient, ContactContributionClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest';
+
+import { query } from '#utils/db.ts';
 
 describe('Manual contribution API', () => {
   const client = new BeabeeClient({
@@ -188,6 +197,61 @@ describe('Payment object API', () => {
       method: PaymentMethod.Manual,
       source: 'Bank transfer',
     });
+  });
+
+  it('refuses a payment method of another provider than the contribution', async () => {
+    const payment = {
+      method: PaymentMethod.GoCardlessDirectDebit,
+      returnUrl: `${returnUrl}?start=${Date.now()}`,
+    };
+
+    await expect(
+      contactFetch.put(`/${contactId}/payment-method`, { payment })
+    ).rejects.toMatchObject({ code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION });
+
+    expect(
+      await query(
+        `SELECT id FROM payment_flow WHERE params->>'returnUrl' = $1`,
+        [payment.returnUrl]
+      )
+    ).toEqual([]);
+    expect(
+      await query(
+        'SELECT provider FROM contact_payment_account WHERE "contactId" = $1',
+        [contactId]
+      )
+    ).toEqual([{ provider: 'manual' }]);
+  });
+
+  it('refuses to complete one that the contribution no longer allows', async () => {
+    // A payment that was started while the contact contributed by GoCardless
+    const paymentFlowId = `payment-object-${Date.now()}`;
+    await query(
+      'INSERT INTO payment_flow ("paymentFlowId", params, form) VALUES ($1, $2, $3)',
+      [
+        paymentFlowId,
+        { method: PaymentMethod.GoCardlessDirectDebit, returnUrl },
+        { action: 'update-payment-method' },
+      ]
+    );
+    onTestFinished(async () => {
+      await query('DELETE FROM payment_flow WHERE "paymentFlowId" = $1', [
+        paymentFlowId,
+      ]);
+    });
+
+    await expect(
+      contactFetch.post(`/${contactId}/payment-method/complete`, {
+        paymentFlowId,
+      })
+    ).rejects.toMatchObject({ code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION });
+
+    expect(
+      await query(
+        'SELECT provider FROM contact_payment_account WHERE "contactId" = $1',
+        [contactId]
+      )
+    ).toEqual([{ provider: 'manual' }]);
   });
 
   it('refuses a manual payment object from a member', async () => {
