@@ -136,6 +136,24 @@ export async function confirmSepaSetupIntent(
   return id;
 }
 
+/**
+ * Attach a test payment method to a customer and make it their default,
+ * without a setup intent
+ * @returns The ID of the attached payment method
+ */
+export async function attachDefaultPaymentMethod(
+  customerId: string,
+  paymentMethod: string
+): Promise<string> {
+  const { id } = await stripe().paymentMethods.attach(paymentMethod, {
+    customer: customerId,
+  });
+  await stripe().customers.update(customerId, {
+    invoice_settings: { default_payment_method: id },
+  });
+  return id;
+}
+
 /** The ID of the Stripe customer a payment method is attached to, if any */
 export async function getPaymentMethodCustomer(
   paymentMethodId: string

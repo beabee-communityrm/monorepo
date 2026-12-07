@@ -18,7 +18,9 @@ import {
   createClockContact,
   getContribution,
   getContributionRow,
+  saveCard,
   startContribution,
+  updateContribution,
   waitForPayments,
 } from '#utils/stripe-contact.ts';
 import {
@@ -206,22 +208,15 @@ describe.skipIf(!hasStripeKey)(
     });
 
     it('revokes the membership when a first payment is never authenticated', async () => {
-      const { contactId, clockId, email } = await createClockContact();
-      const clientSecret = await startContribution(contactId, {
-        amount: 5,
-        period: ContributionPeriod.Monthly,
-      });
+      const { contactId, clockId, customerId, email } =
+        await createClockContact();
+      await saveCard(contactId, customerId, 'pm_card_authenticationRequired');
 
-      // The setup intent itself is left waiting for authentication too, as
-      // only a browser can complete it. Completing the flow doesn't check
       await expect(
-        completeContribution(
-          contactId,
-          await confirmSetupIntent(
-            clientSecret,
-            'pm_card_authenticationRequired'
-          )
-        )
+        updateContribution(contactId, {
+          amount: 5,
+          period: ContributionPeriod.Monthly,
+        })
       ).rejects.toMatchObject({ code: ApiErrorCode.PAYMENT_REQUIRES_ACTION });
 
       // The membership starts while the payment waits for authentication

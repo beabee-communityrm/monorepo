@@ -1,4 +1,5 @@
 import {
+  ApiErrorCode,
   ContributionPeriod,
   ContributionType,
   GetContactWith,
@@ -24,6 +25,8 @@ import {
 import {
   confirmSetupIntent,
   deleteCustomer,
+  getPaymentMethodCustomer,
+  getSetupIntentPaymentMethod,
   hasStripeKey,
 } from '#utils/stripe.ts';
 
@@ -103,6 +106,49 @@ describe.skipIf(!hasStripeKey)(
         amount: 5,
         type: PaymentType.Recurring,
       });
+    });
+
+    it('creates nothing when the card setup is unfinished at confirmation', async () => {
+      const email = `stripe-signup-${Date.now()}@example.com`;
+
+      const flow = await guest.signup.start({
+        email,
+        contribution: {
+          amount: 5,
+          period: ContributionPeriod.Monthly,
+          payFee: false,
+          prorate: false,
+          paymentMethod: PaymentMethod.StripeCard,
+          completeUrl,
+        },
+      });
+      // Only a browser can authenticate the card, so its setup intent stays
+      // unfinished
+      const setupIntentId = await confirmSetupIntent(
+        flow!.clientSecret!,
+        'pm_card_authenticationRequired'
+      );
+      await guest.signup.complete({
+        paymentFlowId: setupIntentId,
+        firstname: 'Test',
+        lastname: 'Signup',
+      });
+
+      await waitForEmailSubject(email, 'Please confirm your email address');
+      const [signupFlow] = await query<{ id: string }>(
+        'SELECT id FROM signup_flow WHERE email = $1',
+        [email]
+      );
+      await expect(
+        guest.signup.confirmEmail(signupFlow.id)
+      ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
+
+      expect(await findContact(email)).toBeUndefined();
+      expect(
+        await getPaymentMethodCustomer(
+          await getSetupIntentPaymentMethod(setupIntentId)
+        )
+      ).toBeNull();
     });
 
     it('creates and charges a one-time donor before their email is confirmed', async () => {

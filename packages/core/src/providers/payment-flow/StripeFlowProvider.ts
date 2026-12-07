@@ -59,6 +59,14 @@ class StripeFlowProvider implements PaymentFlowProvider {
 
     log.info('Fetched setup intent ' + setupIntent.id);
 
+    if (setupIntent.status !== 'succeeded') {
+      log.error('Setup intent has not succeeded', {
+        flowId: flow.id,
+        status: setupIntent.status,
+      });
+      throw new BadRequestError('Failed to complete payment flow');
+    }
+
     // iDEAL is a one time payment method, use setup intent to retrieve the SEPA
     // debit payment method instead
     // https://docs.stripe.com/payments/ideal/set-up-payment
