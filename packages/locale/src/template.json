@@ -1907,6 +1907,13 @@
     "text": "",
     "title": ""
   },
+  "matomoConsent": {
+    "accept": "",
+    "decline": "",
+    "label": "",
+    "settings": "",
+    "text": ""
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {

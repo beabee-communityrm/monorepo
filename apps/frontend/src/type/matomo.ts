@@ -3,8 +3,15 @@ export type MatomoCommand =
   | ['setTrackerUrl', string]
   | ['setSiteId', string]
   | ['requireCookieConsent']
+  | ['setCookieConsentGiven']
+  | ['forgetCookieConsentGiven']
   | ['disableBrowserFeatureDetection']
+  | ['setUserId', string]
+  | ['resetUserId']
   | ['setReferrerUrl', string]
   | ['setCustomUrl', string]
   | ['setDocumentTitle', string]
   | ['trackPageView'];
+
+/** The visitor's answer to the Matomo consent banner */
+export type MatomoConsent = 'given' | 'declined';

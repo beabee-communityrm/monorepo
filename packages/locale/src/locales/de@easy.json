@@ -1910,6 +1910,13 @@
     "text": "",
     "title": ""
   },
+  "matomoConsent": {
+    "accept": "Zustimmen",
+    "decline": "Ablehnen",
+    "label": "Zustimmung zu Cookies",
+    "settings": "Cookie-Einstellungen",
+    "text": "Wir zählen die Besuche auf dieser Website mit Matomo. Dafür brauchen wir keine Cookies. Wenn Sie zustimmen, nutzt Matomo auch Cookies. Dann erkennt Matomo Ihren Browser beim nächsten Besuch wieder. Wenn Sie eingeloggt sind, verbindet Matomo Ihre Besuche mit Ihrem Konto."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {

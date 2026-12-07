@@ -30,6 +30,14 @@
         class="text-center text-muted hover:text-default"
         >{{ t('footer.privacyPolicy') }}</a
       >
+      <button
+        v-if="matomoEnabled"
+        type="button"
+        class="text-center text-muted hover:text-default"
+        @click="openMatomoConsent"
+      >
+        {{ t('matomoConsent.settings') }}
+      </button>
       <a
         v-if="generalContent.termsLink"
         :href="generalContent.termsLink"
@@ -73,6 +81,7 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
 
+import { matomoEnabled, openMatomoConsent } from '../lib/matomo';
 import AppLogo from './AppLogo.vue';
 import { canAdmin, generalContent } from '../store';
 

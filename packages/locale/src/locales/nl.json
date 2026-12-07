@@ -1910,6 +1910,13 @@
     "text": "Tekst",
     "title": "Kop"
   },
+  "matomoConsent": {
+    "accept": "Accepteren",
+    "decline": "Weigeren",
+    "label": "Toestemming voor cookies",
+    "settings": "Cookie-instellingen",
+    "text": "We tellen de bezoeken aan deze site met Matomo, zonder cookies. Met je toestemming gebruikt Matomo ook cookies om je browser bij latere bezoeken te herkennen, en koppelt het je bezoeken aan je account wanneer je bent ingelogd."
+  },
   "membershipBuilder": {
     "steps": {
       "accountConfirmation": {

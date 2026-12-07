@@ -27,6 +27,11 @@
             t('footer.terms')
           }}</a>
         </li>
+        <li v-if="matomoEnabled">
+          <button type="button" class="text-link" @click="openMatomoConsent">
+            {{ t('matomoConsent.settings') }}
+          </button>
+        </li>
         <li v-if="generalContent.impressumLink">
           <a :href="generalContent.impressumLink" class="text-link">{{
             t('footer.impressum')
@@ -47,6 +52,7 @@ import { useRoute } from 'vue-router';
 
 import noImage from '#assets/images/no-image.avif';
 import env from '#env';
+import { matomoEnabled, openMatomoConsent } from '#lib/matomo';
 import { generalContent } from '#store/generalContent';
 import { resolveImageUrl } from '#utils/url';
 
