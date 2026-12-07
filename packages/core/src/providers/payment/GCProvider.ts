@@ -6,6 +6,7 @@ import {
   PaymentSource,
 } from '@beabee/beabee-common';
 
+import axios from 'axios';
 import type { Subscription } from 'gocardless-nodejs';
 import moment from 'moment';
 
@@ -248,7 +249,20 @@ export class GCProvider extends PaymentProvider {
       await gocardless.mandates.cancel(this.account.mandateId);
     }
     if (this.account.customerId) {
-      await gocardless.customers.remove(this.account.customerId);
+      try {
+        await gocardless.customers.remove(this.account.customerId);
+      } catch (err) {
+        // GoCardless answers 410 for a customer whose data is already removed
+        if (
+          !axios.isAxiosError(err) ||
+          err.response?.status !== 410 ||
+          !err.response.data?.error?.errors?.some(
+            (e: { reason?: string }) => e.reason === 'customer_data_removed'
+          )
+        ) {
+          throw err;
+        }
+      }
     }
   }
 
