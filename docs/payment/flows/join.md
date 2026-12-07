@@ -18,8 +18,7 @@ not seen in a run, see [Flows](../README.md#flows).
 The arrows into the database name the table and the fields a step writes. The
 numbers are the requests and events the rest of the page refers to. The events
 of step 5 are the ones beabee handles, in the order Stripe created them.
-`activity_event` appears only where an entry is all an event causes; those
-entries are from the code.
+`activity_event` appears only where an entry is all an event causes.
 
 ```mermaid
 sequenceDiagram
@@ -108,5 +107,5 @@ stored either, which is why the event for its expiry finds no contact.
 | Step 4, payment declined          | A contact with a saved card and no contribution, and a locked `signup_flow` | Nothing in this flow                                                                                        |
 | Step 4, before step 5             | A member without a payment row                                              | The webhook. Stripe repeats an event the webhook app did not accept                                         |
 
-Every signup endpoint accepts five requests a minute from one address and
-answers 429 after that.
+The signup endpoints share one allowance of five requests a minute from one
+address. A sixth request to any of them is answered 429.
