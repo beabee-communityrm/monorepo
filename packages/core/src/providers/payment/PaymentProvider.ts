@@ -165,6 +165,16 @@ export abstract class PaymentProvider {
   }
 
   /**
+   * Cancel a one-time payment that still waits for the authentication it was
+   * started with
+   * @param paymentId - The provider's ID for the payment
+   * @returns Whether the payment was cancelled
+   */
+  async cancelAbandonedPayment(paymentId: string): Promise<boolean> {
+    return false;
+  }
+
+  /**
    * Checks if contribution updates are allowed. This can be used to block
    * contribution updates when the user is in a state where they can't be
    * processed (e.g. pending payments with GoCardless).

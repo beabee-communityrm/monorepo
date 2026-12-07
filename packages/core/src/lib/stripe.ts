@@ -43,6 +43,13 @@ const REPLACE_PAYMENT_METHOD_METADATA = {
 // Where such a setup intent keeps the ID of its payment flow
 const PAYMENT_FLOW_ID_METADATA = 'beabee-payment-flow-id';
 
+// Marks the invoice of a one-time payment. One that charges a payment method
+// saved for it has the method detached once it is settled, one the member
+// pays with a confirmation token saves none
+const ONE_TIME_INVOICE_TYPE_METADATA = 'beabee-invoice-type';
+const ONE_TIME_INVOICE_TYPE = 'one-time-payment-detach-mandate';
+const ONE_TIME_TOKEN_INVOICE_TYPE = 'one-time-payment';
+
 const log = mainLogger.child({ app: 'stripe-utils' });
 
 export const stripe = new Stripe(config.stripe.secretKey, {
@@ -604,9 +611,7 @@ export async function chargeOneTimePayment(
     collection_method: 'charge_automatically',
     auto_advance: true,
     currency: config.currencyCode,
-    metadata: {
-      'beabee-invoice-type': 'one-time-payment-detach-mandate',
-    },
+    metadata: { [ONE_TIME_INVOICE_TYPE_METADATA]: ONE_TIME_INVOICE_TYPE },
     default_tax_rates: getSalesTaxRateObject('one-time'),
   });
 
@@ -620,10 +625,119 @@ export async function chargeOneTimePayment(
   await stripe.invoices.pay(invoice.id);
 }
 
+/**
+ * Create a one-time payment that the member pays for in the browser, and
+ * confirm it with their confirmation token. The payment method is not saved.
+ * A declined payment leaves its invoice open, for the event of the failure
+ * to settle. An invoice that can't be confirmed for another reason is voided
+ *
+ * @param customerId The ID of the customer
+ * @param form The payment form
+ * @param paymentMethod The payment method the token is for
+ * @param token The ID of the confirmation token
+ * @returns The ID of the invoice and the payment intent the token confirmed
+ */
+export async function chargeOneTimePaymentWithToken(
+  customerId: string,
+  form: PaymentFlowFormCreateOneTimePayment,
+  paymentMethod: PaymentMethod,
+  token: string
+): Promise<{ invoiceId: string; intent: Stripe.PaymentIntent }> {
+  log.info('Creating one-time payment to confirm on ' + customerId);
+
+  const { id: invoiceId } = await stripe.invoices.create({
+    customer: customerId,
+    collection_method: 'charge_automatically',
+    // Stripe would otherwise attempt and retry the payment itself
+    auto_advance: false,
+    currency: config.currencyCode,
+    metadata: { [ONE_TIME_INVOICE_TYPE_METADATA]: ONE_TIME_TOKEN_INVOICE_TYPE },
+    default_tax_rates: getSalesTaxRateObject('one-time'),
+    payment_settings: {
+      // Stripe otherwise offers the account's default types, which leaves
+      // out SEPA
+      payment_method_types: [paymentMethodToStripeType(paymentMethod)],
+    },
+  });
+
+  await stripe.invoiceItems.create({
+    customer: customerId,
+    invoice: invoiceId,
+    amount: getChargeableAmount(form, paymentMethod),
+    description: 'One-time payment',
+  });
+
+  const invoice = await stripe.invoices.finalizeInvoice(invoiceId, {
+    auto_advance: false,
+    expand: ['payment_intent'],
+  });
+
+  try {
+    const paymentIntent = getInvoicePaymentIntent(invoice);
+    if (!paymentIntent) {
+      throw new Error(`Invoice ${invoiceId} has nothing to confirm`);
+    }
+    const intent = await stripe.paymentIntents.confirm(paymentIntent.id, {
+      confirmation_token: token,
+    });
+    return { invoiceId, intent };
+  } catch (err) {
+    if (!(err instanceof Stripe.errors.StripeCardError)) {
+      log.info(`Invoice ${invoiceId} was not confirmed, voiding`);
+      await stripe.invoices.voidInvoice(invoiceId);
+    }
+    throw err;
+  }
+}
+
+/**
+ * Void the invoice of a one-time payment that still waits for the member's
+ * authentication. A voided invoice can't be paid by a late authentication
+ *
+ * @param invoiceId The ID of the invoice
+ * @returns Whether the invoice was voided
+ */
+export async function voidUnauthenticatedOneTimePayment(
+  invoiceId: string
+): Promise<boolean> {
+  const invoice = await stripe.invoices.retrieve(invoiceId, {
+    expand: ['payment_intent'],
+  });
+  if (
+    !isTokenOneTimePaymentInvoice(invoice) ||
+    invoice.status !== 'open' ||
+    getInvoicePaymentIntent(invoice)?.status !== 'requires_action'
+  ) {
+    return false;
+  }
+
+  log.info(`Voiding invoice ${invoiceId}, it was never authenticated`);
+  await stripe.invoices.voidInvoice(invoiceId);
+  return true;
+}
+
+/**
+ * Whether an invoice is for a one-time payment
+ *
+ * @param invoice The invoice
+ * @returns Whether it carries one of our markers for a one-time payment
+ */
 export function isOneTimePaymentInvoice(invoice: Stripe.Invoice): boolean {
+  const type = invoice.metadata?.[ONE_TIME_INVOICE_TYPE_METADATA];
+  return type === ONE_TIME_INVOICE_TYPE || type === ONE_TIME_TOKEN_INVOICE_TYPE;
+}
+
+/**
+ * Whether an invoice is for a one-time payment that the member pays with a
+ * confirmation token
+ *
+ * @param invoice The invoice
+ * @returns Whether it carries our marker for such a payment
+ */
+export function isTokenOneTimePaymentInvoice(invoice: Stripe.Invoice): boolean {
   return (
-    invoice.metadata?.['beabee-invoice-type'] ===
-    'one-time-payment-detach-mandate'
+    invoice.metadata?.[ONE_TIME_INVOICE_TYPE_METADATA] ===
+    ONE_TIME_TOKEN_INVOICE_TYPE
   );
 }
 

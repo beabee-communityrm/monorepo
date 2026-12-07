@@ -479,6 +479,17 @@ class PaymentService {
       return { status: 'redirect', redirectUrl: start.redirectUrl };
     }
 
+    // A one-time payment changes nothing the contact has
+    if (start.paymentId) {
+      if (start.clientSecret) {
+        // cancelAbandonedPayments finds the flow by the payment that waits
+        // for the member
+        await flows.update(flowId, { paymentFlowId: start.paymentId });
+        return { status: 'requires-action', clientSecret: start.clientSecret };
+      }
+      return { status: 'done' };
+    }
+
     // A new payment method that waits for the member replaces nothing yet.
     // The flow is let go, for completeAuthenticatedPayment to take
     if (start.clientSecret && !start.subscription) {
@@ -607,6 +618,50 @@ class PaymentService {
           'contribution-didnt-start',
           contact
         );
+      }
+    }
+  }
+
+  /**
+   * Cancel the one-time payments a member never authenticated, and tell the
+   * contacts. A payment that was authenticated or has failed is left as it is
+   *
+   * @param before When a payment must have been started to count as abandoned
+   */
+  async cancelAbandonedPayments(before: Date): Promise<void> {
+    const flows =
+      getRepository<PaymentFlow<PaymentFlowParams | PaymentInput>>(PaymentFlow);
+
+    for (const flow of await flows.findBy({ date: LessThan(before) })) {
+      if (
+        !('token' in flow.params) ||
+        flow.form.action !== 'create-one-time-payment'
+      ) {
+        continue;
+      }
+
+      // Only a flow that waited for authentication holds a payment
+      const payment = await getRepository(Payment).findOne({
+        where: { id: flow.paymentFlowId },
+        relations: { contact: true },
+      });
+      const contact = payment?.contact;
+      if (!payment?.isPending || !contact) continue;
+
+      const provider = this.providerFor(
+        contact,
+        await this.getContribution(contact),
+        await this.getAccounts(contact),
+        getPaymentProviderName(flow.params.method)
+      );
+      if (await provider.cancelAbandonedPayment(payment.id)) {
+        log.info('Cancelled abandoned payment for contact ' + contact.id);
+        await EmailService.sendTemplateToContact(
+          'one-time-donation-failed',
+          contact,
+          { amount: payment.amount }
+        );
+        await flows.delete(flow.id);
       }
     }
   }
