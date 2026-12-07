@@ -5,7 +5,7 @@ import { ContactContribution, Payment } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
 import {
   activityService,
-  contactsService,
+  contactRoleService,
   paymentBulkService,
 } from '@beabee/core/services';
 import type {
@@ -372,7 +372,10 @@ async function processContribution(
       }
 
       if (revokeMember) {
-        await contactsService.revokeContactRole(contribution.contact, 'member');
+        await contactRoleService.revokeContactRole(
+          contribution.contact,
+          'member'
+        );
       }
       if (updates.cancelledAt) {
         await activityService.addEvent({

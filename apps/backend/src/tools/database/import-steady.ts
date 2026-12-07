@@ -7,6 +7,7 @@ import { getRepository } from '@beabee/core/database';
 import { Contact, ContactRole } from '@beabee/core/models';
 import { ContactTagAssignment } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
+import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import ContactsService from '@beabee/core/services/ContactsService';
 import { normalizeEmailAddress } from '@beabee/core/utils/email';
 
@@ -168,14 +169,14 @@ async function updateExistingContact(contact: Contact, row: SteadyRow) {
   const role = getRole(row);
   if (contact.membership?.isActive) {
     if (role.dateExpires) {
-      await ContactsService.extendContactRole(
+      await ContactRoleService.extendContactRole(
         contact,
         'member',
         role.dateExpires
       );
     }
   } else {
-    await ContactsService.updateContactRole(contact, 'member', role);
+    await ContactRoleService.updateContactRole(contact, 'member', role);
   }
 
   const [deliveryOptIn, deliveryAddress] = getDeliveryAddress(row);

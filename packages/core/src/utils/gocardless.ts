@@ -4,6 +4,7 @@ import { getRepository } from '@beabee/core/database';
 import gocardless, { convertStatus } from '@beabee/core/lib/gocardless';
 import { log as mainLogger } from '@beabee/core/logging';
 import { Payment } from '@beabee/core/models';
+import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import ContactsService from '@beabee/core/services/ContactsService';
 import PaymentService from '@beabee/core/services/PaymentService';
 
@@ -66,11 +67,11 @@ async function cancelPayment(payment: Payment): Promise<void> {
   });
 
   if (expiryDate) {
-    await ContactsService.updateContactRole(payment.contact, 'member', {
+    await ContactRoleService.updateContactRole(payment.contact, 'member', {
       dateExpires: expiryDate,
     });
   } else {
-    await ContactsService.revokeContactRole(payment.contact, 'member');
+    await ContactRoleService.revokeContactRole(payment.contact, 'member');
   }
 }
 
@@ -97,7 +98,7 @@ async function confirmPayment(payment: Payment): Promise<void> {
   //   return;
   // }
 
-  await ContactsService.extendContactRole(
+  await ContactRoleService.extendContactRole(
     payment.contact,
     'member',
     await calcConfirmedPaymentPeriodEnd(payment)
