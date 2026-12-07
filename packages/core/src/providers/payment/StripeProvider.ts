@@ -171,11 +171,13 @@ export class StripeProvider extends PaymentProvider {
    * contribution to start, the token only sets up a new payment method
    * @param form - What the payment is for
    * @param payment - The Stripe payment object
+   * @param flowId - The ID of the payment flow
    * @returns The customer, the payment method and the new subscription
    */
   async startPayment(
     form: PaymentFlowForm,
-    payment: PaymentInput
+    payment: PaymentInput,
+    flowId: string
   ): Promise<PaymentStart> {
     if (!('token' in payment) || form.action === 'create-one-time-payment') {
       throw new Error('Stripe cannot start this payment with a payment object');
@@ -236,7 +238,8 @@ export class StripeProvider extends PaymentProvider {
       const setupIntent = await setupPaymentMethodWithToken(
         customerId,
         payment.method,
-        payment.token
+        payment.token,
+        flowId
       );
       return { status: 'ready', ...toPaymentReady(customerId, setupIntent) };
     } catch (err) {
@@ -252,9 +255,7 @@ export class StripeProvider extends PaymentProvider {
 
   /**
    * Carry out a payment that was started with a confirmation token: take
-   * over the subscription or the payment method Stripe has for it. A payment
-   * method that still waits for the member's authentication is taken over
-   * once Stripe reports it as set up
+   * over the subscription or the payment method Stripe has for it
    * @param form - What the payment is for
    * @param ready - The customer, the payment method and the new subscription
    * @returns The contribution it started
@@ -291,7 +292,7 @@ export class StripeProvider extends PaymentProvider {
       };
     }
 
-    if (ready.mandateId && !ready.clientSecret) {
+    if (ready.mandateId) {
       await this.replacePaymentMethod(ready.mandateId);
       if (form.action === 'start-contribution') {
         return await this.processUpdateContribution({

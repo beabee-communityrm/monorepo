@@ -19,6 +19,7 @@ import { STRIPE_WEBHOOK_EVENTS } from './stripe.js';
 import {
   convertInvoiceToPayment,
   deleteSubscription,
+  getPaymentFlowId,
   getSalesTaxRateObject,
   isOneTimePaymentInvoice,
   isPaymentMethodReplacement,
@@ -561,9 +562,11 @@ export class StripeWebhookEventHandler {
   }
 
   /**
-   * Finishes replacing a payment method once the member has authenticated
-   * the new one. Only setup intents with our marker on one of our customers
-   * replace a payment method, a Stripe account sees others too
+   * Finishes the payment of a setup intent that replaces a payment method.
+   * The payment's flow says what else it changes, and whether the request
+   * that started it has done all of this already. Without a flow only the
+   * payment method is replaced. Only setup intents with our marker on one of
+   * our customers count, a Stripe account sees others too
    *
    * @param setupIntent The succeeded Stripe setup intent
    */
@@ -589,10 +592,21 @@ export class StripeWebhookEventHandler {
       (await PaymentService.getAccounts(contact)).find(
         (a) => a.provider === PaymentProviderName.Stripe
       );
-    if (contact && account) {
-      log.info(`Setup intent ${setupIntent.id} replaces a payment method`, {
-        contactId: contact.id,
-      });
+    if (!contact || !account) {
+      return;
+    }
+
+    log.info(`Setup intent ${setupIntent.id} replaces a payment method`, {
+      contactId: contact.id,
+    });
+    const flowId = getPaymentFlowId(setupIntent);
+    const hasFlow =
+      !!flowId &&
+      (await PaymentService.completeAuthenticatedPayment(contact, flowId, {
+        customerId: customer,
+        mandateId: paymentMethod,
+      }));
+    if (!hasFlow) {
       await new StripeProvider(
         contact,
         await PaymentService.getContribution(contact),

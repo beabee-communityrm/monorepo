@@ -40,6 +40,8 @@ export const STRIPE_WEBHOOK_EVENTS = [
 const REPLACE_PAYMENT_METHOD_METADATA = {
   'beabee-setup-intent-type': 'replace-payment-method',
 };
+// Where such a setup intent keeps the ID of its payment flow
+const PAYMENT_FLOW_ID_METADATA = 'beabee-payment-flow-id';
 
 const log = mainLogger.child({ app: 'stripe-utils' });
 
@@ -287,16 +289,19 @@ export async function createSubscriptionWithToken(
 /**
  * Save a new payment method for a customer by confirming a setup intent with
  * the member's confirmation token. The setup intent is marked as one of ours
+ * and names the payment flow it belongs to
  *
  * @param customerId The Stripe customer ID
  * @param paymentMethod The payment method the token is for
  * @param token The ID of the confirmation token
+ * @param flowId The ID of the payment flow
  * @returns The setup intent
  */
 export async function setupPaymentMethodWithToken(
   customerId: string,
   paymentMethod: PaymentMethod,
-  token: string
+  token: string,
+  flowId: string
 ): Promise<Stripe.SetupIntent> {
   log.info('Setting up a new payment method on ' + customerId);
   return await stripe.setupIntents.create({
@@ -304,8 +309,24 @@ export async function setupPaymentMethodWithToken(
     confirm: true,
     confirmation_token: token,
     payment_method_types: [paymentMethodToStripeType(paymentMethod)],
-    metadata: REPLACE_PAYMENT_METHOD_METADATA,
+    metadata: {
+      ...REPLACE_PAYMENT_METHOD_METADATA,
+      [PAYMENT_FLOW_ID_METADATA]: flowId,
+    },
   });
+}
+
+/**
+ * Get the payment flow a setup intent that replaces a payment method
+ * belongs to
+ *
+ * @param setupIntent The setup intent
+ * @returns The ID of the payment flow, if the setup intent names one
+ */
+export function getPaymentFlowId(
+  setupIntent: Stripe.SetupIntent
+): string | undefined {
+  return setupIntent.metadata?.[PAYMENT_FLOW_ID_METADATA];
 }
 
 /**

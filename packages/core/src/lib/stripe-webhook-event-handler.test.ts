@@ -117,6 +117,10 @@ describe('StripeWebhookEventHandler', () => {
   const replacePaymentMethod = vi
     .spyOn(StripeProvider.prototype, 'replacePaymentMethod')
     .mockResolvedValue();
+  const completeAuthenticatedPayment = vi.spyOn(
+    PaymentService,
+    'completeAuthenticatedPayment'
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -344,6 +348,39 @@ describe('StripeWebhookEventHandler', () => {
         'cus_1'
       );
       expect(replacePaymentMethod).toHaveBeenCalledWith('pm_new');
+      expect(completeAuthenticatedPayment).not.toHaveBeenCalled();
+    });
+
+    describe('with a payment flow', () => {
+      const event = createSetupIntentEvent({
+        metadata: {
+          'beabee-setup-intent-type': 'replace-payment-method',
+          'beabee-payment-flow-id': 'flow-1',
+        },
+      });
+
+      it('leaves the payment to its flow', async () => {
+        getContactByAccount.mockResolvedValue(contact);
+        completeAuthenticatedPayment.mockResolvedValue(true);
+
+        await StripeWebhookEventHandler.handleEvent(event);
+
+        expect(completeAuthenticatedPayment).toHaveBeenCalledExactlyOnceWith(
+          contact,
+          'flow-1',
+          { customerId: 'cus_1', mandateId: 'pm_new' }
+        );
+        expect(replacePaymentMethod).not.toHaveBeenCalled();
+      });
+
+      it('replaces the payment method itself when the flow is gone', async () => {
+        getContactByAccount.mockResolvedValue(contact);
+        completeAuthenticatedPayment.mockResolvedValue(false);
+
+        await StripeWebhookEventHandler.handleEvent(event);
+
+        expect(replacePaymentMethod).toHaveBeenCalledWith('pm_new');
+      });
     });
 
     it('ignores a setup intent without the marker', async () => {

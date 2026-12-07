@@ -411,8 +411,10 @@ class PaymentService {
   /**
    * Start a payment for a contact: a contribution, a one-time payment or a
    * new payment method, paid as the payment object says. A provider that
-   * sends the member away first has the payment completed when they return.
-   * A token starts one payment only
+   * sends the member away first has the payment completed when they return,
+   * and a payment method that waits for the member's authentication replaces
+   * nothing until completeAuthenticatedPayment hears of it. A token starts one
+   * payment only
    *
    * @param contact The contact
    * @param form What the payment is for
@@ -447,7 +449,8 @@ class PaymentService {
     const flowId =
       'token' in payment ? getTokenFlowId(payment.token) : randomUUID();
     // The flow of a token is stored before the payment starts. Its ID comes
-    // from the token, so a second payment with the token ends here
+    // from the token, so a second payment with the token ends here. The flow
+    // is taken, as this request carries the payment out
     if ('token' in payment) {
       try {
         await flows.insert({
@@ -455,6 +458,7 @@ class PaymentService {
           paymentFlowId: payment.token,
           form,
           params: payment,
+          processing: true,
         });
       } catch (err) {
         throw isDuplicateIndex(err, 'id')
@@ -475,28 +479,106 @@ class PaymentService {
       return { status: 'redirect', redirectUrl: start.redirectUrl };
     }
 
-    let result: UpdateContributionResult | undefined;
-    try {
-      result = await this.processWithProvider(
-        contact,
-        form,
-        payment.method,
-        (collector) => collector.processPayment(form, start)
-      );
-    } catch (err) {
-      await this.discardUnusedPayment(contact, form, provider, name, start);
-      throw err;
+    // A new payment method that waits for the member replaces nothing yet.
+    // The flow is let go, for completeAuthenticatedPayment to take
+    if (start.clientSecret && !start.subscription) {
+      await flows.update(flowId, { processing: false });
+      return { status: 'requires-action', clientSecret: start.clientSecret };
     }
 
-    if (start.clientSecret) {
+    const result = await this.carryOutPayment(
+      contact,
+      form,
+      payment.method,
+      provider,
+      start
+    );
+
+    if (start.clientSecret && start.subscription) {
       // cancelAbandonedContributions finds the flow by the subscription this
       // payment started, which waits for the member
-      if (start.subscription) {
-        await flows.update(flowId, { paymentFlowId: start.subscription.id });
-      }
+      await flows.update(flowId, { paymentFlowId: start.subscription.id });
       return { status: 'requires-action', clientSecret: start.clientSecret };
     }
     return { status: 'done', ...(result && { result }) };
+  }
+
+  /**
+   * Carry out a payment whose new payment method the member authenticated
+   * after the request that started it was answered. It is carried out as that
+   * request would have done, once: the first call takes the flow. A
+   * contribution that a subscription no longer pays for keeps its amount and
+   * only gets the payment method
+   *
+   * @param contact The contact
+   * @param flowId The ID of the payment's flow
+   * @param ready The customer and the payment method the provider has set up
+   * @returns Whether the flow is one a token started. If not, nothing was
+   * done
+   */
+  async completeAuthenticatedPayment(
+    contact: Contact,
+    flowId: string,
+    ready: PaymentReady
+  ): Promise<boolean> {
+    const flows =
+      getRepository<PaymentFlow<PaymentFlowParams | PaymentInput>>(PaymentFlow);
+    const flow = await flows.findOneBy({ id: flowId });
+    const payment = flow?.params;
+    if (!flow || !payment || !('token' in payment)) {
+      return false;
+    }
+
+    // The request that started the payment holds the flow unless it left the
+    // payment waiting, so a payment it carried out is not carried out again
+    const res = await flows.update(
+      { id: flow.id, processing: false },
+      { processing: true }
+    );
+    if (res.affected === 0) {
+      return true;
+    }
+
+    log.info('Complete authenticated payment for contact ' + contact.id, {
+      form: flow.form,
+    });
+
+    const contribution = await this.getContribution(contact);
+    const provider = this.providerFor(
+      contact,
+      contribution,
+      await this.getAccounts(contact),
+      getPaymentProviderName(payment.method)
+    );
+
+    // The contribution can have changed while the member was away
+    let form = flow.form;
+    if (
+      form.action === 'start-contribution' &&
+      !(
+        this.isCollecting(contact, contribution) &&
+        (await this.canProcessPaymentFlow(contact, form, payment.method))
+      )
+    ) {
+      log.info(
+        `No subscription pays for contact ${contact.id} any more, dropping the change to their contribution`,
+        { form }
+      );
+      form = { action: 'update-payment-method' };
+    }
+    if (
+      !this.canReplacePaymentMethod(form, contribution, payment.method) ||
+      !(await this.canProcessPaymentFlow(contact, form, payment.method))
+    ) {
+      log.info(
+        `Contact ${contact.id} can no longer replace their payment method, discarding the new one`
+      );
+      await provider.discardPayment(ready);
+      return true;
+    }
+
+    await this.carryOutPayment(contact, form, payment.method, provider, ready);
+    return true;
   }
 
   /**
@@ -545,8 +627,9 @@ class PaymentService {
       getRepository<PaymentFlow<PaymentFlowParams | PaymentInput>>(PaymentFlow);
     const flow = await flows.findOneBy({ paymentFlowId });
     const payment = flow?.params;
-    // A payment flow without a payment object wasn't started by startPayment
-    if (!flow || !payment || !('method' in payment)) {
+    // A payment flow without a payment object wasn't started by startPayment,
+    // and one with a token has no redirect to return from
+    if (!flow || !payment || !('method' in payment) || 'token' in payment) {
       throw new NotFoundError();
     }
 
@@ -598,6 +681,43 @@ class PaymentService {
         flow.form,
         provider,
         name,
+        ready
+      );
+      throw err;
+    }
+  }
+
+  /**
+   * Have the provider carry out a payment it is ready for. What was set up
+   * for the payment is removed again if that fails
+   *
+   * @param contact The contact
+   * @param form What the payment is for
+   * @param method The payment method it is paid with
+   * @param provider The provider the payment was started with
+   * @param ready What the payment runs on
+   * @returns The contribution the payment started, if it is for one
+   */
+  private async carryOutPayment(
+    contact: Contact,
+    form: PaymentFlowForm,
+    method: PaymentMethod,
+    provider: PaymentProvider,
+    ready: PaymentReady
+  ): Promise<UpdateContributionResult | undefined> {
+    try {
+      return await this.processWithProvider(
+        contact,
+        form,
+        method,
+        (collector) => collector.processPayment(form, ready)
+      );
+    } catch (err) {
+      await this.discardUnusedPayment(
+        contact,
+        form,
+        provider,
+        getPaymentProviderName(method),
         ready
       );
       throw err;
