@@ -279,6 +279,18 @@ class PaymentService {
     return { provider, name, contribution, accounts };
   }
 
+  /**
+   * Get the provider of each account a contact has, whether or not it
+   * collects their contribution
+   */
+  private async accountProviders(contact: Contact): Promise<PaymentProvider[]> {
+    const contribution = await this.getContribution(contact);
+    const accounts = await this.getAccounts(contact);
+    return accounts.map((account) =>
+      this.providerFor(contact, contribution, accounts, account.provider)
+    );
+  }
+
   private providerFor(
     contact: Contact,
     contribution: ContactContribution,
@@ -682,8 +694,9 @@ class PaymentService {
     updates: Partial<Contact>
   ): Promise<void> {
     log.info('Update contact for contact ' + contact.id);
-    const { provider } = await this.currentProvider(contact);
-    await provider.updateContact(updates);
+    for (const provider of await this.accountProviders(contact)) {
+      await provider.updateContact(updates);
+    }
   }
 
   /**
@@ -727,8 +740,9 @@ class PaymentService {
    */
   async permanentlyDeleteContact(contact: Contact): Promise<void> {
     log.info('Permanently delete payment data for contact ' + contact.id);
-    const { provider } = await this.currentProvider(contact);
-    await provider.permanentlyDeleteContact();
+    for (const provider of await this.accountProviders(contact)) {
+      await provider.permanentlyDeleteContact();
+    }
 
     await runTransaction(async (em) => {
       await em

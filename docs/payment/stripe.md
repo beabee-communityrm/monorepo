@@ -13,10 +13,6 @@ direct debit that Stripe derives from it.
 
 Stripe is the only provider that takes one-time donations.
 
-The customer of a contact who has only donated is not looked after: a change
-of email address is not passed on, and deleting the contact does not delete
-the customer.
-
 **A Stripe object is ours only if it links to our rows.** A Stripe account can
 be shared with other integrations, so events and listings are matched by
 customer, subscription or payment ID and everything else is ignored.

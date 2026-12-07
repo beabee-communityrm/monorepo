@@ -22,11 +22,7 @@ import {
   getContributionRow,
   waitForPayments,
 } from '#utils/stripe-contact.ts';
-import {
-  confirmSetupIntent,
-  deleteCustomer,
-  hasStripeKey,
-} from '#utils/stripe.ts';
+import { confirmSetupIntent, hasStripeKey } from '#utils/stripe.ts';
 
 // A new contact and their Stripe customer are created in one request, so
 // these contacts can't follow a test clock
@@ -181,9 +177,7 @@ describe.skipIf(!hasStripeKey)(
 
       const contact = await findContact(email);
       onTestFinished(() => client.contact.delete(contact!.id));
-      // Deleting the contact doesn't remove this customer
       const { customerId, method } = await getContributionRow(contact!.id);
-      onTestFinished(() => deleteCustomer(customerId!));
 
       expect(contact).toMatchObject({ firstname: 'Test', lastname: 'Donor' });
       expect(contact!.roles).toEqual([]);
