@@ -7,8 +7,14 @@ import { defineConfig } from 'vitest/config';
 // precedence over .env
 for (const name of ['.env.test', '.env']) {
   const file = resolve(__dirname, '../..', name);
+  // Tests run commands in the stack they find by its project name. The name
+  // in .env is the development stack's, so it is never taken from there
+  const hasProjectName = !!process.env.COMPOSE_PROJECT_NAME;
   if (existsSync(file)) {
     process.loadEnvFile(file);
+  }
+  if (name === '.env' && !hasProjectName) {
+    delete process.env.COMPOSE_PROJECT_NAME;
   }
 }
 
