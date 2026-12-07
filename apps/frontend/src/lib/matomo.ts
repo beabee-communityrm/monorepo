@@ -12,9 +12,9 @@ function push(...command: MatomoCommand) {
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {
-  // The real path on CrowdNewsroom pages, the route pattern elsewhere:
+  // The route pattern unless the route asks for the real path:
   // /auth/reset-password/3f9a… becomes /auth/reset-password/:id
-  const path = to.path.startsWith('/crowdnewsroom/')
+  const path = to.meta.matomoRealPath
     ? to.path
     : (to.matched.at(-1)?.path ?? to.path);
 
