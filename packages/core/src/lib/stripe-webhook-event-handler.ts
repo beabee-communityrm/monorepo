@@ -10,6 +10,7 @@ import { getRepository } from '../database.js';
 import { log as mainLogger } from '../logging.js';
 import { ContactContribution, Payment } from '../models/index.js';
 import ActivityService from '../services/ActivityService.js';
+import ContactRoleService from '../services/ContactRoleService.js';
 import ContactsService from '../services/ContactsService.js';
 import EmailService from '../services/EmailService.js';
 import PaymentService from '../services/PaymentService.js';
@@ -128,7 +129,10 @@ export class StripeWebhookEventHandler {
         log.info(
           `Subscription ${subscription.id} never started, revoking membership from ${contribution.contact.id}`
         );
-        await ContactsService.revokeContactRole(contribution.contact, 'member');
+        await ContactRoleService.revokeContactRole(
+          contribution.contact,
+          'member'
+        );
         await PaymentService.updateData(contribution.contact, {
           subscriptionId: null,
         });
@@ -580,7 +584,7 @@ export class StripeWebhookEventHandler {
     contribution: ContactContribution,
     line: Stripe.InvoiceLineItem
   ): Promise<void> {
-    await ContactsService.extendContactRole(
+    await ContactRoleService.extendContactRole(
       contribution.contact,
       'member',
       add(new Date(line.period.end * 1000), config.gracePeriod)

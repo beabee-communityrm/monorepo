@@ -10,6 +10,7 @@ import {
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
 import { Contact } from '@beabee/core/models';
 import ContactMfaService from '@beabee/core/services/ContactMfaService';
+import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import ContactsService from '@beabee/core/services/ContactsService';
 import DispatchService from '@beabee/core/services/DispatchService';
 import IdpService from '@beabee/core/services/IdpService';
@@ -137,7 +138,7 @@ export class ContactController {
 
     if (data.roles) {
       for (const role of data.roles) {
-        await ContactsService.updateContactRole(contact, role.role, role);
+        await ContactRoleService.updateContactRole(contact, role.role, role);
       }
     }
 
@@ -613,7 +614,7 @@ export class ContactController {
       throw new UnauthorizedError();
     }
 
-    const role = await ContactsService.updateContactRole(
+    const role = await ContactRoleService.updateContactRole(
       target,
       roleType,
       data
@@ -633,7 +634,10 @@ export class ContactController {
       throw new UnauthorizedError();
     }
 
-    const revoked = await ContactsService.revokeContactRole(target, roleType);
+    const revoked = await ContactRoleService.revokeContactRole(
+      target,
+      roleType
+    );
     if (!revoked) {
       throw new NotFoundError();
     }
