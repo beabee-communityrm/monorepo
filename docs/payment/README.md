@@ -388,14 +388,19 @@ the member sets up the new payment method at the provider
 (`PUT /contact/:id/payment-method`), then beabee completes the change
 (`POST /contact/:id/payment-method/complete`). No amount or period is sent.
 The request names the payment method in one of the
-[two bodies of a start](#starting-a-contribution). With a payment object it is
-refused for a contact without a contribution, and a manual payment object
-replaces the method without a second step.
+[two bodies of a start](#starting-a-contribution).
+
+**A payment object replaces the payment method within the provider that has
+the contribution.** A method of another provider is refused, and so is any
+method for a contact without a contribution: at the request, before anything
+is set up, and again on completion. To change provider the contact starts a
+new contribution. A manual payment object replaces the source and reference of
+a manual contribution without a second step.
 
 What happens next depends on whether the new payment method is of the same
 kind as the saved one, for example a card replacing a card. The member's pages
 always ask for the same kind. The API also accepts a different one, which is a
-[switch](#switching).
+[switch](#switching); a payment object only one of the same provider.
 
 ```mermaid
 flowchart TD
