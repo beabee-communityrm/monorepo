@@ -156,7 +156,10 @@ stored.
 replaces the payment method as described under
 [changing the payment method](#changing-the-payment-method), and the amount
 and period are then changed without charging the difference. If the new
-payment method needs authentication, the amount and period are not changed.
+payment method needs authentication, nothing changes until the member has
+authenticated it: then the payment method is replaced and the amount and
+period are changed, as they would have been at the request. If no subscription
+pays for the membership any more by then, only the payment method is replaced.
 
 ## Changing the amount or the period
 
@@ -205,7 +208,8 @@ goes to it.
 **With a token** the change is one request, `PUT /contact/:id/payment-method`
 with a payment object. The token is checked as at a start, the customer's
 address is replaced with its billing address, and beabee confirms a
-SetupIntent with it that is marked as a replacement.
+SetupIntent with it that is marked as a replacement and names the payment
+flow of the request.
 
 | Setup                | Response                                    | Saved payment method                   |
 | -------------------- | ------------------------------------------- | -------------------------------------- |
@@ -214,7 +218,9 @@ SetupIntent with it that is marked as a replacement.
 | Needs authentication | 400 payment-requires-action (client secret) | Unchanged until the member has done it |
 
 When the member authenticates, Stripe reports the SetupIntent as succeeded and
-beabee replaces the payment method then. If they never do, nothing changes.
+beabee finishes what the payment flow was started for. If they never do,
+nothing changes. Stripe reports every such SetupIntent, also one that succeeded
+at the request: a payment flow is finished once, by whichever comes first.
 
 A payment method of a different kind, such as SEPA direct debit in place of a
 card, is a switch as described on the main page. The customer stays the same.
@@ -281,14 +287,14 @@ Refunds made in Stripe are not recorded.
 
 ## Changes made at Stripe
 
-| Stripe reports                                       | What beabee does                                                                             |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `customer.subscription.deleted`                      | Cancels the contribution                                                                     |
-| `customer.subscription.updated`, never started       | Removes the membership, clears the subscription, sends the "contribution didn't start" email |
-| `customer.subscription.updated`, pending update gone | Applies or clears a pending Next Amount                                                      |
-| `payment_method.detached`                            | Clears the payment method if it is the saved one                                             |
-| `setup_intent.succeeded`, marked as a replacement    | Replaces the saved payment method, if the customer is one of ours                            |
-| `customer.deleted`                                   | Removes the account                                                                          |
+| Stripe reports                                       | What beabee does                                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `customer.subscription.deleted`                      | Cancels the contribution                                                                                             |
+| `customer.subscription.updated`, never started       | Removes the membership, clears the subscription, sends the "contribution didn't start" email                         |
+| `customer.subscription.updated`, pending update gone | Applies or clears a pending Next Amount                                                                              |
+| `payment_method.detached`                            | Clears the payment method if it is the saved one                                                                     |
+| `setup_intent.succeeded`, marked as a replacement    | Finishes the payment flow it names, or without one replaces the saved payment method, if the customer is one of ours |
+| `customer.deleted`                                   | Removes the account                                                                                                  |
 
 Deleting a customer in Stripe also cancels its subscriptions, so the
 contribution is cancelled by the report that follows.
