@@ -1,3 +1,5 @@
+import type { PaymentMethod } from '@beabee/beabee-common';
+
 /** A command for Matomo's tracker: a method name followed by its arguments */
 export type MatomoCommand =
   | ['setTrackerUrl', string]
@@ -32,7 +34,7 @@ export type MatomoFormCategory = 'CrowdNewsroom' | 'Join survey';
  */
 export type MatomoEvent =
   | [category: 'Join', action: 'Continue', period?: string, amount?: number]
-  | [category: 'Join', action: 'Chosen method', method: string]
+  | [category: 'Join', action: 'Chosen method', method: PaymentMethod]
   | [category: 'Join', action: 'Pay']
   | [category: MatomoFormCategory, action: MatomoSlideAction, slide: string]
   | [category: MatomoFormCategory, action: 'Submit', slug: string];

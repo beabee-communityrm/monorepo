@@ -53,16 +53,6 @@ const router = useRouter();
 
 const stripeClientSecret = ref('');
 
-/** Payment method names for Matomo, in English on every instance */
-const MATOMO_METHOD_NAMES: Record<PaymentMethod, string> = {
-  [PaymentMethod.StripeCard]: 'card',
-  [PaymentMethod.StripeSEPA]: 'SEPA',
-  [PaymentMethod.StripeBACS]: 'BACS',
-  [PaymentMethod.StripePayPal]: 'PayPal',
-  [PaymentMethod.StripeIdeal]: 'iDEAL',
-  [PaymentMethod.GoCardlessDirectDebit]: 'GoCardless',
-};
-
 function trackContinue() {
   if (generalContent.value.hideContribution) {
     trackMatomoEvent('Join', 'Continue');
@@ -70,11 +60,7 @@ function trackContinue() {
     trackMatomoEvent('Join', 'Continue', 'no contribution');
   } else {
     trackMatomoEvent('Join', 'Continue', formData.period, formData.amount);
-    trackMatomoEvent(
-      'Join',
-      'Chosen method',
-      MATOMO_METHOD_NAMES[formData.paymentMethod]
-    );
+    trackMatomoEvent('Join', 'Chosen method', formData.paymentMethod);
   }
 }
 
