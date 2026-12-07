@@ -509,7 +509,8 @@ payment method is set up, before the email address is confirmed. That is the
 opposite order to joining with a contribution. The confirmation email then
 lets the donor finish setting up their account. If a contact with that address
 already exists, the donation is added to them, and the name and password
-entered with the signup are not applied.
+entered with the signup are not applied. Every request, write and event of such
+a join is in [Joining with a one-time donation](./flows/join-donation.md).
 
 ### Renewals and failed payments
 
