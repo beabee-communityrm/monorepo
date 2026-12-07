@@ -66,9 +66,8 @@ import { type GetCalloutsQuery, ItemStatus } from '@beabee/beabee-common';
 import { keepPreviousData, queryOptions } from '@tanstack/vue-query';
 import type { LocationQuery } from 'vue-router';
 
-import { routeQuery } from '#lib/route-queries';
+import { defineRouteQueries } from '#lib/define-route-queries';
 import { openCalloutsQuery } from '#shared-queries/callouts';
-import type { RouteQueries } from '#type';
 import { client } from '#utils/api';
 
 /** How many archived CrowdNewsrooms a page of the archive shows */
@@ -125,22 +124,25 @@ const archivedCalloutsQuery = ({
 /** The archive with no search or filter, whose total is the archive's size */
 const archiveStartParams = { page: 0, search: '', answeredOnly: false };
 
-export const routeQueries: RouteQueries = (to) => [
-  routeQuery(openCalloutsQuery),
-  routeQuery(archivedCalloutsQuery(archiveStartParams)),
-  routeQuery(archivedCalloutsQuery(archiveParams(to.query))),
-];
+const { routeQueries, useRouteQueries } = defineRouteQueries((route) => ({
+  openCallouts: openCalloutsQuery,
+  archiveTotal: queryOptions({
+    ...archivedCalloutsQuery(archiveStartParams),
+    select: (page) => page.total,
+  }),
+  archiveCurrentPage: archivedCalloutsQuery(archiveParams(route.query)),
+}));
+
+export { routeQueries };
 </script>
 
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
 
 import CalloutArchivePanel from '#components/callout/CalloutArchivePanel.vue';
 import CalloutCard from '#components/callout/CalloutCard.vue';
 import LoadError from '#components/LoadError.vue';
-import { useLazyQuery } from '#composables/useLazyQuery';
 import { addBreadcrumb } from '#store/breadcrumb';
 import { routeIcons, routeLabels } from '#utils/route-nav';
 
@@ -156,19 +158,7 @@ addBreadcrumb(
   ])
 );
 
-const {
-  data: activeCallouts,
-  skeleton,
-  failed,
-  retry,
-} = useLazyQuery(openCalloutsQuery);
+const { openCallouts, archiveTotal, archiveCurrentPage } = useRouteQueries();
 
-const route = useRoute();
-const archiveTotal = useLazyQuery({
-  ...archivedCalloutsQuery(archiveStartParams),
-  select: (page) => page.total,
-});
-const archiveCurrentPage = useLazyQuery(() =>
-  archivedCalloutsQuery(archiveParams(route.query))
-);
+const { data: activeCallouts, skeleton, failed, retry } = openCallouts;
 </script>

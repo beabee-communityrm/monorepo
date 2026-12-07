@@ -46,10 +46,10 @@ import {
 
 import { queryOptions } from '@tanstack/vue-query';
 
-import { routeQuery } from '#lib/route-queries';
+import { defineRouteQueries } from '#lib/define-route-queries';
 import { openCalloutsQuery } from '#shared-queries/callouts';
 import { generalContent } from '#store';
-import type { HomeContributionData, RouteQueries, RouteQuery } from '#type';
+import type { HomeContributionData } from '#type';
 import { client, fetchMyResponses } from '#utils/api';
 
 const latestResponsesQuery = queryOptions({
@@ -106,28 +106,20 @@ const contributionQuery = queryOptions({
 });
 
 /**
- * The queries the home page reads, one per card, so a slow card doesn't hold
- * up the rest.
+ * The home page's queries, one per card, so a slow card doesn't hold up the
+ * rest
  */
-const homeQueries = {
-  openCallouts: openCalloutsQuery,
-  latestResponses: latestResponsesQuery,
-  newsletterGroups: newsletterGroupsQuery,
-  contribution: contributionQuery,
-};
+const { routeQueries, useRouteQueries } = defineRouteQueries(() => ({
+  callouts: openCalloutsQuery,
+  responses: latestResponsesQuery,
+  newsletters: newsletterGroupsQuery,
+  contribution: {
+    ...contributionQuery,
+    enabled: !generalContent.value.hideContribution,
+  },
+}));
 
-/** Starts the queries in `homeQueries`. Leaving one out is a type error. */
-export const routeQueries: RouteQueries = () => {
-  const starts: Record<keyof typeof homeQueries, RouteQuery | undefined> = {
-    openCallouts: routeQuery(homeQueries.openCallouts),
-    latestResponses: routeQuery(homeQueries.latestResponses),
-    newsletterGroups: routeQuery(homeQueries.newsletterGroups),
-    contribution: generalContent.value.hideContribution
-      ? undefined
-      : routeQuery(homeQueries.contribution),
-  };
-  return Object.values(starts).filter((start) => start !== undefined);
-};
+export { routeQueries };
 </script>
 
 <script lang="ts" setup>
@@ -142,20 +134,13 @@ import HomeNewslettersCard from '#components/pages/profile/HomeNewslettersCard.v
 import HomeResponsesCard from '#components/pages/profile/HomeResponsesCard.vue';
 import NoticeContainer from '#components/pages/profile/NoticeContainer.vue';
 import WelcomeCard from '#components/welcome/WelcomeCard.vue';
-import { useLazyQuery } from '#composables/useLazyQuery';
 import { currentUser } from '#store';
 import { addBreadcrumb } from '#store/breadcrumb';
 import { routeIcons, routeLabels } from '#utils/route-nav';
 
 const { t } = useI18n();
 
-const callouts = useLazyQuery(homeQueries.openCallouts);
-const responses = useLazyQuery(homeQueries.latestResponses);
-const newsletters = useLazyQuery(homeQueries.newsletterGroups);
-const contribution = useLazyQuery(() => ({
-  ...homeQueries.contribution,
-  enabled: !generalContent.value.hideContribution,
-}));
+const { callouts, responses, newsletters, contribution } = useRouteQueries();
 
 addBreadcrumb(
   computed(() => [
