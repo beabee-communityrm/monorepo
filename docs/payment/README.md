@@ -204,6 +204,13 @@ provider, stays a manual contributor and loses the manual account.
 
 ## Flows
 
+The sections below describe each flow with beabee as one box. A flow page, such
+as [Joining with a contribution](./flows/join.md), follows one flow through the
+API app, the database, the webhook app and the provider. What a flow page
+states was observed: the flow was run against the provider in test mode, and
+the tables were read after each step. A statement marked "from the code" was
+read from the code and not seen in a run.
+
 ### Switching
 
 A contact switches when what they have in place is replaced by something of

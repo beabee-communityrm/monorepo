@@ -9,19 +9,17 @@ subscription are all created by that one request.
 What a contribution is, and the rules every start follows, are in
 [Contributions and payments](../README.md).
 
-## How this page was checked
-
-Each statement here is one of:
-
-- **Observed.** A join was run against Stripe in test mode, and the rows of
-  every table below were read after each step. Three runs: the first payment
-  succeeds, is declined, and needs authentication.
-- **From the code.** Read from the code, not seen in a run. These are marked.
+Observed in three runs against Stripe in test mode: the first payment succeeds,
+is declined, and needs authentication. A statement marked "from the code" was
+not seen in a run, see [Flows](../README.md#flows).
 
 ## Sequence
 
 The arrows into the database name the table and the fields a step writes. The
-numbers are the requests and events the rest of the page refers to.
+numbers are the requests and events the rest of the page refers to. The events
+of step 5 are the ones beabee handles, in the order Stripe created them.
+`activity_event` appears only where an entry is all an event causes; those
+entries are from the code.
 
 ```mermaid
 sequenceDiagram
@@ -51,21 +49,35 @@ sequenceDiagram
     A->>D: contact_payment_account: customerId, mandateId
     A->>S: create subscription, charged at once
     alt paid, or needs authentication
-        A->>D: contact_contribution: provider, period, monthlyAmount, payFee, subscriptionId
-        A->>D: contact_role: member until period end plus grace period
+        A->>D: contact_contribution: provider, period,<br/>monthlyAmount, payFee, subscriptionId
+        A->>D: contact_role: member until<br/>period end plus grace period
         A->>D: signup_flow: contactId, confirmedAt
         A-->>B: 200, logged in, welcome email sent
-        S->>W: 5. invoice.created
-        W->>D: payment: successful, or pending until authenticated
-        opt paid
-            S->>W: invoice.paid
-            W->>D: contact_role: the same date again
-        end
     else declined
         A->>S: cancel subscription
         A-->>B: 400 payment-failed, not logged in, no welcome email
-        S->>W: 5. invoice.created, invoice.updated
+    end
+    alt paid
+        S->>W: 5. invoice.created
+        W->>D: payment: successful
+        S->>W: invoice.paid
+        W->>D: contact_role: the same date again
+    else needs authentication
+        S->>W: 5. invoice.payment_failed
+        W->>D: activity_event: contact.payment.failed
+        S->>W: invoice.created
+        W->>D: payment: pending
+    else declined
+        S->>W: 5. invoice.payment_failed
+        W->>D: activity_event: contact.payment.failed
+        S->>W: invoice.created
+        W->>D: payment: pending
+        S->>W: invoice.updated
         W->>D: payment: cancelled
+        S->>W: invoice.voided
+        W->>D: activity_event: contact.payment.cancelled
+        S->>W: customer.subscription.updated
+        Note over W: no contact has this subscription,<br/>nothing written
     end
 ```
 
@@ -79,12 +91,13 @@ while the payment is pending. What follows a completed or an abandoned
 authentication is in [Stripe](../stripe.md#starting-a-contribution); neither
 was run for a join.
 
-**Declined.** The writes above the branch have happened, so the contact exists
+**Declined.** The writes above the first branch have happened, so the contact exists
 with a customer and a saved card, an empty contribution and no membership. This
 is the "saved payment method only" state from
 [Contact states](../README.md#contact-states). The link in the email is used
 up: a second click waits ten seconds and answers 500, because `signup_flow`
-stays locked and was never linked to the contact.
+stays locked and was never linked to the contact. The subscription was never
+stored either, which is why the event for its expiry finds no contact.
 
 ## If a step does not finish
 
@@ -97,22 +110,3 @@ stays locked and was never linked to the contact.
 
 Every signup endpoint accepts five requests a minute from one address and
 answers 429 after that.
-
-## Stripe events of a join
-
-In the order Stripe created them. beabee subscribes only to the events it
-handles; a local stack receives all of them.
-
-| Event                                                             | Paid   | Declined   | Needs authentication | What beabee does                                                                                    |
-| ----------------------------------------------------------------- | ------ | ---------- | -------------------- | --------------------------------------------------------------------------------------------------- |
-| `customer.created`, `payment_method.attached`, `customer.updated` | yes    | yes        | yes                  | Not subscribed                                                                                      |
-| `payment_intent.*`, `charge.*`                                    | yes    | yes        | yes                  | Not subscribed                                                                                      |
-| `invoice.payment_failed`                                          | –      | yes        | yes                  | Activity "payment failed"                                                                           |
-| `invoice.payment_action_required`                                 | –      | –          | yes                  | Not subscribed                                                                                      |
-| `invoice.created`                                                 | paid   | open       | open                 | Creates the payment row                                                                             |
-| `invoice.finalized`                                               | yes    | yes        | yes                  | Not subscribed                                                                                      |
-| `invoice.paid`                                                    | yes    | –          | –                    | Membership date, activity "payment successful"                                                      |
-| `customer.subscription.created`                                   | active | incomplete | incomplete           | Not subscribed                                                                                      |
-| `invoice.updated`                                                 | –      | void       | –                    | Payment row becomes cancelled                                                                       |
-| `invoice.voided`                                                  | –      | yes        | –                    | Activity "payment cancelled"                                                                        |
-| `customer.subscription.updated`                                   | –      | expired    | –                    | Looks for a contact with that subscription and finds none, because a declined start never stores it |
