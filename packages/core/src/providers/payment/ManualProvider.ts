@@ -104,20 +104,6 @@ export class ManualProvider extends PaymentProvider {
   }
 
   /**
-   * Store where the contribution is paid from
-   * @param source - Where the payments come from
-   * @param reference - The reference the payments carry
-   */
-  async updatePaymentSource(
-    source: string | undefined,
-    reference: string | undefined
-  ): Promise<void> {
-    this.account.mandateId = source || null;
-    this.account.customerId = reference || null;
-    await this.save();
-  }
-
-  /**
    * Gets current contribution information
    * @returns Where the contribution is paid from, if the contact has a manual
    * account

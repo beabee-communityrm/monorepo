@@ -34,7 +34,6 @@ import EmailService from '#services/EmailService';
 import NewsletterService from '#services/NewsletterService';
 import {
   CompletedPaymentFlow,
-  ManualContributionForm,
   PaymentFlowForm,
   PaymentOutcome,
   PaymentReady,
@@ -144,50 +143,6 @@ class PaymentService {
     ) {
       await NewsletterService.upsertContact(contact);
     }
-  }
-
-  /**
-   * Set or replace a contact's manual contribution. Whatever the contact had
-   * before is released first
-   *
-   * @param contact The contact
-   * @param form The manual contribution
-   */
-  async setManualContribution(
-    contact: Contact,
-    form: ManualContributionForm
-  ): Promise<void> {
-    log.info('Set manual contribution for contact ' + contact.id);
-
-    const contribution = await this.getContribution(contact);
-    const accounts = await this.getAccounts(contact);
-    if (accounts.find((a) => a.method)?.method !== PaymentMethod.Manual) {
-      await this.release(contact, contribution, accounts);
-      await this.setAccountMethod(
-        contact,
-        PaymentProviderName.Manual,
-        PaymentMethod.Manual
-      );
-    }
-
-    const provider = new ManualProvider(
-      contact,
-      contribution,
-      this.newAccount(contact, PaymentProviderName.Manual)
-    );
-    await provider.updatePaymentSource(form.source, form.reference);
-    await this.updateWithProvider(
-      contact,
-      contribution,
-      provider,
-      PaymentProviderName.Manual,
-      {
-        monthlyAmount: form.monthlyAmount,
-        period: form.period,
-        payFee: false,
-        prorate: false,
-      }
-    );
   }
 
   /**

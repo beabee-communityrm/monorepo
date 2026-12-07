@@ -26,7 +26,6 @@ export * from './image-metadata.js';
 export * from './image-service-config.js';
 export * from './legacy-image-service-config.js';
 export * from './login-data.js';
-export * from './manual-contribution-form.js';
 export * from './mc-batch.js';
 export * from './mc-member.js';
 export * from './mc-operation-response.js';

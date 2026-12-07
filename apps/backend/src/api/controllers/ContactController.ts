@@ -22,7 +22,7 @@ import IdpService from '@beabee/core/services/IdpService';
 import NewsletterService from '@beabee/core/services/NewsletterService';
 import PaymentFlowService from '@beabee/core/services/PaymentFlowService';
 import PaymentService from '@beabee/core/services/PaymentService';
-import { AuthInfo, ManualContributionForm } from '@beabee/core/type';
+import { AuthInfo, PaymentFlowFormStartContribution } from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
@@ -149,9 +149,10 @@ export class ContactController {
     }
 
     if (data.contribution) {
-      await PaymentService.setManualContribution(
+      await PaymentService.startPayment(
         contact,
-        this.toManualContributionForm(data.contribution)
+        this.toStartContributionForm(data.contribution),
+        data.contribution.payment
       );
     }
 
@@ -360,9 +361,10 @@ export class ContactController {
         throw new UnauthorizedError();
       }
 
-      await PaymentService.setManualContribution(
+      await PaymentService.startPayment(
         target,
-        this.toManualContributionForm(manual)
+        this.toStartContributionForm(manual),
+        manual.payment
       );
       return await this.getContribution(target);
     }
@@ -534,14 +536,14 @@ export class ContactController {
     await PaymentService.removeContribution(target);
   }
 
-  private toManualContributionForm(
+  private toStartContributionForm(
     data: StartManualContributionDto
-  ): ManualContributionForm {
+  ): PaymentFlowFormStartContribution {
     return {
+      action: 'start-contribution',
       monthlyAmount: getMonthlyAmount(data.amount, data.period),
       period: data.period,
-      ...(data.payment.source && { source: data.payment.source }),
-      ...(data.payment.reference && { reference: data.payment.reference }),
+      payFee: false,
     };
   }
 
