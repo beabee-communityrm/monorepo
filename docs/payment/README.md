@@ -274,28 +274,10 @@ sequenceDiagram
 ```
 
 **Completing the start.** The request is locked to its payment method setup,
-so a second submit does nothing. Then:
-
-```mermaid
-flowchart TD
-    start(["Member returns with a payment method set up"])
-    same{"Saved payment method<br/>of the same kind?"}
-    endOld["What the contact had is released,<br/>see Switching"]
-    save["Account: created at this provider if there is none,<br/>new payment method saved in place of the previous one"]
-    member{"Is the contact<br/>a member?"}
-    now["Subscription created,<br/>charges as soon as the provider can"]
-    later["Subscription created,<br/>first charges on the Renewal Date"]
-    record["Contribution: records the provider, period,<br/>amount, subscription and whether the fee is paid"]
-    grant["Membership: granted or extended"]
-
-    start --> same
-    same -- "no: different kind, or none" --> endOld --> save
-    same -- "yes" --> save
-    save --> member
-    member -- "no" --> now --> record
-    member -- "yes" --> later --> record
-    record --> grant
-```
+so a second submit does nothing. What the completion does depends on what the
+contact has: a saved payment method of the same kind or not, and a membership
+or not. Those paths, and every request, write and event of a start by card,
+are in [Starting a contribution](./flows/start.md).
 
 A member is first charged on the Renewal Date so that time already paid for is
 not paid twice. A contact who was a manual contributor also gets the "manual
