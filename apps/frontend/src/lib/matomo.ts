@@ -63,6 +63,7 @@ export function initMatomo(router: Router): void {
       // `/` only redirects
       to.path === '/' ||
       to.path === from.path ||
+      // Don't track admin pages
       to.path.startsWith('/admin')
     ) {
       return;
