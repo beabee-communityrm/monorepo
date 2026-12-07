@@ -1,10 +1,12 @@
-import { ContributionPeriod, ContributionType } from '@beabee/beabee-common';
+import {
+  ContributionPeriod,
+  ContributionType,
+  getActualAmount,
+} from '@beabee/beabee-common';
 
 import { Column, Entity, JoinColumn, OneToOne, PrimaryColumn } from 'typeorm';
 
 import { PaymentProviderName } from '#type/payment-provider-name';
-import { getContributionDescription } from '#utils/contact';
-import { getActualAmount } from '#utils/payment';
 
 import { type Contact } from './index.js';
 
@@ -54,16 +56,5 @@ export class ContactContribution {
     return this.monthlyAmount === null
       ? null
       : getActualAmount(this.monthlyAmount, this.period!);
-  }
-
-  /**
-   * @deprecated Remove once legacy app no longer uses it
-   */
-  get description(): string {
-    return getContributionDescription(
-      this.type,
-      this.monthlyAmount,
-      this.period
-    );
   }
 }

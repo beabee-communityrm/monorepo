@@ -7,6 +7,8 @@ import {
   UpdateNewsletterContact,
 } from '#type';
 
+import { getContributionDescription } from './contact.js';
+
 /**
  * Convert a contact to a newsletter update object that can be sent to the
  * newsletter provider
@@ -51,7 +53,7 @@ export function convertContactToNlUpdate(
     fields: {
       REFCODE: contact.referralCode || '',
       POLLSCODE: contact.pollsCode || '',
-      C_DESC: contribution.description,
+      C_DESC: getContributionDescription(contribution),
       C_MNTHAMT: contribution.monthlyAmount?.toFixed(2) || '',
       C_PERIOD: contribution.period || '',
     },
