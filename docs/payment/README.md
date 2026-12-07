@@ -244,10 +244,12 @@ completion.
 
 For a contact who is logged in. Joining differs as described at the end.
 
-Every provider splits the start in two: the member first sets up a payment
-method at the provider, then beabee creates the subscription on it. How the
-payment method is set up, and whether the result of the first payment is
-known straight away, is in each provider's document.
+A start has two steps: the member first sets up a payment method at the
+provider, then beabee creates the subscription on it. How the payment method
+is set up, and whether the result of the first payment is known straight away,
+is in each provider's document. Stripe can also start in one step, with a
+token for payment details the browser has collected: see
+[starting a contribution with a token](./stripe.md#starting-a-contribution-with-a-token).
 
 ```mermaid
 sequenceDiagram
@@ -269,15 +271,16 @@ sequenceDiagram
 **How the request says what it is paid with.** There are two request bodies,
 and a body that mixes them is refused:
 
-| Request body                                | Accepted for                                  | Answer                                                         |
-| ------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------- |
-| `payment`, an object that names the method  | GoCardless direct debit, manual               | A redirect URL for GoCardless, the contribution for manual     |
-| `paymentMethod` and `completeUrl`           | Every payment method a provider sets up       | What the browser needs to set up the payment method            |
+| Request body                               | Accepted for                                                               | Answer                                                                |
+| ------------------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `payment`, an object that names the method | GoCardless direct debit, manual, Stripe card, SEPA direct debit and PayPal | A redirect URL for GoCardless, the contribution for manual and Stripe |
+| `paymentMethod` and `completeUrl`          | Every payment method a provider sets up                                    | What the browser needs to set up the payment method                   |
 
 A payment object carries what its method needs:
-`{ "method": "gc_direct-debit", "returnUrl": "…" }` or
-`{ "method": "manual", "source": "…", "reference": "…" }`. A return URL has to
-be on a trusted origin. The same two bodies, without amount and period,
+`{ "method": "gc_direct-debit", "returnUrl": "…" }`,
+`{ "method": "manual", "source": "…", "reference": "…" }` or
+`{ "method": "s_card", "token": "…" }`. A return URL has to be on a trusted
+origin. The same two bodies, without amount and period,
 [change the payment method](#changing-the-payment-method).
 
 A payment that sends the member to the provider is stored with what it is for
@@ -395,7 +398,8 @@ the contribution.** A method of another provider is refused, and so is any
 method for a contact without a contribution: at the request, before anything
 is set up, and again on completion. To change provider the contact starts a
 new contribution. A manual payment object replaces the source and reference of
-a manual contribution without a second step.
+a manual contribution without a second step, and a Stripe payment object
+replaces the payment method without one.
 
 What happens next depends on whether the new payment method is of the same
 kind as the saved one, for example a card replacing a card. The member's pages

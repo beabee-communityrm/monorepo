@@ -5,8 +5,10 @@ are done at Stripe.
 
 ## Account
 
-The account holds the Stripe customer and the saved payment method, which is
-also the customer's default payment method. The payment methods are card, SEPA
+The account holds the Stripe customer and the saved payment method. A
+subscription charges the payment method set on it, which is the saved one. A
+payment method saved with a SetupIntent is also the customer's default payment
+method, one that came with a token is not. The payment methods are card, SEPA
 direct debit, BACS direct debit, PayPal and iDEAL. iDEAL cannot be charged
 again, so a contribution set up with iDEAL is collected through the SEPA
 direct debit that Stripe derives from it.
@@ -22,6 +24,10 @@ be shared with other integrations, so events and listings are matched by
 customer, subscription or payment ID and everything else is ignored.
 
 ## Starting a contribution
+
+A contribution starts in one of two ways: with a SetupIntent, in two requests,
+or [with a token](#starting-a-contribution-with-a-token), in one. This section
+is the first.
 
 The payment method is saved with a SetupIntent, which charges nothing. The
 subscription is created afterwards and takes the first payment, and for a
@@ -77,6 +83,80 @@ keeps Stripe as its provider and keeps its amount.
 amount first, starting on the Renewal Date, which is then changed to the new
 amount. That lets Stripe work out a prorated charge for the difference.
 
+## Starting a contribution with a token
+
+The browser collects the payment details into a confirmation token and sends
+it in a payment object, `{ "method": "s_card", "token": "…" }`. The methods are
+card, SEPA direct debit and PayPal. The subscription is created first and the
+token pays its first invoice, so the payment method is only saved once it has
+been charged or set up.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant BE as beabee
+    participant S as Stripe
+
+    B->>S: create a confirmation token from the payment details
+    B->>BE: POST /contact/me/contribution (amount, period, payment object)
+    BE->>S: retrieve the token
+    Note over BE: token checked and recorded as used
+    BE->>S: create the customer if there is none, copy the billing address
+    BE->>S: create the subscription, incomplete
+    BE->>S: confirm its first payment with the token
+    alt first payment succeeded
+        BE-->>B: the contribution
+    else declined
+        BE->>S: cancel the subscription
+        BE-->>B: 400 payment-failed
+    else needs authentication
+        BE-->>B: 400 payment-requires-action (client secret)
+        B->>S: authenticate the payment
+    end
+    S->>BE: webhook: invoice paid
+    Note over BE: payment stored, membership extended
+```
+
+**The token is checked before anything is written.** It has to be for the
+payment method the request names, save the payment method for later charges,
+and return to a trusted origin if it names a return URL. A token that does not
+fit is a validation error. A token starts one payment only: a second request
+with it, or a token that was already confirmed elsewhere, is answered with
+`payment-failed` and the code `confirmation_token_used`. That also holds for a
+token whose payment was declined.
+
+**What each outcome leaves behind.**
+
+| Outcome              | Contribution           | Account                   | Membership                   |
+| -------------------- | ---------------------- | ------------------------- | ---------------------------- |
+| Payment succeeded    | Automatic, with amount | Customer and saved method | Granted                      |
+| Payment declined     | Unchanged              | Customer, nothing else    | Unchanged                    |
+| Needs authentication | Automatic, with amount | Customer and saved method | Granted                      |
+| Never authenticated  | Automatic, with amount | Customer, method cleared  | Removed after about 23 hours |
+
+The subscription names the payment method types it accepts and saves the
+payment method on itself, so it is the subscription's payment method and not
+the customer's default.
+
+**A member is first charged on the Renewal Date**, so the subscription has no
+first invoice. Stripe prepares a SetupIntent for it instead, which the token
+confirms. If the member never authenticates it, Stripe keeps the subscription
+without a payment method. The nightly `database clean` cancels such a
+subscription a day after its start, clears it and the payment method, and
+sends the "contribution didn't start" email. The membership the contact
+already had stays.
+
+**A contact with a subscription that is not collecting**, one that is
+incomplete or whose membership has run out, gets a new subscription. The
+previous one is cancelled and its payment method detached once the new one is
+stored.
+
+**A member whose subscription pays for the membership** keeps it. The token
+replaces the payment method as described under
+[changing the payment method](#changing-the-payment-method), and the amount
+and period are then changed without charging the difference. If the new
+payment method needs authentication, the amount and period are not changed.
+
 ## Changing the amount or the period
 
 **The difference to pay** is worked out by Stripe for the whole months left in
@@ -118,8 +198,22 @@ attached to the customer and made the default, the customer's address is
 replaced with the billing address entered with it, and the previous payment
 method is detached.
 
-The subscription is not touched: it charges the customer's default payment
-method, so the next renewal goes to the new one.
+The subscription is set to charge the new payment method, so the next renewal
+goes to it.
+
+**With a token** the change is one request, `PUT /contact/:id/payment-method`
+with a payment object. The token is checked as at a start, the customer's
+address is replaced with its billing address, and beabee confirms a
+SetupIntent with it that is marked as a replacement.
+
+| Setup                | Response                                    | Saved payment method                   |
+| -------------------- | ------------------------------------------- | -------------------------------------- |
+| Succeeded            | The contribution                            | The new one, previous one detached     |
+| Declined             | 400 payment-failed                          | Unchanged                              |
+| Needs authentication | 400 payment-requires-action (client secret) | Unchanged until the member has done it |
+
+When the member authenticates, Stripe reports the SetupIntent as succeeded and
+beabee replaces the payment method then. If they never do, nothing changes.
 
 A payment method of a different kind, such as SEPA direct debit in place of a
 card, is a switch as described on the main page. The customer stays the same.
@@ -178,6 +272,10 @@ date is the day the invoice was created.
 Stripe retries a failed renewal on its own schedule. beabee does nothing until
 Stripe cancels the subscription.
 
+A payment that waits for the member's authentication has not failed:
+`invoice.payment_failed` is ignored for it, unless it is a one-time donation,
+which nobody is asked to authenticate.
+
 Refunds made in Stripe are not recorded.
 
 ## Changes made at Stripe
@@ -188,10 +286,15 @@ Refunds made in Stripe are not recorded.
 | `customer.subscription.updated`, never started       | Removes the membership, clears the subscription, sends the "contribution didn't start" email |
 | `customer.subscription.updated`, pending update gone | Applies or clears a pending Next Amount                                                      |
 | `payment_method.detached`                            | Clears the payment method if it is the saved one                                             |
+| `setup_intent.succeeded`, marked as a replacement    | Replaces the saved payment method, if the customer is one of ours                            |
 | `customer.deleted`                                   | Removes the account                                                                          |
 
 Deleting a customer in Stripe also cancels its subscriptions, so the
 contribution is cancelled by the report that follows.
+
+A subscription that never started also clears the saved payment method if it
+was never attached to the customer, which is the case for one that came with a
+token and was not authenticated.
 
 ## Membership dates
 
