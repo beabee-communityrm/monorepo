@@ -74,24 +74,6 @@ import { client } from '#utils/api';
 /** How many archived CrowdNewsrooms a page of the archive shows */
 const archivePageSize = 10;
 
-/** How many CrowdNewsrooms the archive holds */
-const archivedTotalQuery = queryOptions({
-  queryKey: ['callouts', 'archived', 'total'],
-  queryFn: async () => {
-    const archived = await client.callout.list({
-      limit: 1,
-      rules: {
-        condition: 'AND',
-        rules: [
-          { field: 'status', operator: 'equal', value: [ItemStatus.Ended] },
-          { field: 'hidden', operator: 'equal', value: [false] },
-        ],
-      },
-    });
-    return archived.total;
-  },
-});
-
 /** The archive page, search and filter, from the URL */
 const archiveParams = (query: LocationQuery) => ({
   page: Number(query.page) || 0,
@@ -140,9 +122,12 @@ const archivedCalloutsQuery = ({
   });
 };
 
+/** The archive with no search or filter, whose total is the archive's size */
+const archiveStartParams = { page: 0, search: '', answeredOnly: false };
+
 export const routeQueries: RouteQueries = (to) => [
   routeQuery(openCalloutsQuery),
-  routeQuery(archivedTotalQuery),
+  routeQuery(archivedCalloutsQuery(archiveStartParams)),
   routeQuery(archivedCalloutsQuery(archiveParams(to.query))),
 ];
 </script>
@@ -179,7 +164,10 @@ const {
 } = useLazyQuery(openCalloutsQuery);
 
 const route = useRoute();
-const archiveTotal = useLazyQuery(archivedTotalQuery);
+const archiveTotal = useLazyQuery({
+  ...archivedCalloutsQuery(archiveStartParams),
+  select: (page) => page.total,
+});
 const archiveCurrentPage = useLazyQuery(() =>
   archivedCalloutsQuery(archiveParams(route.query))
 );
