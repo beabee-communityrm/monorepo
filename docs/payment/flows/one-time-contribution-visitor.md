@@ -1,15 +1,15 @@
-# Joining with a one-time donation
+# A one-time contribution without an account
 
-A visitor without an account fills in the join form with a one-time donation
+A visitor without an account chooses a one-time contribution on the join form
 and pays by card through Stripe. This page follows that one path through every
 part of beabee it touches. The contact, the Stripe customer and the charge all
 come from the request that follows the card being saved, before the email
 address is confirmed. That is the opposite order to
-[joining with a contribution](./join.md), where nothing exists until the email
-address is confirmed.
+[joining with a recurring contribution](./join.md), where nothing exists until
+the email address is confirmed.
 
-What a one-time donation is, and the rules every donation follows, are in
-[Contributions and payments](../README.md#one-time-donations).
+What a one-time contribution is, and the rules every one follows, are in
+[Contributions and payments](../README.md#one-time-contributions).
 
 A statement marked "from the code" was not seen in a run, see
 [Flows](../README.md#flows).
@@ -39,7 +39,7 @@ sequenceDiagram
     A-->>B: client secret
     Note over B,S: 2. The card is saved at Stripe, nothing is charged
     B->>S: confirm SetupIntent with the card
-    Note over B,S: 3. The donation is charged
+    Note over B,S: 3. The one-time contribution is charged
     B->>A: POST /signup/complete (SetupIntent ID, name)
     A->>D: payment_flow: name
     A->>D: lock signup_flow and payment_flow
@@ -64,7 +64,7 @@ sequenceDiagram
         W->>D: payment: successful
         S->>W: invoice.paid
         W->>D: activity_event: contact.payment.successful
-        Note over W: donation email sent
+        Note over W: one-time contribution email sent
     else declined, or needs authentication
         S->>W: invoice.created
         W->>D: payment: pending
@@ -77,31 +77,32 @@ sequenceDiagram
         S->>W: invoice.marked_uncollectible
         W->>D: activity_event: contact.payment.failed
     end
-    Note over B,S: 5. The donor confirms the email address
-    opt paid, and the donor opens the link in the email
+    Note over B,S: 5. The visitor confirms the email address
+    opt paid, and the visitor opens the link in the email
         B->>A: POST /signup/confirm-email (link from the email)
         A->>D: signup_flow: confirmedAt
         A-->>B: 200, logged in
     end
 ```
 
-**Paid.** The donation is a payment and nothing else: the contact is not a
-member and has no contribution.
+**Paid.** A one-time contribution is a payment and nothing else: the contact
+is not a member and has no recurring contribution.
 
 **Declined, or needs authentication.** There is no authentication step for a
-donation, so both end the same way. The contact exists with a Stripe customer
-and a failed payment, and gets no email, so there is no link to open.
+one-time contribution, so both end the same way. The contact exists with a
+Stripe customer and a failed payment, and gets no email, so there is no link
+to open.
 
 **A second attempt with the same email address** uses the contact and the
 customer the failed attempt left, and adds a second payment. The same holds
-for any contact who already has the email address: the donation is added to
-them, and the name and password entered with the signup are not applied (from
-the code).
+for any contact who already has the email address: the payment is added to
+them, and the name and password entered on the form are not applied (from the
+code).
 
-**The emails depend on the instance.** The account setup email, the donation
-email and the failed-donation email are each sent only if the instance has
-that template (from the code).
+**The emails depend on the instance.** The account setup email, the one-time
+contribution email and the email for a failed one are each sent only if the
+instance has that template (from the code).
 
-**A join that is not finished** leaves `signup_flow`, `payment_flow` and an
+**A flow that is not finished** leaves `signup_flow`, `payment_flow` and an
 unused SetupIntent. `database clean` removes the rows after one and seven days
 (from the code). The SetupIntent stays at Stripe.

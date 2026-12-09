@@ -1,13 +1,14 @@
-# Starting a contribution
+# Starting a recurring contribution
 
-A contact who is logged in and has no contribution starts one and pays by card
+A contact who is logged in and has no recurring contribution starts one and
+pays by card
 through Stripe. This page follows that one path through every part of beabee
 it touches. The start is two requests: one before the card is saved at Stripe,
 and one after it, which creates the customer and the subscription.
 
-[Contributions and payments](../README.md) explains what a contribution is. A
-visitor without an account takes the same steps spread over a signup, see
-[Joining with a contribution](./join.md). How a provider sets up the payment
+[Contributions and payments](../README.md) explains what a recurring
+contribution is. A visitor without an account takes the same steps spread over
+a signup, see [Joining with a recurring contribution](./join.md). How a provider sets up the payment
 method and takes the first payment is in its document:
 [Stripe](../stripe.md#starting-a-contribution),
 [GoCardless](../gocardless.md#starting-a-contribution).

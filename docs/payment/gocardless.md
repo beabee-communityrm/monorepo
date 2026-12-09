@@ -8,7 +8,7 @@ are done at GoCardless.
 The account holds the GoCardless customer and the direct debit mandate, which
 is the saved payment method. Setting up a mandate creates a new customer at
 GoCardless each time, and the account then points at the new one. GoCardless
-takes no one-time donations.
+takes no one-time contributions.
 
 ## Starting a contribution
 
@@ -80,10 +80,10 @@ The mandate and the subscription are both cancelled. The customer stays.
 GoCardless reports a subscription as cancelled when its mandate ends, for
 example because the bank or the member cancelled the direct debit.
 
-## One-time donations
+## One-time contributions
 
-Not taken. A contact whose contribution is collected by GoCardless can donate
-through a provider that takes them.
+Not taken. A contact whose recurring contribution is collected by GoCardless
+can make one through a provider that takes them.
 
 ## Renewals and failed payments
 
