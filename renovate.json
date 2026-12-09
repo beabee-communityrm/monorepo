@@ -30,5 +30,8 @@
       "enabled": false
     }
   ],
-  "dependencyDashboard": true
+  "dependencyDashboard": true,
+  "major": {
+    "dependencyDashboardApproval": true
+  }
 }
