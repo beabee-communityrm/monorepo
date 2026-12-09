@@ -20,11 +20,12 @@ marked "from the code" was not seen in a run, see
 
 ## Sequence
 
-For a contact who is not a member and has no account at Stripe. The arrows
-into the database name the table and the fields a step writes. The numbers are
-the requests and events the rest of the page refers to. The events of step 4
-are the ones beabee handles, in the order Stripe created them. `activity_event`
-appears only where an entry is all an event causes.
+The arrows into the database name the table and the fields a step writes. The
+numbers are the requests and events the rest of the page refers to. Step 3
+branches three times: on whether the contact has an account at Stripe, on
+whether they are a member, and on the outcome of the first payment. The events
+of step 4 are the ones beabee handles, in the order Stripe created them.
+`activity_event` appears only where an entry is all an event causes.
 
 ```mermaid
 sequenceDiagram
@@ -41,18 +42,27 @@ sequenceDiagram
     A->>D: payment_flow
     A-->>B: client secret
     B->>S: 2. confirm SetupIntent with the card
-    Note over S: card saved, nothing charged, no customer yet
+    Note over S: card saved, nothing charged
     B->>A: 3. POST /contact/me/contribution/complete (SetupIntent ID)
     A->>D: lock payment_flow
     A->>S: read SetupIntent and card
-    A->>D: contact_payment_account: provider, method
-    A->>S: create customer, attach card, make it the default
-    A->>D: contact_payment_account: customerId, mandateId
-    A->>S: create subscription, charged at once
-    alt paid, or needs authentication
+    alt no account at Stripe
+        A->>D: contact_payment_account: provider, method
+        A->>S: create customer, attach card, make it the default
+        A->>D: contact_payment_account: customerId, mandateId
+    else a saved card
+        A->>S: attach card, make it the default,<br/>detach the previous card
+        A->>D: contact_payment_account: mandateId
+    end
+    alt not a member
+        A->>S: create subscription, charged at once
+    else a member
+        A->>S: create subscription, first invoice<br/>on the Renewal Date
+    end
+    alt paid, needs authentication, or not charged yet
         A->>D: contact_contribution: provider, period,<br/>monthlyAmount, payFee, subscriptionId
         A->>D: contact_role: member until<br/>period end plus grace period
-        A-->>B: paid: 200, the contribution<br/>needs authentication: 400 payment-requires-action
+        A-->>B: needs authentication: 400 payment-requires-action<br/>otherwise: 200, the contribution
     else declined
         A->>S: cancel subscription
         A-->>B: 400 payment-failed
@@ -78,6 +88,8 @@ sequenceDiagram
         W->>D: activity_event: contact.payment.cancelled
         S->>W: customer.subscription.updated
         Note over W: no contact has this subscription,<br/>nothing written
+    else not charged yet
+        Note over W,S: no event that beabee handles<br/>until the Renewal Date
     end
 ```
 
@@ -91,9 +103,9 @@ contact is a member while the payment is pending. What follows a completed or
 an abandoned authentication is in
 [Stripe](../stripe.md#starting-a-contribution); neither was run.
 
-**Declined.** The writes above the first branch have happened, so the contact
-has a customer and a saved card, no contribution and no membership. This is
-the "saved payment method only" state from
+**Declined.** The card was saved before the subscription was created, so the
+contact has a customer and a saved card, no contribution and no membership.
+This is the "saved payment method only" state from
 [Contact states](../README.md#contact-states). The subscription was never
 stored, which is why the event for its expiry finds no contact.
 
@@ -101,43 +113,14 @@ stored, which is why the event for its expiry finds no contact.
 answers 200 with the contribution as it stands. That is also the answer after
 a declined or an unauthenticated first submit.
 
-## Other starting points
-
-What step 3 does depends on what the contact has when they start:
-
-```mermaid
-flowchart TD
-    start(["Member returns with a payment method set up"])
-    same{"Saved payment method<br/>of the same kind?"}
-    endOld["What the contact had is released,<br/>see Switching"]
-    save["Account: created at this provider if there is none,<br/>new payment method saved in place of the previous one"]
-    member{"Is the contact<br/>a member?"}
-    now["Subscription created,<br/>charges as soon as the provider can"]
-    later["Subscription created,<br/>first charges on the Renewal Date"]
-    record["Contribution: records the provider, period,<br/>amount, subscription and whether the fee is paid"]
-    grant["Membership: granted or extended"]
-
-    start --> same
-    same -- "no: different kind, or none" --> endOld --> save
-    same -- "yes" --> save
-    save --> member
-    member -- "no" --> now --> record
-    member -- "yes" --> later --> record
-    record --> grant
-```
-
 **A saved card**, for example after a declined start. Step 3 creates no
-customer. It attaches the new card to the existing one, makes it the default
-and detaches the previous card, and `contact_payment_account` gets the new
-`mandateId`. The rest is as in the diagram.
+customer, and the new card takes the place of the previous one.
 
 **A member**, for example a contact who cancelled and starts again before the
 membership runs out. The subscription is created without a charge and its
 first invoice is due on the Renewal Date, so that time already paid for is not
-paid twice. Step 3 writes `subscriptionId` and
-clears `cancelledAt` on `contact_contribution`; `contact_role` keeps its date.
-Stripe sends no event that beabee handles, so there is no payment row until
-the Renewal Date.
+paid twice. Step 3 also clears `cancelledAt` on `contact_contribution`, and
+`contact_role` keeps its date. There is no payment row until the Renewal Date.
 
 **A saved payment method of another kind** is released first, see
 [Switching](../README.md#switching). A manual contributor is such a contact,
