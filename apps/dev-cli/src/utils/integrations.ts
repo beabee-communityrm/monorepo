@@ -1,15 +1,17 @@
 import type { Integration } from '../types/index.ts';
 
 export const INTEGRATIONS: Record<string, Integration> = {
-  maptiler: { prefix: 'BEABEE_MAPTILER_' },
-  captchafox: { prefix: 'BEABEE_CAPTCHAFOX_' },
+  maptiler: { required: ['BEABEE_MAPTILER_KEY'] },
+  captchafox: {
+    required: ['BEABEE_CAPTCHAFOX_KEY', 'BEABEE_CAPTCHAFOX_SECRET'],
+  },
   gocardless: {
-    prefix: 'BEABEE_GOCARDLESS_',
+    required: ['BEABEE_GOCARDLESS_ACCESSTOKEN'],
     set: { BEABEE_GOCARDLESS_SANDBOX: 'true' },
     paymentMethods: ['gc_direct-debit'],
   },
   sendgrid: {
-    prefix: 'BEABEE_EMAIL_',
+    required: ['BEABEE_EMAIL_SETTINGS_APIKEY'],
     // Test mode validates every email without delivering it
     set: {
       BEABEE_EMAIL_PROVIDER: 'sendgrid',

@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
-import type { Stack } from '../types/index.ts';
+import type { LocalSettings, Stack } from '../types/index.ts';
 import { INTEGRATIONS } from './integrations.ts';
 import { configDir } from './stack.ts';
 
@@ -55,44 +55,70 @@ export async function readStackEnv(
 }
 
 /**
+ * Read `env.local`: settings for every stack, then a `[name]` section per
+ * integration, so integrations sharing a key such as an API key can each
+ * keep their own value
+ */
+async function readLocalFile(): Promise<LocalSettings> {
+  if (!existsSync(localFile)) return { shared: {}, sections: {} };
+  const lines: Record<string, string[]> = { '': [] };
+  let section = '';
+  for (const line of (await readFile(localFile, 'utf8')).split('\n')) {
+    const name = line.match(/^\[(.+)\]\s*$/)?.[1];
+    if (name === undefined) {
+      lines[section].push(line);
+    } else if (Object.hasOwn(INTEGRATIONS, name)) {
+      section = name;
+      lines[section] ??= [];
+    } else {
+      throw new Error(
+        `Unknown integration [${name}] in ${localFile}. Available: ${Object.keys(INTEGRATIONS).join(', ')}`
+      );
+    }
+  }
+  const { '': shared, ...sections } = lines;
+  return {
+    shared: parseEnv(shared.join('\n')),
+    sections: Object.fromEntries(
+      Object.entries(sections).map(([name, part]) => [
+        name,
+        parseEnv(part.join('\n')),
+      ])
+    ),
+  };
+}
+
+/**
  * Write the checkout's `.env`: `.env.example`, overridden by the developer's
- * `env.local`, overridden by the stack's own settings. The settings of
- * integrations that aren't enabled stay at `.env.example`'s local defaults
+ * `env.local` with the sections of the enabled integrations, overridden by
+ * the stack's own settings
  */
 export async function writeStackEnv(
   stack: Stack,
   integrations: string[]
 ): Promise<void> {
-  const local = existsSync(localFile)
-    ? parseEnv(await readFile(localFile, 'utf8'))
-    : {};
-  const localKeys = Object.keys(local);
+  const { shared, sections } = await readLocalFile();
   for (const name of integrations) {
-    const { prefix } = INTEGRATIONS[name];
-    if (!localKeys.some((key) => key.startsWith(prefix))) {
-      throw new Error(`${name} needs its ${prefix}* settings in ${localFile}`);
+    const missing = INTEGRATIONS[name].required.filter(
+      (key) => !sections[name]?.[key]
+    );
+    if (missing.length) {
+      throw new Error(
+        `${name} needs ${missing.join(', ')} in the [${name}] section of ${localFile}`
+      );
     }
   }
-  const disabledPrefixes = Object.entries(INTEGRATIONS)
-    .filter(([name]) => !integrations.includes(name))
-    .map(([, { prefix }]) => prefix);
 
   const values = new Map<string, string>();
-  for (const [key, value] of Object.entries(local)) {
-    if (
-      value !== undefined &&
-      !disabledPrefixes.some((prefix) => key.startsWith(prefix))
-    ) {
-      values.set(key, value);
+  for (const settings of [
+    shared,
+    ...integrations.map((name) => sections[name] ?? {}),
+    ...integrations.map((name) => INTEGRATIONS[name].set ?? {}),
+    getStackValues(stack),
+  ]) {
+    for (const [key, value] of Object.entries(settings)) {
+      if (value !== undefined) values.set(key, value);
     }
-  }
-  for (const name of integrations) {
-    for (const [key, value] of Object.entries(INTEGRATIONS[name].set ?? {})) {
-      values.set(key, value);
-    }
-  }
-  for (const [key, value] of Object.entries(getStackValues(stack))) {
-    values.set(key, value);
   }
   values.set('STACK_INTEGRATIONS', integrations.join(','));
 
