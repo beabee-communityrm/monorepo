@@ -5,13 +5,15 @@
   "private": true,
   "type": "module",
   "main": "src/index.ts",
-  "bin": "./bin/dev-cli.js",
+  "bin": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "start": "./src/index.ts",
-    "check": "tsc --noEmit --project tsconfig.json",
+    "check": "yarn check:tsc && yarn check:prettier",
+    "check:tsc": "tsc --noEmit --project tsconfig.json",
+    "check:prettier": "prettier -c .",
     "format": "prettier --write .",
     "generate:index": "yarn start generate-index -p ./src/types ./src/actions ./src/commands --extension ts"
   },

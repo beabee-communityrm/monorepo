@@ -3,23 +3,23 @@ import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 import { generateIndex } from '../actions/index.ts';
 import type { GenerateIndexArgs } from '../types/index.ts';
 
-export const generateIndexCommand: CommandModule = {
+export const generateIndexCommand: CommandModule<object, GenerateIndexArgs> = {
   command: 'generate-index',
   describe: 'Generate index.ts files for specified directories',
   builder: (yargs) => {
     return yargs
       .option('paths', {
         alias: 'p',
-        type: 'array',
+        type: 'string',
+        array: true,
         describe: 'Directories where index files should be generated',
         demandOption: true,
       })
       .option('extension', {
         alias: 'ext',
-        type: 'string',
         describe: 'File extension to use for imports',
-        choices: ['js', 'ts', 'none'],
-        default: 'js',
+        choices: ['js', 'ts', 'none'] as const,
+        default: 'js' as const,
       })
       .option('baseDir', {
         alias: 'b',
@@ -36,15 +36,5 @@ export const generateIndexCommand: CommandModule = {
         'Generate index files using .ts extensions'
       );
   },
-  handler: (argv: any) => {
-    // Cast to ensure string array for paths
-    const args: GenerateIndexArgs = {
-      paths: (argv.paths as string[]).filter(
-        (p): p is string => typeof p === 'string'
-      ),
-      extension: argv.extension as 'js' | 'ts' | 'none',
-      baseDir: argv.baseDir as string,
-    };
-    return generateIndex(args);
-  },
+  handler: (argv: ArgumentsCamelCase<GenerateIndexArgs>) => generateIndex(argv),
 };

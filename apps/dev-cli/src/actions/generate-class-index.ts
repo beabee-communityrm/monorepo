@@ -16,8 +16,14 @@ const HEADER =
 export const generateClassIndex = async (
   argv: GenerateClassIndexArgs
 ): Promise<void> => {
-  const { srcDir, outFile, exportName, classNameStrategy, baseDir, check } =
-    argv;
+  const {
+    src: srcDir,
+    out: outFile,
+    exportName,
+    classNameStrategy,
+    baseDir,
+    check,
+  } = argv;
 
   const srcAbs = resolve(baseDir, srcDir);
   const outAbs = resolve(baseDir, outFile);

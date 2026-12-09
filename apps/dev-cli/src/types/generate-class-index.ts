@@ -1,8 +1,8 @@
 export interface GenerateClassIndexArgs {
   /** Directory containing the .ts files to scan (relative to baseDir) */
-  srcDir: string;
+  src: string;
   /** Output file path (relative to baseDir) */
-  outFile: string;
+  out: string;
   /** Name of the exported array constant, e.g. 'entities' or 'migrations' */
   exportName: string;
   /**
