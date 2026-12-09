@@ -6,8 +6,10 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '@beabee/beabee-common';
-import { ContactPaymentAccount } from '@beabee/core/models';
-import { PaymentProviderName } from '@beabee/core/type';
+import {
+  ContactPaymentAccount,
+  PaymentProviderName,
+} from '@beabee/test-utils/database';
 
 import { describe, expect, it } from 'vitest';
 

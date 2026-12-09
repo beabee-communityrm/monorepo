@@ -11,8 +11,8 @@ import { BeabeeClient, ContactContributionClient } from '@beabee/client';
 import {
   ContactContribution,
   ContactPaymentAccount,
-} from '@beabee/core/models';
-import { PaymentProviderName } from '@beabee/core/type';
+  PaymentProviderName,
+} from '@beabee/test-utils/database';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { randomUUID } from 'crypto';

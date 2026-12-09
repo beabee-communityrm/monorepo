@@ -748,7 +748,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@beabee/core@workspace:*, @beabee/core@workspace:^, @beabee/core@workspace:packages/core":
+"@beabee/core@workspace:^, @beabee/core@workspace:packages/core":
   version: 0.0.0-use.local
   resolution: "@beabee/core@workspace:packages/core"
   dependencies:
@@ -830,7 +830,6 @@ __metadata:
   resolution: "@beabee/e2e-api-tests@workspace:apps/e2e-api-tests"
   dependencies:
     "@beabee/client": "workspace:*"
-    "@beabee/core": "workspace:*"
     "@beabee/prettier-config": "workspace:^"
     "@beabee/test-utils": "workspace:*"
     "@beabee/tsconfig": "workspace:^"

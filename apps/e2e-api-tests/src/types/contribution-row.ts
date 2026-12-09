@@ -1,7 +1,7 @@
 import type {
   ContactContribution,
   ContactPaymentAccount,
-} from '@beabee/core/models';
+} from '@beabee/test-utils/database';
 
 /**
  * A contact's contribution, with the method, customer and mandate of their
