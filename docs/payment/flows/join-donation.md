@@ -19,7 +19,7 @@ was not seen in a run, see [Flows](../README.md#flows).
 ## Sequence
 
 The arrows into the database name the table and the fields a step writes. The
-numbers are the requests and events the rest of the page refers to. The events
+numbered lines are the steps the rest of the page refers to. The events
 of step 4 are the ones beabee handles, in the order Stripe created them; an
 `invoice.updated` that changes nothing is left out. `activity_event` appears
 only where an entry is all an event causes.
@@ -34,13 +34,15 @@ sequenceDiagram
     end
     participant S as Stripe
 
-    B->>A: 1. POST /signup (email, amount, payment method)
+    Note over B,S: 1. The visitor submits the join form
+    B->>A: POST /signup (email, amount, payment method)
     A->>S: create SetupIntent
     A->>D: payment_flow, signup_flow
     A-->>B: client secret
-    B->>S: 2. confirm SetupIntent with the card
-    Note over S: card saved, nothing charged, no customer yet
-    B->>A: 3. POST /signup/complete (SetupIntent ID, name)
+    Note over B,S: 2. The card is saved at Stripe, nothing is charged
+    B->>S: confirm SetupIntent with the card
+    Note over B,S: 3. The donation is charged
+    B->>A: POST /signup/complete (SetupIntent ID, name)
     A->>D: payment_flow: name
     A->>D: lock signup_flow and payment_flow
     A->>S: read SetupIntent and card
@@ -55,8 +57,9 @@ sequenceDiagram
     else declined, or needs authentication
         A-->>B: 400 payment-failed, no email
     end
+    Note over B,S: 4. Stripe reports the payment
     alt paid
-        S->>W: 4. invoice.created
+        S->>W: invoice.created
         W->>D: payment: pending
         S->>W: invoice.updated
         W->>S: detach card from customer
@@ -65,7 +68,7 @@ sequenceDiagram
         W->>D: activity_event: contact.payment.successful
         Note over W: donation email sent
     else declined, or needs authentication
-        S->>W: 4. invoice.created
+        S->>W: invoice.created
         W->>D: payment: pending
         S->>W: invoice.payment_failed
         W->>D: activity_event: contact.payment.failed
@@ -76,8 +79,9 @@ sequenceDiagram
         S->>W: invoice.marked_uncollectible
         W->>D: activity_event: contact.payment.failed
     end
+    Note over B,S: 5. The donor confirms the email address
     opt paid, and the donor opens the link in the email
-        B->>A: 5. POST /signup/confirm-email (link from the email)
+        B->>A: POST /signup/confirm-email (link from the email)
         A->>D: signup_flow: confirmedAt
         A-->>B: 200, logged in
     end

@@ -17,7 +17,7 @@ not seen in a run, see [Flows](../README.md#flows).
 ## Sequence
 
 The arrows into the database name the table and the fields a step writes. The
-numbers are the requests and events the rest of the page refers to. The events
+numbered lines are the steps the rest of the page refers to. The events
 of step 5 are the ones beabee handles, in the order Stripe created them.
 `activity_event` appears only where an entry is all an event causes.
 
@@ -31,16 +31,19 @@ sequenceDiagram
     end
     participant S as Stripe
 
-    B->>A: 1. POST /signup (email, amount, period, payment method)
+    Note over B,S: 1. The visitor submits the join form
+    B->>A: POST /signup (email, amount, period, payment method)
     A->>S: create SetupIntent
     A->>D: payment_flow, signup_flow
     A-->>B: client secret
-    B->>S: 2. confirm SetupIntent with the card
-    Note over S: card saved, nothing charged, no customer yet
-    B->>A: 3. POST /signup/complete (SetupIntent ID, name)
+    Note over B,S: 2. The card is saved at Stripe, nothing is charged
+    B->>S: confirm SetupIntent with the card
+    Note over B,S: 3. The confirmation email is requested
+    B->>A: POST /signup/complete (SetupIntent ID, name)
     A->>D: payment_flow: name
     A-->>B: 204, confirmation email sent
-    B->>A: 4. POST /signup/confirm-email (link from the email)
+    Note over B,S: 4. The visitor confirms the email address
+    B->>A: POST /signup/confirm-email (link from the email)
     A->>D: lock signup_flow and payment_flow
     A->>S: read SetupIntent and card
     A->>D: contact, empty contact_contribution
@@ -57,18 +60,19 @@ sequenceDiagram
         A->>S: cancel subscription
         A-->>B: 400 payment-failed, not logged in, no welcome email
     end
+    Note over B,S: 5. Stripe reports the first payment
     alt paid
-        S->>W: 5. invoice.created
+        S->>W: invoice.created
         W->>D: payment: successful
         S->>W: invoice.paid
         W->>D: contact_role: the same date again
     else needs authentication
-        S->>W: 5. invoice.payment_failed
+        S->>W: invoice.payment_failed
         W->>D: activity_event: contact.payment.failed
         S->>W: invoice.created
         W->>D: payment: pending
     else declined
-        S->>W: 5. invoice.payment_failed
+        S->>W: invoice.payment_failed
         W->>D: activity_event: contact.payment.failed
         S->>W: invoice.created
         W->>D: payment: pending
