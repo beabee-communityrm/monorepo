@@ -114,11 +114,11 @@ submit.
 for is not paid twice.
 
 **A saved payment method of another kind** is released first, see
-[Switching](../README.md#switching). A manual contributor is such a contact,
-and also gets the "manual to automatic" email. One who is a member first gets
-a subscription on the previous amount, starting on the Renewal Date, which is
-then changed to the new amount, so that Stripe can work out the difference to
-pay (all from the code).
+[Switching to another kind of payment method](./switch-payment-method.md). A
+manual contributor is such a contact, and also gets the "manual to automatic"
+email. One who is a member first gets a subscription on the previous amount,
+starting on the Renewal Date, which is then changed to the new amount, so that
+Stripe can work out the difference to pay (all from the code).
 
 **A start that is not finished** leaves `payment_flow` and an unused
 SetupIntent. `database clean` removes the row after seven days (from the

@@ -79,8 +79,9 @@ then used.
 **A second submit of step 3** changes nothing and answers 200.
 
 **Another kind of payment method**, for example direct debit in place of a
-card, is a switch, see [Switching](../README.md#switching). It is refused at
-step 1 while a subscription pays for a membership.
+card, is a switch, see
+[Switching to another kind of payment method](./switch-payment-method.md). It
+is refused at step 1 while a subscription pays for a membership.
 
 **A change that is not finished** leaves `payment_flow` and an unused
 SetupIntent. `database clean` removes the row after seven days (from the

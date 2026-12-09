@@ -87,7 +87,8 @@ how the contact is charged. The role decides:
   membership is active, and cancelled and replaced when it is not.
 - **Annual to monthly.** Refused while the membership is active.
 - **Switching.** Refused while the membership is active and a subscription
-  is running, see [Switching](#switching).
+  is running, see
+  [Switching to another kind of payment method](./flows/switch-payment-method.md).
 - **Manual to automatic.** With an active membership the new subscription
   starts on the previous amount, so the change can be prorated.
 - **Joining.** A signup with a contribution is refused for a contact whose
@@ -180,7 +181,8 @@ provider, stays a manual contributor and loses the manual account.
   it to a payment provider gets an email.
 - **A subscription that pays for a membership is never cancelled as a side
   effect.** Only cancelling ends it. Anything else that would replace it is
-  refused, see [Switching](#switching).
+  refused, see
+  [Switching to another kind of payment method](./flows/switch-payment-method.md).
 - **`PaymentService` owns contributions and accounts.** A request changes
   them only through it and the provider classes it calls. Other code reads a
   contact's contribution by asking `PaymentService`, which returns it as a
@@ -221,53 +223,10 @@ marked "from the code" was read from the code and not seen in a run.
 - [Starting a recurring contribution](./flows/start-contribution.md)
 - [Changing the amount or the period](./flows/update-contribution.md)
 - [Changing the payment method](./flows/update-payment-method.md)
+- [Switching to another kind of payment method](./flows/switch-payment-method.md)
 - [Cancelling a recurring contribution](./flows/cancel-contribution.md)
 
 The sections below describe the other flows with beabee as one box.
-
-### Switching
-
-A contact switches when what they have in place is replaced by something of
-another kind. Three requests can do that:
-
-- a start, or a change of payment method, with a different kind of payment
-  method than the saved one, for example direct debit in place of a card
-- an admin setting a manual contribution
-- an admin removing the contribution
-
-All three first release what the contact had:
-
-```mermaid
-flowchart TD
-    start(["Request that switches"])
-    collecting{"Subscription running and<br/>membership active?"}
-    refused(["Refused: the contribution<br/>has to be cancelled first"])
-    providers["The provider that collects the contribution and the one<br/>that holds the payment method remove what they hold:<br/>subscription, payment method, manual account"]
-    contribution["Contribution: subscription, fee choice,<br/>Next Amount and cancellation cleared"]
-    done(["The request goes on"])
-
-    start --> collecting
-    collecting -- "yes" --> refused
-    collecting -- "no" --> providers --> contribution --> done
-```
-
-**A subscription whose membership has run out is failing.** It collects
-nothing that keeps the contact a member, so the switch cancels it. No email is
-sent for that cancellation.
-
-**The refusal comes before anything is set up.** A start or a change of
-payment method is refused at its first request, and checked again on
-completion.
-
-**Accounts at payment providers stay**, without their payment method.
-
-**A change of payment method to a different kind creates no subscription.**
-The contribution keeps its amount and period and its provider becomes the new
-one, and the new payment method is saved at its provider. A member with a
-running subscription cannot switch, so this is for a contributor who had
-cancelled or whose membership has run out. Afterwards the contact shows as an
-automatic contributor with their amount, but nothing is collected until they
-change the amount or period, or start again.
 
 ### One-time contributions
 
@@ -385,7 +344,9 @@ be offered on the join form.
 - **The membership is the admin's job.** They set its dates on the role;
   nothing extends or ends it for a manual contributor.
 - **Setting and removing are switches.** They release what the contact had,
-  see [Switching](#switching): a subscription that pays for a membership has
+  see
+  [Switching to another kind of payment method](./flows/switch-payment-method.md):
+  a subscription that pays for a membership has
   to be cancelled first, and a saved payment method is removed at its
   provider.
 - **The member cannot change a manual contribution.** Their change request is
