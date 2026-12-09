@@ -11,7 +11,7 @@ import { api, testUser } from '@beabee/test-utils/test-data';
 import { Secret, TOTP } from 'otpauth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { getDataSource } from '#utils/database.ts';
+import { db } from '#utils/database.ts';
 import { waitForLinkId } from '#utils/mail.ts';
 
 const password = 'testPassword123!';
@@ -204,9 +204,7 @@ describe('Contact API', () => {
     }
 
     async function grantSuperadmin(contactId: string): Promise<void> {
-      await (
-        await getDataSource()
-      )
+      await db
         .getRepository(ContactRole)
         .save({ contactId, type: 'superadmin' });
     }
