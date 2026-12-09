@@ -8,6 +8,11 @@ import {
   type Serial,
 } from '@beabee/beabee-common';
 import { BeabeeClient, ContactContributionClient } from '@beabee/client';
+import {
+  ContactContribution,
+  ContactPaymentAccount,
+} from '@beabee/core/models';
+import { PaymentProviderName } from '@beabee/core/type';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { randomUUID } from 'crypto';
@@ -20,7 +25,7 @@ import type {
   ContributionRow,
 } from '#types/index.ts';
 
-import { query } from './db.ts';
+import { getDataSource } from './database.ts';
 import {
   advanceTestClockToNow,
   confirmSepaSetupIntent,
@@ -72,12 +77,14 @@ export async function useClockCustomer(
   contactId: string,
   customerId: string
 ): Promise<void> {
-  await query(
-    `INSERT INTO contact_payment_account ("contactId", provider, "customerId")
-     VALUES ($1, 'stripe', $2)
-     ON CONFLICT ("contactId", provider) DO UPDATE SET "customerId" = $2`,
-    [contactId, customerId]
-  );
+  await (
+    await getDataSource()
+  )
+    .getRepository(ContactPaymentAccount)
+    .upsert({ contactId, provider: PaymentProviderName.Stripe, customerId }, [
+      'contactId',
+      'provider',
+    ]);
 }
 
 async function startFlow(
@@ -198,15 +205,18 @@ export async function completePaymentMethodUpdate(
 export async function getContributionRow(
   contactId: string
 ): Promise<ContributionRow> {
-  const [row] = await query<ContributionRow>(
-    `SELECT cc.*, cpa."customerId", cpa."mandateId", cpa.method
-     FROM contact_contribution cc
-     LEFT JOIN contact_payment_account cpa
-       ON cpa."contactId" = cc."contactId" AND cpa.provider = 'stripe'
-     WHERE cc."contactId" = $1`,
-    [contactId]
-  );
-  return row;
+  const dataSource = await getDataSource();
+  const contribution = await dataSource
+    .getRepository(ContactContribution)
+    .findOneByOrFail({ contactId });
+  const account = await dataSource
+    .getRepository(ContactPaymentAccount)
+    .findOneBy({ contactId, provider: PaymentProviderName.Stripe });
+  return Object.assign(contribution, {
+    method: account?.method ?? null,
+    customerId: account?.customerId ?? null,
+    mandateId: account?.mandateId ?? null,
+  });
 }
 
 /** Wait until the contact's payments, oldest first, have the given statuses */
