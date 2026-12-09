@@ -1,6 +1,8 @@
 import type { QueryKey } from '@tanstack/vue-query';
 import type { RouteLocationNormalized } from 'vue-router';
 
+import type { LazyQuery } from './lazy-query';
+
 /** A query a page starts on each visit, before the page shows */
 export interface RouteQuery {
   queryKey: QueryKey;
@@ -12,5 +14,30 @@ export interface RouteQuery {
   prefetch: () => Promise<void>;
 }
 
-/** The queries a page starts on each visit, exported as `routeQueries` */
+/**
+ * The queries a page starts on each visit, exported as `routeQueries`. The
+ * page passes them to its components as props.
+ */
 export type RouteQueries = (to: RouteLocationNormalized) => RouteQuery[];
+
+/**
+ * A query for `defineRouteQueries`, from `queryOptions()`. `enabled: false`
+ * leaves it out, and a `select` picks out the part the page reads.
+ */
+export interface RouteQueryOptions {
+  queryKey: QueryKey;
+  enabled?: unknown;
+}
+
+/** What a page reads from one of its route queries, from `queryOptions()`:
+ * its `select`'s result, or else what its query function returns */
+type RouteQueryData<TOptions> = TOptions extends {
+  select?: (data: never) => infer TData;
+}
+  ? TData
+  : never;
+
+/** A page's route queries, as `<script setup>` reads them */
+export type RouteQueryReads<TQueries> = {
+  [K in keyof TQueries]: LazyQuery<RouteQueryData<TQueries[K]>>;
+};

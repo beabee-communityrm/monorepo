@@ -24,21 +24,19 @@ import type { LazyQuery } from '#type/lazy-query';
  * if it fails again.
  *
  * @param options The query, from `queryOptions()`, or a getter for one whose
- *   key changes
+ *   key changes. A `select` picks out the part the block reads.
  */
-export function useLazyQuery<TQueryFnData, TQueryKey extends QueryKey>(
+export function useLazyQuery<
+  TQueryFnData,
+  TQueryKey extends QueryKey,
+  TData = TQueryFnData,
+>(
   options: MaybeRefOrGetter<
-    UseQueryOptions<
-      TQueryFnData,
-      Error,
-      TQueryFnData,
-      TQueryFnData,
-      TQueryKey
-    > & {
+    UseQueryOptions<TQueryFnData, Error, TData, TQueryFnData, TQueryKey> & {
       queryKey: TQueryKey;
     }
   >
-): LazyQuery<TQueryFnData> {
+): LazyQuery<TData> {
   // A route query the page started counts from when the page's loads did.
   // One the block starts itself counts from now.
   const startedAt =
