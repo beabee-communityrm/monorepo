@@ -25,4 +25,6 @@ export interface Stack extends StackLocation {
 export interface StackUpArgs {
   /** Remove the stack's volumes first */
   fresh: boolean;
+  /** Integrations to enable, e.g. `maptiler,sendgrid`; the last run's if not given */
+  integrations?: string;
 }

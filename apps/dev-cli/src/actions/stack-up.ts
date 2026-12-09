@@ -1,5 +1,6 @@
 import type { StackUpArgs } from '../types/index.ts';
 import { readStackEnv, writeStackEnv } from '../utils/env.ts';
+import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
 import { compose } from '../utils/run.ts';
 import {
   findFreePorts,
@@ -10,14 +11,18 @@ import {
 const ADMIN_PASSWORD = 'beabee-admin';
 
 /** Bring the checkout's stack up, with its data from earlier runs */
-export async function stackUp({ fresh }: StackUpArgs): Promise<void> {
+export async function stackUp({
+  fresh,
+  integrations: list,
+}: StackUpArgs): Promise<void> {
   const location = getStackLocation();
   const env = await readStackEnv(location.root);
   const ports = env?.ROUTER_PORT
     ? getBlockPorts(Number(env.ROUTER_PORT))
     : await findFreePorts();
   const stack = { ...location, ports };
-  await writeStackEnv(stack);
+  const integrations = parseIntegrations(list ?? env?.STACK_INTEGRATIONS ?? '');
+  await writeStackEnv(stack, integrations);
 
   if (fresh) {
     await compose(stack, 'down', '--volumes');
@@ -40,6 +45,19 @@ export async function stackUp({ fresh }: StackUpArgs): Promise<void> {
     `--password=${ADMIN_PASSWORD}`,
     '--yes'
   );
+  // Sets the join form's payment methods to the enabled integrations' only
+  await compose(
+    stack,
+    'run',
+    '--rm',
+    'api_app',
+    'yarn',
+    'backend-cli',
+    'setup',
+    'payment-methods',
+    '--paymentMethods',
+    ...integrations.flatMap((name) => INTEGRATIONS[name].paymentMethods ?? [])
+  );
 
   const host = `http://${stack.name}.localhost`;
   console.log(`
@@ -47,6 +65,7 @@ Stack ${stack.name} is up
 
   App:         ${host}:${ports.ROUTER_PORT} (new frontend: ${host}:${ports.ROUTER_PORT}/?frontend=new)
   Superadmin:  ${adminEmail} / ${ADMIN_PASSWORD}
+  Integrations: ${integrations.join(', ') || 'none'}
   Emails:      ${host}:${ports.MAIL_PORT}/index.html
   Database:    postgres://membership_system:membership_system@localhost:${ports.DB_PORT}/membership_system
   MinIO:       ${host}:${ports.BEABEE_MINIO_PORT_CONSOLE}

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
 import type { Stack } from '../types/index.ts';
+import { INTEGRATIONS } from './integrations.ts';
 import { configDir } from './stack.ts';
 
 const localFile = join(configDir, 'env.local');
@@ -55,19 +56,45 @@ export async function readStackEnv(
 
 /**
  * Write the checkout's `.env`: `.env.example`, overridden by the developer's
- * `env.local`, overridden by the stack's own settings
+ * `env.local`, overridden by the stack's own settings. The settings of
+ * integrations that aren't enabled stay at `.env.example`'s local defaults
  */
-export async function writeStackEnv(stack: Stack): Promise<void> {
+export async function writeStackEnv(
+  stack: Stack,
+  integrations: string[]
+): Promise<void> {
   const local = existsSync(localFile)
     ? parseEnv(await readFile(localFile, 'utf8'))
     : {};
+  const localKeys = Object.keys(local);
+  for (const name of integrations) {
+    const { prefix } = INTEGRATIONS[name];
+    if (!localKeys.some((key) => key.startsWith(prefix))) {
+      throw new Error(`${name} needs its ${prefix}* settings in ${localFile}`);
+    }
+  }
+  const disabledPrefixes = Object.entries(INTEGRATIONS)
+    .filter(([name]) => !integrations.includes(name))
+    .map(([, { prefix }]) => prefix);
+
   const values = new Map<string, string>();
   for (const [key, value] of Object.entries(local)) {
-    if (value !== undefined) values.set(key, value);
+    if (
+      value !== undefined &&
+      !disabledPrefixes.some((prefix) => key.startsWith(prefix))
+    ) {
+      values.set(key, value);
+    }
+  }
+  for (const name of integrations) {
+    for (const [key, value] of Object.entries(INTEGRATIONS[name].set ?? {})) {
+      values.set(key, value);
+    }
   }
   for (const [key, value] of Object.entries(getStackValues(stack))) {
     values.set(key, value);
   }
+  values.set('STACK_INTEGRATIONS', integrations.join(','));
 
   const example = await readFile(join(stack.root, '.env.example'), 'utf8');
   const lines = example.split('\n').map((line) => {
@@ -85,6 +112,6 @@ export async function writeStackEnv(stack: Stack): Promise<void> {
     join(stack.root, '.env'),
     `${MARKER} on every run: put your own settings in ${localFile}\n` +
       lines.join('\n') +
-      (rest.length ? `\n# From env.local\n${rest.join('\n')}\n` : '')
+      (rest.length ? `\n# Not in .env.example\n${rest.join('\n')}\n` : '')
   );
 }
