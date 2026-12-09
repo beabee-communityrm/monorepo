@@ -33,31 +33,20 @@ When adding or updating environment variables:
 
 The project uses two main environment files, each serving a specific purpose:
 
-| File        | Purpose                      | Git Status   | Example File        |
-| ----------- | ---------------------------- | ------------ | ------------------- |
-| `.env`      | Main development environment | `.gitignore` | `.env.example`      |
-| `.env.test` | Local testing environment    | `.gitignore` | `.env.test.example` |
+| File        | Purpose                                                          | Git Status   | Example File        |
+| ----------- | ---------------------------------------------------------------- | ------------ | ------------------- |
+| `.env`      | Main development environment, written by `yarn dev-cli stack up` | `.gitignore` | `.env.example`      |
+| `.env.test` | Local testing environment                                        | `.gitignore` | `.env.test.example` |
 
 All environment files are excluded from version control (`.gitignore`) to prevent sensitive data from being committed. Instead, example files with the `.example` suffix are checked into the repository.
 
 ## Initial Setup
 
-### Bootstrapping Environment Files
+### Your settings: `~/.config/beabee/env.local`
 
-Run the bootstrap script to copy example files to their active counterparts:
+`yarn dev-cli stack up` writes `.env` on every run, so don't edit it. It takes `.env.example`, overrides it with your own settings from `~/.config/beabee/env.local`, and then sets what keeps each checkout's stack apart: `COMPOSE_PROJECT_NAME`, the ports, `BEABEE_AUDIENCE`, `BEABEE_COOKIE_DOMAIN` and `BEABEE_TRUSTEDORIGINS`. It refuses to overwrite a `.env` it didn't write.
 
-```bash
-yarn bootstrap
-```
-
-This command copies:
-
-- `.env.example` → `.env`
-- `.env.test.example` → `.env.test`
-
-### Required Configuration
-
-After bootstrapping, you must configure the following variables in your `.env` file:
+`env.local` holds the settings all your checkouts share, such as your keys:
 
 ```bash
 BEABEE_STRIPE_PUBLICKEY=pk_test_...
@@ -77,7 +66,7 @@ Follow these exact steps to obtain the Stripe values and make the local webhook 
 
      ![Stripe API keys](./assets/stripe-keys.png)
 
-2. Set the keys in your `.env` before starting Docker:
+2. Set the keys in your `env.local` before starting the stack:
 
    ```bash
    BEABEE_STRIPE_PUBLICKEY=pk_test_...
@@ -93,10 +82,10 @@ Follow these exact steps to obtain the Stripe values and make the local webhook 
    - Set it as the value for the option `stripe-membership-product-id`
 
 4. Start Docker and retrieve the Webhook Signing Secret via Stripe CLI:
-   - Start the stack (the Stripe CLI service uses your `BEABEE_STRIPE_SECRETKEY`):
+   - Start the stack with the Stripe CLI, which uses your `BEABEE_STRIPE_SECRETKEY`:
 
    ```bash
-   docker compose up -d
+   docker compose --profile stripe up -d
    ```
 
    - Read the webhook secret from the Stripe CLI logs:
@@ -130,21 +119,7 @@ Once all four variables are set, restart the stack if needed.
 
 **Usage**: Automatically loaded by Docker Compose and development tools.
 
-**Port Configuration**:
-
-```bash
-# Development Ports
-VITE_DEV_SERVER_PORT=3000    # Frontend dev server
-ROUTER_PORT=3002             # Docker router
-MAIL_PORT=3025              # MailDev email testing
-DB_PORT=6543                # PostgreSQL database
-```
-
-**Access Points**:
-
-- Frontend (Vite): http://localhost:3000 (uses BEABEE_AUDIENCE for API proxy)
-- Router (Docker): http://localhost:3002 (configured via BEABEE_AUDIENCE)
-- MailDev: http://localhost:3025
+**Ports and URLs**: a new stack gets the first block of free ports from 20000 and keeps it in its `.env`. It runs at `http://<checkout>.localhost:<ROUTER_PORT>`, so stacks side by side keep separate sessions in one browser. `stack up` prints the URLs.
 
 ### `.env.test` - Testing Environment
 
@@ -225,13 +200,7 @@ Environment variables are organized into these main categories:
 
 ### Local Development Setup
 
-1. **Bootstrap environment files**:
-
-   ```bash
-   yarn bootstrap
-   ```
-
-2. **Configure payment credentials** in `.env`:
+1. **Configure your keys** in `~/.config/beabee/env.local`:
 
    ```bash
    BEABEE_STRIPE_PUBLICKEY=pk_test_...
@@ -239,9 +208,9 @@ Environment variables are organized into these main categories:
    # ... other required variables
    ```
 
-3. **Start development stack**:
+2. **Start the checkout's stack**, and the dev servers in the checkout you're working in:
    ```bash
-   docker compose up -d
+   yarn dev-cli stack up
    yarn dev
    ```
 
@@ -254,10 +223,10 @@ Use MapTiler to power the public map in CrowdNewsroom.
    - ![New dev key](./assets/maptiler-new-key.png)
    - ![MapTiler API keys](./assets/maptiler-keys.png)
 
-2. **Add the key to `.env` and restart**
-   - Set `BEABEE_MAPTILER_KEY=...` and apply changes:
+2. **Add the key to `env.local` and restart**
+   - Set `BEABEE_MAPTILER_KEY=...` in `~/.config/beabee/env.local` and apply changes:
      ```bash
-     docker compose up -d
+     yarn dev-cli stack up
      ```
 
 3. **Copy a vector style URL**
@@ -269,7 +238,7 @@ Use MapTiler to power the public map in CrowdNewsroom.
    - ![CrowdNewsroom map settings](./assets/crowdnewsroom-maptiler-url.png)
 
 5. **Verify**
-   - Open `/map` on the public URL, e.g. `http://localhost:3000/crowdnewsroom/<slug>/map`.
+   - Open `/map` on the public URL, e.g. `http://<checkout>.localhost:<VITE_DEV_SERVER_PORT>/crowdnewsroom/<slug>/map`.
    - ![Map rendering in CrowdNewsroom](./assets/crowdnewsroom-maptiler-map.png)
 
 ### Testing

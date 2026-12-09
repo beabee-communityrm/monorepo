@@ -155,6 +155,7 @@ services:
   # Only used in local development
   stripe_cli:
     image: stripe/stripe-cli:v1.55.9
+    profiles: [stripe]
     command: "listen --api-key ${BEABEE_STRIPE_SECRETKEY} --all-snapshot --forward-to webhook_app:3000/stripe"
     depends_on:
       - webhook_app
@@ -163,9 +164,9 @@ services:
       - STRIPE_DEVICE_NAME=beabee-dev-docker-container
 
   # Keycloak identity provider for testing IdP provisioning and OIDC login,
-  # unused unless BEABEE_IDP_PROVIDER=keycloak is set, see
-  # docs/oidc-local-development.md
+  # started with the keycloak profile, see docs/oidc-local-development.md
   auth:
+    profiles: [keycloak]
     build:
       context: .
       dockerfile: ./packages/docker/keycloak.dockerfile

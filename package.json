@@ -21,7 +21,6 @@
     "release:rc": "release-it --preRelease=rc --github.preRelease",
     "release:beta": "release-it --preRelease=beta --github.preRelease",
     "release:dry": "release-it --dry-run",
-    "setup": "yarn workspace @beabee/backend run setup",
     "typeorm": "yarn workspace @beabee/backend run typeorm",
     "dev-cli": "node apps/dev-cli/src/index.ts",
     "bootstrap": "yarn workspaces foreach -v -W -p -i run bootstrap && yarn bootstrap:env",
