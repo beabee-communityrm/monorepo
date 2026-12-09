@@ -1,3 +1,5 @@
+import type { ContactOriginData } from '@beabee/beabee-common';
+
 import axios from 'axios';
 
 import { SalesforceContactSyncConfig } from '#config/config';
@@ -6,6 +8,7 @@ import {
   SYNCED_PROFILE_FIELDS,
   contactToProfileFields,
   createInstance,
+  originToProfileFields,
   profileUrl,
 } from '#lib/salesforce';
 import type { Contact, ContactProfile } from '#models/index';
@@ -23,8 +26,14 @@ export class SalesforceProvider implements ContactSyncProvider {
     this.api = createInstance(settings);
   }
 
-  async createContact(contact: Contact): Promise<void> {
-    await this.upsertProfile(contact);
+  async createContact(
+    contact: Contact,
+    origin: ContactOriginData | null
+  ): Promise<void> {
+    await this.upsertProfile(
+      contact,
+      origin ? originToProfileFields(origin) : {}
+    );
   }
 
   async updateContact(
@@ -57,10 +66,13 @@ export class SalesforceProvider implements ContactSyncProvider {
   }
 
   /** Create or update the profile with the contact's full current state */
-  private async upsertProfile(contact: Contact): Promise<void> {
-    await this.api.patch(
-      profileUrl(contact.id),
-      contactToProfileFields(contact)
-    );
+  private async upsertProfile(
+    contact: Contact,
+    extraFields: Record<string, unknown> = {}
+  ): Promise<void> {
+    await this.api.patch(profileUrl(contact.id), {
+      ...contactToProfileFields(contact),
+      ...extraFields,
+    });
   }
 }
