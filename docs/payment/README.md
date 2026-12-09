@@ -211,7 +211,7 @@ statement marked "from the code" was read from the code and not seen in a run.
 
 - [Joining with a contribution](./flows/join.md)
 - [Joining with a one-time donation](./flows/join-donation.md)
-- [Starting a contribution](./flows/start.md)
+- [Starting a contribution](./flows/start-contribution.md)
 
 The sections below describe the other flows with beabee as one box.
 
@@ -526,8 +526,8 @@ be offered on the join form.
   provider.
 - **The member cannot change a manual contribution.** Their change request is
   refused. What they can do is start an automatic contribution, which follows
-  [Starting a contribution](./flows/start.md) and first charges on the Renewal
-  Date. Their manual account is removed.
+  [Starting a contribution](./flows/start-contribution.md) and first charges
+  on the Renewal Date. Their manual account is removed.
 
 Each of the three requests is added to the contact's activity and passed on to
 the newsletter.
