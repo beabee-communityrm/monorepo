@@ -6,11 +6,13 @@ import packageJson from '../package.json' with { type: 'json' };
 import {
   generateClassIndexCommand,
   generateIndexCommand,
+  stackCommand,
 } from './commands/index.ts';
 
 await yargs(hideBin(process.argv))
   .command(generateIndexCommand)
   .command(generateClassIndexCommand)
+  .command(stackCommand)
   .demandCommand(1, 'You need at least one command before moving on')
   .version(packageJson.version)
   .scriptName('yarn dev-cli')

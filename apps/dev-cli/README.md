@@ -16,6 +16,26 @@ yarn workspace @beabee/dev-cli start <command>
 
 ## Commands
 
+### `stack up`, `stack down`, `stack destroy`
+
+Run this checkout's stack. Each checkout, worktrees included, gets its own stack named after its directory, at `http://<name>.localhost:<port>`.
+
+```bash
+yarn dev-cli stack up [--fresh]
+yarn dev-cli stack down
+yarn dev-cli stack destroy
+```
+
+`stack up`:
+
+1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
+2. Runs `docker compose up -d`, which starts the services without a profile and runs the migrations
+3. Creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, and prints the URLs
+
+`--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data.
+
+Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services such as `stripe_cli` start with their Compose profile, e.g. `COMPOSE_PROFILES=stripe` in `env.local`.
+
 ### `generate-index`
 
 Automatically generates index.ts files that export all TypeScript files in specified directories.
