@@ -213,6 +213,7 @@ statement marked "from the code" was read from the code and not seen in a run.
 - [Joining with a one-time donation](./flows/join-donation.md)
 - [Starting a contribution](./flows/start-contribution.md)
 - [Changing the amount or the period](./flows/update-contribution.md)
+- [Changing the payment method](./flows/update-payment-method.md)
 
 The sections below describe the other flows with beabee as one box.
 
@@ -252,44 +253,13 @@ completion.
 
 **Accounts at payment providers stay**, without their payment method.
 
-### Changing the payment method
-
-Replaces the saved payment method. It has the same two-step shape as a start:
-the member sets up the new payment method at the provider
-(`PUT /contact/:id/payment-method`), then beabee completes the change
-(`POST /contact/:id/payment-method/complete`). No amount or period is sent.
-
-What happens next depends on whether the new payment method is of the same
-kind as the saved one, for example a card replacing a card. The member's pages
-always ask for the same kind. The API also accepts a different one, which is a
-[switch](#switching).
-
-```mermaid
-flowchart TD
-    start(["Member returns with the new payment method set up"])
-    same{"Same kind as the<br/>saved payment method?"}
-    swap["Account: new payment method saved,<br/>previous one removed at the provider"]
-    keep(["Contribution: unchanged.<br/>The next renewal is charged to the new payment method"])
-    release["What the contact had is released,<br/>see Switching"]
-    clear["Contribution: amount and period kept,<br/>provider becomes the new one"]
-    save["Account: new payment method saved at its provider"]
-    stopped(["No subscription is created"])
-
-    start --> same
-    same -- "yes" --> swap --> keep
-    same -- "no" --> release --> clear --> save --> stopped
-```
-
-**A different kind of payment method creates no subscription.** A member
-with a running subscription cannot switch, so this path is for a contributor
-who had cancelled or whose membership has run out. Afterwards the contact
-shows as an automatic contributor with their amount, but nothing is collected
-until they change the amount or period, or start again.
-
-Neither path changes the membership, sends an email or adds an entry to the
-contact's activity.
-
-How the subscription follows the new payment method is provider-specific.
+**A change of payment method to a different kind creates no subscription.**
+The contribution keeps its amount and period and its provider becomes the new
+one, and the new payment method is saved at its provider. A member with a
+running subscription cannot switch, so this is for a contributor who had
+cancelled or whose membership has run out. Afterwards the contact shows as an
+automatic contributor with their amount, but nothing is collected until they
+change the amount or period, or start again.
 
 ### Cancelling
 
