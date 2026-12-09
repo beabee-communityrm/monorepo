@@ -836,7 +836,6 @@ __metadata:
     "@types/node": "npm:^26.6.6"
     prettier: "npm:^3.9.10"
     stripe: "npm:^15.12.0"
-    typeorm: "npm:^1.1.2"
     typescript: "npm:~7.0.2"
     vitest: "npm:^5.1.1"
   languageName: unknown
