@@ -1,7 +1,9 @@
 # GoCardless
 
-How the provider-specific steps of [contributions and payments](./README.md)
-are done at GoCardless.
+How [contributions and payments](./README.md) work when GoCardless is the
+provider. GoCardless is a legacy provider: the [flow pages](./README.md#flows)
+follow each flow through Stripe, and this page says where GoCardless differs.
+It is written from the code and was not checked against GoCardless.
 
 ## Account
 

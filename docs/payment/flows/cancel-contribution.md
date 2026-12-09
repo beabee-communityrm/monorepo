@@ -6,8 +6,7 @@ subscription has ended. This page follows both through every part of beabee
 they touch. Both end in the same place.
 
 [Contributions and payments](../README.md) explains what a recurring
-contribution is. What a provider is told, and when it cancels by itself, is in
-its document: [Stripe](../stripe.md#cancelling),
+contribution is. Where GoCardless differs is in
 [GoCardless](../gocardless.md#cancelling).
 
 A statement marked "from the code" was not seen in a run, see
@@ -54,6 +53,11 @@ sequenceDiagram
 ```
 
 Both ways add a `contact.contribution.cancelled` entry to `activity_event`.
+
+**Stripe ends a subscription** when it is cancelled in Stripe's dashboard.
+It also does when the customer is deleted, and when its retries of a failed
+payment are used up, if the Stripe account is set to cancel then (both from
+the code).
 
 **The membership is not ended.** `contact_role` is not written, so the contact
 stays a member until the expiry date: the end of the period they paid for plus

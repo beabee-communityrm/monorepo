@@ -3,8 +3,9 @@
 Design note for how beabee records what a contact pays and which payment
 provider collects it.
 
-This page covers what holds for any payment provider. How each provider fills
-the provider-specific steps is in [Stripe](./stripe.md) and
+This page covers what holds for any payment provider. The flow pages under
+[Flows](#flows) follow each flow through Stripe. What else is particular to
+Stripe is in [Stripe](./stripe.md), and where GoCardless differs is in
 [GoCardless](./gocardless.md).
 
 ## The model
@@ -211,9 +212,9 @@ provider, stays a manual contributor and loses the manual account.
 ## Flows
 
 A flow page follows one flow through the API app, the database, the webhook
-app and the provider. What a flow page states was observed: the flow was run
-against the provider in test mode, and the tables were read after each step. A
-statement marked "from the code" was read from the code and not seen in a run.
+app and Stripe. What a flow page states was observed: the flow was run against
+Stripe in test mode, and the tables were read after each step. A statement
+marked "from the code" was read from the code and not seen in a run.
 
 - [Joining with a recurring contribution](./flows/join.md)
 - [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)
