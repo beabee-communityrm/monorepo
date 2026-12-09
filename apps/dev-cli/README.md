@@ -20,6 +20,8 @@ yarn workspace @beabee/dev-cli start <command>
 
 Run this checkout's stack. Each checkout, worktrees included, gets its own stack named after its directory, at `http://<name>.localhost:<port>`.
 
+`stack up` is a thin layer over Docker Compose, so a change to `docker-compose.yml` needs no change here. It lists no services and works around nothing in the Compose file: an optional service gets a Compose profile there. Building stays with the developer. A setup step it runs must be safe to repeat in the command itself, as backend-cli's `user create` skips an existing email, rather than checked from here.
+
 ```bash
 yarn dev-cli stack up [--fresh]
 yarn dev-cli stack down
