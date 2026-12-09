@@ -220,6 +220,7 @@ statement marked "from the code" was read from the code and not seen in a run.
 - [Starting a recurring contribution](./flows/start-contribution.md)
 - [Changing the amount or the period](./flows/update-contribution.md)
 - [Changing the payment method](./flows/update-payment-method.md)
+- [Cancelling a recurring contribution](./flows/cancel-contribution.md)
 
 The sections below describe the other flows with beabee as one box.
 
@@ -266,62 +267,6 @@ running subscription cannot switch, so this is for a contributor who had
 cancelled or whose membership has run out. Afterwards the contact shows as an
 automatic contributor with their amount, but nothing is collected until they
 change the amount or period, or start again.
-
-### Cancelling
-
-A contribution is cancelled in two ways: the member or an admin asks for it
-(`POST /contact/:id/contribution/cancel`), or the provider reports that the
-subscription has ended. Both end in the same place.
-
-```mermaid
-flowchart TD
-    request(["Member or admin cancels"])
-    report(["Provider reports the<br/>subscription as cancelled"])
-    known{"Does the contribution<br/>still name that subscription?"}
-    ignored(["Ignored"])
-    provider["Provider: subscription cancelled,<br/>payment method removed"]
-    contribution["Contribution: subscription and Next Amount cleared,<br/>marked as cancelled today.<br/>Provider, amount and period kept"]
-    notify["Email to the contact and to the admins,<br/>entry in the contact's activity"]
-    membership(["Membership: unchanged,<br/>runs out on its expiry date"])
-
-    request --> provider
-    report --> known
-    known -- "no" --> ignored
-    known -- "yes" --> provider
-    provider --> contribution --> notify --> membership
-```
-
-**Cancelling does not end the membership.** The contact stays a member until
-the expiry date, which is the end of the period they paid for plus the grace
-period. Until then they show as an expiring member, and no Renewal Date is
-shown.
-
-**The contact stays an automatic contributor.** The contribution keeps its
-provider, amount and period, so the type does not change. The account stays
-too, without its payment method.
-
-**beabee's own cancellation is not reported twice.** The contribution lets go
-of the subscription as beabee cancels it, so the provider's report of that
-cancellation finds no contribution for it and is ignored.
-
-**The email depends on who cancelled.**
-
-| Cancelled by                          | Email to the contact                    |
-| ------------------------------------- | --------------------------------------- |
-| Member or admin, through the API      | `cancelled-contribution-no-survey`      |
-| Provider                              | `cancelled-contribution`                |
-| Provider, after payments kept failing | `cancelled-contribution-payment-failed` |
-
-Admins get `cancelled-member` in every case.
-
-**Starting again** is a start like any other. The payment method was removed,
-so the member sets one up again. While they are still a member the new
-subscription first charges on the Renewal Date.
-
-**The request is not checked.** Cancelling a manual contribution removes its
-manual account, and with it the source and reference. Cancelling for a contact
-without a contribution changes nothing. Both still mark the contribution as
-cancelled and send the emails.
 
 ### One-time contributions
 
@@ -408,8 +353,8 @@ flowchart TD
 whether and how often to try again, and the grace period keeps the member
 active meanwhile. Only when the provider gives up and cancels the
 subscription does beabee cancel the contribution, as described under
-[Cancelling](#cancelling). What a failed payment does to the membership's
-expiry date is provider-specific.
+[Cancelling a recurring contribution](./flows/cancel-contribution.md). What a
+failed payment does to the membership's expiry date is provider-specific.
 
 ### Manual contributions
 
@@ -458,12 +403,12 @@ without beabee asking: a member cancels a direct debit at their bank, someone
 deletes a customer in the provider's dashboard. The provider reports it by
 webhook and beabee brings its own records in line.
 
-| Gone at the provider             | What beabee does                                                         |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| Subscription                     | Cancels the contribution, see [Cancelling](#cancelling)                  |
-| Saved payment method             | Clears it from the account. The contribution is left as it is            |
-| Customer                         | Removes the account                                                      |
-| A first payment, never completed | Removes the membership and clears the subscription from the contribution |
+| Gone at the provider             | What beabee does                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Subscription                     | Cancels the contribution, see [Cancelling a recurring contribution](./flows/cancel-contribution.md) |
+| Saved payment method             | Clears it from the account. The contribution is left as it is                                       |
+| Customer                         | Removes the account                                                                                 |
+| A first payment, never completed | Removes the membership and clears the subscription from the contribution                            |
 
 A payment method that goes while a subscription is running is not treated as a
 cancellation. The next renewal fails, and the contribution ends when the
