@@ -4,13 +4,13 @@ Development CLI for Beabee monorepo - provides common development tasks and util
 
 ## Installation
 
-The CLI is available as a workspace package. From anywhere in the monorepo:
+The CLI is available as a workspace package:
 
 ```bash
-# Short form (recommended)
+# From the repository root
 yarn dev-cli <command>
 
-# Full workspace command
+# From any workspace
 yarn workspace @beabee/dev-cli start <command>
 ```
 
@@ -58,7 +58,7 @@ See `yarn dev-cli generate-class-index --help` for all options.
 
 ## Technical Details
 
-- Runs TypeScript directly without compilation using Node.js experimental features
+- Node runs the TypeScript sources by stripping their types, without a build. Only erasable syntax works: no enums, namespaces or constructor parameter properties
 - All operations are async for better performance
 - Generates sorted exports for consistent output
 
@@ -68,7 +68,7 @@ To add new commands:
 
 1. Create types in `src/types/your-command.ts`
 2. Create action logic in `src/actions/your-command.ts`
-3. Create command definition in `src/commands/your-command.ts`
+3. Create command definition in `src/commands/your-command.ts`, with the handler's `argv` typed as `ArgumentsCamelCase<YourCommandArgs>`
 4. Export from respective index files
 5. Add command to `src/index.ts`
 

@@ -59,6 +59,7 @@ export const generateIndex = async (argv: GenerateIndexArgs): Promise<void> => {
       await writeFile(`${fullPath}/index.ts`, HEADER + body, 'utf-8');
     } catch (error) {
       console.error(`Error processing ${path}:`, error);
+      process.exitCode = 1;
     }
   }
 
