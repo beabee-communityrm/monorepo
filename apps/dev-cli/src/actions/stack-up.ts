@@ -1,7 +1,7 @@
 import type { StackUpArgs } from '../types/index.ts';
 import { readStackEnv, writeStackEnv } from '../utils/env.ts';
 import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
-import { compose, composeOutput } from '../utils/run.ts';
+import { compose } from '../utils/run.ts';
 import {
   findFreePorts,
   getBlockPorts,
@@ -45,25 +45,14 @@ export async function stackUp({
   );
 
   if (integrations.includes('stripe')) {
-    const webhookSecret = await composeOutput(
-      stack,
-      'run',
-      '--rm',
-      '--no-deps',
-      '-T',
-      'stripe_cli',
-      'listen',
-      '--print-secret'
-    );
-    const productId = (await readStackEnv(stack.root))
-      ?.BEABEE_STRIPE_MEMBERSHIPPRODUCTID;
+    const env = await readStackEnv(stack.root);
     await backendCli(
       'setup',
       'integrations',
       'stripe',
       '--danger',
-      `--webhook-secret=${webhookSecret.trim()}`,
-      ...(productId ? [`--membership-product-id=${productId}`] : [])
+      `--webhook-secret=${env?.BEABEE_STRIPE_WEBHOOKSECRET ?? ''}`,
+      `--membership-product-id=${env?.BEABEE_STRIPE_MEMBERSHIPPRODUCTID ?? ''}`
     );
   }
 
