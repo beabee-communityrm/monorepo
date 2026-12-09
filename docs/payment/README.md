@@ -212,6 +212,7 @@ statement marked "from the code" was read from the code and not seen in a run.
 - [Joining with a contribution](./flows/join.md)
 - [Joining with a one-time donation](./flows/join-donation.md)
 - [Starting a contribution](./flows/start-contribution.md)
+- [Changing the amount or the period](./flows/update-contribution.md)
 
 The sections below describe the other flows with beabee as one box.
 
@@ -250,67 +251,6 @@ payment method is refused at its first request, and checked again on
 completion.
 
 **Accounts at payment providers stay**, without their payment method.
-
-### Changing the amount or the period
-
-One request, `PATCH /contact/:id/contribution`, with the new amount and period.
-No payment details are involved: the change uses the saved payment method.
-
-A change ends in one of two ways. It **applies now**: the contribution records
-the new amount straight away. Or it becomes the **Next Amount**: the
-contribution keeps its amount and records the new one beside it, to be applied
-when the payment that carries it is confirmed.
-
-What decides between the two is whether the rest of the current period has to
-be paid for at the new amount. A monthly contribution has nothing left to pay
-for. An annual one has the difference for the whole months that remain, and
-the member chooses whether to pay it now.
-
-```mermaid
-flowchart TD
-    start(["Change requested"])
-    allowed{"Saved payment method,<br/>and not annual to monthly<br/>as a member?"}
-    refused(["Refused"])
-    running{"Member with a<br/>running subscription?"}
-    replace["Subscription: replaced by a new one,<br/>charged as at a start"]
-    diff{"Difference to pay for<br/>the rest of the period?"}
-    choice{"Member chose<br/>to pay it now?"}
-    charge["Provider charges the difference"]
-    now["Contribution: records the new amount"]
-    next["Contribution: records the Next Amount"]
-
-    start --> allowed
-    allowed -- "no" --> refused
-    allowed -- "yes" --> running
-    running -- "no" --> replace --> now
-    running -- "yes" --> diff
-    diff -- "none, or too small to charge" --> now
-    diff -- "yes" --> choice
-    diff -- "a decrease" --> next
-    choice -- "yes" --> charge --> now
-    choice -- "no" --> next
-```
-
-Whichever way it ends:
-
-- **The period is recorded at once**, also when the amount waits as a Next
-  Amount.
-- **A cancellation is cleared.** Changing a contribution that was cancelled
-  restarts it.
-- **The membership is extended** as at a start.
-- **A decrease is never refunded.** It waits for the next renewal.
-
-A Next Amount is applied when a payment for exactly that amount is confirmed,
-which is the next renewal. Until then the member is shown both amounts.
-
-**Annual to monthly** is refused for a member: the year is paid in advance,
-and beabee has no rule for what happens to the months that remain. A member
-can go from monthly to annual: the annual contribution starts when the current
-month ends.
-
-**A contact who is no longer a member**, or whose subscription is gone, gets a
-new subscription on the saved payment method. That is a start without the
-payment method step.
 
 ### Changing the payment method
 
