@@ -240,22 +240,29 @@ class NewsletterService {
   }
 
   /**
-   * Create the newsletter state for a new contact. This doesn't sync the
-   * contact to the provider, call upsertContact for that.
+   * Create the newsletter state for a new contact. With sync the row starts
+   * empty and the given state is applied through the provider, so it sees the
+   * signup as the change from no newsletter state. Otherwise the state is
+   * stored as given.
    *
    * @param contact The new contact
-   * @param partialNewsletter The initial status and groups
+   * @param updates The initial status and groups
+   * @param sync Whether to sync the contact to the provider
    */
   async createContact(
     contact: Contact,
-    { status, groups }: ContactNewsletterUpdates = {}
+    updates: ContactNewsletterUpdates = {},
+    sync = true
   ): Promise<void> {
     contact.newsletter = getRepository(ContactNewsletter).create({
       contact,
-      ...(status && { status }),
-      ...(groups && { groups }),
+      ...(!sync && updates.status && { status: updates.status }),
+      ...(!sync && updates.groups && { groups: updates.groups }),
     });
     await getRepository(ContactNewsletter).save(contact.newsletter);
+    if (sync) {
+      await this.upsertContact(contact, updates);
+    }
   }
 
   /**

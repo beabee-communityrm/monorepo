@@ -134,10 +134,11 @@ class ContactsService {
       await getRepository(ContactProfile).save(contact.profile);
 
       await PaymentService.createContact(contact);
-      await NewsletterService.createContact(contact, partialNewsletter);
-      if (opts.sync) {
-        await NewsletterService.upsertContact(contact, partialNewsletter);
-      }
+      await NewsletterService.createContact(
+        contact,
+        partialNewsletter,
+        opts.sync
+      );
 
       await EmailService.sendTemplateToAdmin('new-member', { contact });
 
