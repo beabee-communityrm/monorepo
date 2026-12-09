@@ -45,7 +45,7 @@ import { useI18n } from 'vue-i18n';
 import env from '#env';
 import type { PaymentFlowFormData } from '#type/payment-flow-form-data';
 
-const emit = defineEmits(['loaded']);
+const emit = defineEmits(['loaded', 'submit']);
 
 const props = defineProps<{
   clientSecret: string;
@@ -182,6 +182,7 @@ onBeforeMount(async () => {
     });
 
     completePayment.value = async () => {
+      emit('submit');
       loading.value = true;
       const returnParams = [
         ...(props.showNameFields

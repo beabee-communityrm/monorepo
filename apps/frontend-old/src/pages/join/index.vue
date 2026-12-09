@@ -42,6 +42,7 @@ import { type LocationQueryValue, useRoute, useRouter } from 'vue-router';
 
 import JoinFormStep1 from '#components/pages/join/JoinFormStep1.vue';
 import JoinFormStep2 from '#components/pages/join/JoinFormStep2.vue';
+import { trackMatomoEvent } from '#lib/matomo';
 import { generalContent, isEmbed } from '#store';
 import type { JoinFormData } from '#type/join-form-data';
 import { client } from '#utils/api';
@@ -51,6 +52,17 @@ const route = useRoute();
 const router = useRouter();
 
 const stripeClientSecret = ref('');
+
+function trackContinue() {
+  if (generalContent.value.hideContribution) {
+    trackMatomoEvent('Join', 'Continue');
+  } else if (formData.noContribution) {
+    trackMatomoEvent('Join', 'Continue', 'no contribution');
+  } else {
+    trackMatomoEvent('Join', 'Continue', formData.period, formData.amount);
+    trackMatomoEvent('Join', 'Chosen method', formData.paymentMethod);
+  }
+}
 
 // Extract URL routes as strings from LocationQueryValue type provided by route.query
 function getUrlRouteAsString(
@@ -132,6 +144,7 @@ async function submitStep1() {
     };
 
     const data = await client.signup.start(clientData);
+    trackContinue();
     const topWindow = window.top || window;
     if (data?.redirectUrl) {
       topWindow.location.href = data.redirectUrl;

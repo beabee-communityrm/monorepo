@@ -1,11 +1,12 @@
 import { ref } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 
-import type { MatomoCommand, MatomoConsent } from '#type/matomo';
+import type { MatomoCommand, MatomoConsent, MatomoEvent } from '#type/matomo';
 
 import env from '../env';
 import { currentUser } from '../store';
 import { i18n } from './i18n';
+import router from './router';
 
 const CAMPAIGN_PARAM = /^(mtm|pk|utm|matomo|piwik)_/;
 const CONSENT_KEY = 'matomo-consent';
@@ -70,6 +71,21 @@ export function declineMatomoConsent(): void {
 /** Shows the banner again, keeping the current answer until a new one */
 export function openMatomoConsent(): void {
   matomoConsentOpen.value = true;
+}
+
+// Don't track admin pages
+function isAdminPage(path: string): boolean {
+  return path.startsWith('/admin');
+}
+
+/**
+ * Tracks an action that doesn't change the page, such as a join form button.
+ * Shows in Matomo under Behaviour › Events.
+ */
+export function trackMatomoEvent(...event: MatomoEvent): void {
+  if (!isAdminPage(router.currentRoute.value.path)) {
+    push('trackEvent', ...event);
+  }
 }
 
 function trackedUrl(to: RouteLocationNormalized): string {
@@ -139,8 +155,7 @@ export function initMatomo(router: Router): void {
       // `/` only redirects
       to.path === '/' ||
       to.path === from.path ||
-      // Don't track admin pages
-      to.path.startsWith('/admin')
+      isAdminPage(to.path)
     ) {
       return;
     }

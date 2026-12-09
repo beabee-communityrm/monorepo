@@ -119,9 +119,12 @@ import useVuelidate from '@vuelidate/core';
 import { requiredIf } from '@vuelidate/validators';
 import { computed, nextTick, reactive, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 
 import FormRenderer from '#components/form-renderer/FormRenderer.vue';
 import AppNewsletterOptIn from '#components/newsletter/AppNewsletterOptIn.vue';
+import { trackMatomoEvent } from '#lib/matomo';
+import type { MatomoFormCategory, MatomoSlideAction } from '#type/matomo';
 import { currentUser } from '#store';
 import { client } from '#utils/api';
 import { getNextSlideId, getVisibleSlides } from '#utils/callouts';
@@ -130,6 +133,7 @@ import CalloutFormCaptcha from './CalloutFormCaptcha.vue';
 import CalloutFormGuestFields from './CalloutFormGuestFields.vue';
 
 const { t } = useI18n();
+const route = useRoute();
 
 const emit = defineEmits<{ (e: 'submitted'): void }>();
 const props = defineProps<{
@@ -247,6 +251,7 @@ async function handleSubmit() {
       },
       captchaToken.value
     );
+    trackMatomoEvent(matomoCategory.value, 'Submit', props.callout.slug);
     emit('submitted');
   } catch (err) {
     formError.value = t('callout.form.submittingResponseError');
@@ -270,7 +275,23 @@ async function focusCurrentSlide() {
     ?.focus({ preventScroll: true });
 }
 
+const matomoCategory = computed<MatomoFormCategory>(() =>
+  route.path.startsWith('/join') ? 'Join survey' : 'CrowdNewsroom'
+);
+
+/** Sends a slide button click, named for the slide being left */
+function trackSlideEvent(action: MatomoSlideAction) {
+  if (!props.preview) {
+    trackMatomoEvent(
+      matomoCategory.value,
+      action,
+      `${props.callout.slug} slide ${currentSlideNo.value + 1}`
+    );
+  }
+}
+
 function handleNextSlide() {
+  trackSlideEvent('Next slide');
   const nextSlideId = getNextSlideId(
     slides.value,
     currentSlideNo.value,
@@ -284,6 +305,7 @@ function handleNextSlide() {
 }
 
 function handlePrevSlide() {
+  trackSlideEvent('Previous slide');
   slideIds.value.shift();
   focusCurrentSlide();
 }
