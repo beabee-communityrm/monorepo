@@ -98,7 +98,10 @@ failed payment. The visitor gets no email, so there is no link to open, and
 **A second attempt with the same email address** starts a new `signup_flow`
 and runs the same steps. Step 3 creates neither a contact nor a customer: it
 uses the ones the failed attempt left. A paid donation is then a second
-payment row beside the failed one, and the rest is as in the paid branch.
+payment row beside the failed one, and the rest is as in the paid branch. The
+same holds for any contact who already has the email address: the donation is
+added to them, and the name and password entered with the signup are not
+applied (from the code).
 
 **The card is not kept.** The webhook app detaches it once the invoice is
 paid or uncollectible. The contact's account at Stripe has a customer and no

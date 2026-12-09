@@ -5,10 +5,12 @@ through Stripe. This page follows that one path through every part of beabee
 it touches. The start is two requests: one before the card is saved at Stripe,
 and one after it, which creates the customer and the subscription.
 
-The rules every start follows are in
-[Contributions and payments](../README.md#starting-a-contribution). A visitor
-without an account takes the same steps spread over a signup, see
-[Joining with a contribution](./join.md).
+[Contributions and payments](../README.md) explains what a contribution is. A
+visitor without an account takes the same steps spread over a signup, see
+[Joining with a contribution](./join.md). How a provider sets up the payment
+method and takes the first payment is in its document:
+[Stripe](../stripe.md#starting-a-contribution),
+[GoCardless](../gocardless.md#starting-a-contribution).
 
 Observed in runs against Stripe in test mode: the first payment succeeds, is
 declined, and needs authentication; a declined start is followed by a second
@@ -131,13 +133,16 @@ and detaches the previous card, and `contact_payment_account` gets the new
 
 **A member**, for example a contact who cancelled and starts again before the
 membership runs out. The subscription is created without a charge and its
-first invoice is due on the Renewal Date. Step 3 writes `subscriptionId` and
+first invoice is due on the Renewal Date, so that time already paid for is not
+paid twice. Step 3 writes `subscriptionId` and
 clears `cancelledAt` on `contact_contribution`; `contact_role` keeps its date.
 Stripe sends no event that beabee handles, so there is no payment row until
 the Renewal Date.
 
 **A saved payment method of another kind** is released first, see
-[Switching](../README.md#switching). This was not run for this page.
+[Switching](../README.md#switching). A manual contributor is such a contact,
+and also gets the "manual to automatic" email (from the code). This was not
+run for this page.
 
 ## If a step does not finish
 
