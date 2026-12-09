@@ -8,8 +8,9 @@ address is confirmed. That is the opposite order to
 [joining with a recurring contribution](./join.md), where nothing exists until
 the email address is confirmed.
 
-What a one-time contribution is, and the rules every one follows, are in
-[Contributions and payments](../README.md#one-time-contributions).
+[Contributions and payments](../README.md) explains what a one-time
+contribution is. The rules every one follows are in
+[A one-time contribution by a contact](./one-time-contribution.md).
 
 A statement marked "from the code" was not seen in a run, see
 [Flows](../README.md#flows).
@@ -56,9 +57,9 @@ sequenceDiagram
         A-->>B: 400 payment-failed, no email
     end
     Note over B,S: 4. Stripe reports the payment
+    S->>W: invoice.created
+    W->>D: payment: draft, type one-time
     alt paid
-        S->>W: invoice.created
-        W->>D: payment: pending
         S->>W: invoice.updated
         W->>S: detach card from customer
         W->>D: payment: successful
@@ -66,7 +67,7 @@ sequenceDiagram
         W->>D: activity_event: contact.payment.successful
         Note over W: one-time contribution email sent
     else declined, or needs authentication
-        S->>W: invoice.created
+        S->>W: invoice.updated
         W->>D: payment: pending
         S->>W: invoice.payment_failed
         W->>D: activity_event: contact.payment.failed

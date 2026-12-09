@@ -225,48 +225,9 @@ marked "from the code" was read from the code and not seen in a run.
 - [Changing the payment method](./flows/update-payment-method.md)
 - [Switching to another kind of payment method](./flows/switch-payment-method.md)
 - [Cancelling a recurring contribution](./flows/cancel-contribution.md)
+- [A one-time contribution by a contact](./flows/one-time-contribution.md)
 
 The sections below describe the other flows with beabee as one box.
-
-### One-time contributions
-
-A single payment that is not part of a recurring contribution. It has the
-two-step shape of a start: the contact sets up a payment method at the
-provider (`POST /contact/:id/payment`, with the amount), then beabee completes
-the payment (`POST /contact/:id/payment/complete`) and the provider charges it
-there and then. Which providers take one-time contributions is in their
-documents.
-
-```mermaid
-flowchart TD
-    start(["Contact returns with a payment method set up"])
-    account["Account: created at the provider if there is none"]
-    charge["Provider charges the amount once"]
-    paid(["Payment stored when the provider confirms it.<br/>The contact gets the one-time contribution email"])
-    failed(["400 payment-failed.<br/>Payment stored as failed,<br/>the contact gets the email for a failed payment"])
-
-    start --> account --> charge
-    charge -- "succeeded" --> paid
-    charge -- "declined, or needs authentication" --> failed
-```
-
-**A one-time contribution changes neither the recurring contribution nor the
-membership.** A contact with a recurring contribution keeps it as it is, and a
-one-time contribution does not make anyone a member.
-
-**The payment method is used once and not kept.** It does not replace the
-saved payment method of a contributor, and the account of someone who only
-makes one-time contributions never has one.
-
-**There is no authentication step.** A payment that would need the contact to
-authenticate fails like a declined one.
-
-**The fee option applies** as for a monthly contribution: it raises the charge.
-
-**Who can make one.** Any contact, with or without a recurring contribution.
-The provider of the payment method they pay with has to take one-time
-contributions; which provider collects their recurring contribution does not
-matter.
 
 ### Renewals and failed payments
 
