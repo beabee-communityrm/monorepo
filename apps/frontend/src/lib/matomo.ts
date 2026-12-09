@@ -6,6 +6,7 @@ import type { MatomoCommand, MatomoConsent, MatomoEvent } from '#type/matomo';
 import env from '../env';
 import { currentUser } from '../store';
 import { i18n } from './i18n';
+import router from './router';
 
 const CAMPAIGN_PARAM = /^(mtm|pk|utm|matomo|piwik)_/;
 const CONSENT_KEY = 'matomo-consent';
@@ -82,7 +83,7 @@ function isAdminPage(path: string): boolean {
  * Shows in Matomo under Behaviour › Events.
  */
 export function trackMatomoEvent(...event: MatomoEvent): void {
-  if (!isAdminPage(window.location.pathname)) {
+  if (!isAdminPage(router.currentRoute.value.path)) {
     push('trackEvent', ...event);
   }
 }
