@@ -16,8 +16,7 @@
   "dependencies": {
     "@beabee/client": "workspace:*",
     "@beabee/test-utils": "workspace:*",
-    "stripe": "^15.12.0",
-    "typeorm": "^1.1.2"
+    "stripe": "^15.12.0"
   },
   "devDependencies": {
     "@beabee/prettier-config": "workspace:^",
