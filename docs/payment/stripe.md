@@ -11,9 +11,10 @@ direct debit, BACS direct debit, PayPal and iDEAL. iDEAL cannot be charged
 again, so a contribution set up with iDEAL is collected through the SEPA
 direct debit that Stripe derives from it.
 
-Stripe is the only provider that takes one-time donations.
+Stripe is the only provider that takes one-time contributions.
 
-The customer of a contact who has only donated is not looked after: a change
+The customer of a contact who has only made one-time contributions is not
+looked after: a change
 of email address is not passed on, and deleting the contact does not delete
 the customer.
 
@@ -134,18 +135,18 @@ failed payment are used up, if the Stripe account is set to cancel then;
 beabee tells the contact with the payment-failed email. And when the customer
 is deleted.
 
-## One-time donations
+## One-time contributions
 
 The payment method is saved with a SetupIntent and attached to the customer.
-The donation is an invoice with one item, which beabee asks Stripe to pay
-straight away with that payment method. The invoice is marked as a one-time
-donation, which is how the webhooks recognise it.
+The one-time contribution is an invoice with one item, which beabee asks
+Stripe to pay straight away with that payment method. The invoice is marked as
+a one-time contribution, which is how the webhooks recognise it.
 
-| Result               | Response           | Afterwards                                             |
-| -------------------- | ------------------ | ------------------------------------------------------ |
-| Paid                 | 204                | Donation email when Stripe reports the invoice as paid |
-| Declined             | 400 payment-failed | Invoice marked uncollectible, failed-donation email    |
-| Needs authentication | 400 payment-failed | Invoice marked uncollectible, failed-donation email    |
+| Result               | Response           | Afterwards                                                             |
+| -------------------- | ------------------ | ---------------------------------------------------------------------- |
+| Paid                 | 204                | One-time contribution email when Stripe reports the invoice as paid    |
+| Declined             | 400 payment-failed | Invoice marked uncollectible, email for a failed one-time contribution |
+| Needs authentication | 400 payment-failed | Invoice marked uncollectible, email for a failed one-time contribution |
 
 A failed invoice is marked uncollectible so that Stripe does not retry it.
 

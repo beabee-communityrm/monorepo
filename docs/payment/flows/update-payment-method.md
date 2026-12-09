@@ -5,7 +5,8 @@ through Stripe. This page follows that change through every part of beabee it
 touches. It has the two requests of a start: one before the new card is saved
 at Stripe, and one after it. No amount or period is sent.
 
-[Contributions and payments](../README.md) explains what a contribution is.
+[Contributions and payments](../README.md) explains what a recurring
+contribution is.
 What a provider does with the new payment method is in its document:
 [Stripe](../stripe.md#changing-the-payment-method),
 [GoCardless](../gocardless.md#changing-the-payment-method).

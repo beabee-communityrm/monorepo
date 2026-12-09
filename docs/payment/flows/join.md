@@ -1,4 +1,4 @@
-# Joining with a contribution
+# Joining with a recurring contribution
 
 A visitor without an account fills in the join form, pays by card through
 Stripe, and confirms their email address. This page follows that one path
@@ -6,9 +6,9 @@ through every part of beabee it touches. Nothing about the contact exists
 until the email address is confirmed: the contact, the Stripe customer and the
 subscription are all created by that one request.
 
-[Contributions and payments](../README.md) explains what a contribution is. A
-contact who is logged in takes the same steps without a signup, see
-[Starting a contribution](./start-contribution.md).
+[Contributions and payments](../README.md) explains what a recurring
+contribution is. A contact who is logged in takes the same steps without a
+signup, see [Starting a recurring contribution](./start-contribution.md).
 
 A statement marked "from the code" was not seen in a run, see
 [Flows](../README.md#flows).

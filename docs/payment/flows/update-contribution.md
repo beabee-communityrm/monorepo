@@ -1,7 +1,7 @@
 # Changing the amount or the period
 
-A contact who is logged in changes the amount or the period of a contribution
-that is paid by card through Stripe. This page follows that change through
+A contact who is logged in changes the amount or the period of a recurring
+contribution that is paid by card through Stripe. This page follows that change through
 every part of beabee it touches. It is one request and involves no payment
 details: the change uses the saved card.
 
@@ -15,7 +15,8 @@ be paid for at the new amount. A monthly contribution has nothing left to pay
 for. An annual one has the difference for the whole months that remain, and
 the member chooses whether to pay it now.
 
-[Contributions and payments](../README.md) explains what a contribution is.
+[Contributions and payments](../README.md) explains what a recurring
+contribution is.
 What a provider is told for each kind of change is in its document:
 [Stripe](../stripe.md#changing-the-amount-or-the-period),
 [GoCardless](../gocardless.md#changing-the-amount-or-the-period).
@@ -113,7 +114,7 @@ months that remain.
 **A new subscription** is created when no subscription pays for a membership:
 there is none, its first payment was never authenticated, or the membership
 has run out. It is a start on the saved card, see
-[Starting a contribution](./start-contribution.md): a member is first charged
+[Starting a recurring contribution](./start-contribution.md): a member is first charged
 on the Renewal Date, anyone else at once. A subscription that is replaced is
 cancelled without an email, and the contribution is not marked as cancelled.
 

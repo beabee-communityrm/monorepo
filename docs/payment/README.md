@@ -9,6 +9,11 @@ the provider-specific steps is in [Stripe](./stripe.md) and
 
 ## The model
 
+A contact can make two kinds of contribution. A **recurring contribution** is
+an amount the contact agreed to pay every month or every year. A **one-time
+contribution** is a single payment. On this page "contribution" on its own
+means the recurring one; a one-time contribution is always named in full.
+
 Two things describe a contact's payments. They are kept apart because they
 change at different moments and for different reasons.
 
@@ -31,8 +36,8 @@ contact saved one, a payment method. A manual account holds the reference and
 the source an admin can enter for a manual contribution; both are optional. It
 exists only as long as that contribution is collected: cancelling it, removing
 it or switching to a payment provider removes the account. An account at a
-payment provider needs no contribution: a contact who gave a one-time donation
-has an account and nothing else.
+payment provider needs no contribution: a contact who made a one-time
+contribution has an account and nothing else.
 
 An account also records the kind of payment method saved with it: card or
 direct debit, for example, or `manual` for a manual account. At most one of a
@@ -140,14 +145,14 @@ handle:
 | State                           | Contribution provider | Accounts                                        |
 | ------------------------------- | --------------------- | ----------------------------------------------- |
 | No payments                     | none                  | none                                            |
-| One-time donor                  | none                  | at a payment provider, without a payment method |
+| One-time contribution only      | none                  | at a payment provider, without a payment method |
 | Saved payment method only       | none                  | at a payment provider, with a payment method    |
 | Manual contributor              | `manual`              | manual                                          |
 | Automatic contributor           | a payment provider    | at that provider, with a payment method         |
 | Cancelled automatic contributor | a payment provider    | at that provider, without a payment method      |
 
 Two things can be added to any of these states without changing it. A one-time
-donation adds an account at the provider that takes it, so a manual
+contribution adds an account at the provider that takes it, so a manual
 contributor can have one too. A contact
 who moved from one provider to another keeps the old account, without its
 payment method.
@@ -200,7 +205,8 @@ provider, stays a manual contributor and loses the manual account.
   provider reports the customer as deleted. A manual account has no customer
   behind it and goes when the contribution is cancelled, removed or switched.
 - **One contribution per contact.** A contact cannot have two recurring
-  contributions. One-time donations are separate and need no contribution.
+  contributions. One-time contributions are separate and need no recurring
+  contribution.
 
 ## Flows
 
@@ -209,9 +215,9 @@ app and the provider. What a flow page states was observed: the flow was run
 against the provider in test mode, and the tables were read after each step. A
 statement marked "from the code" was read from the code and not seen in a run.
 
-- [Joining with a contribution](./flows/join.md)
-- [Joining with a one-time donation](./flows/join-donation.md)
-- [Starting a contribution](./flows/start-contribution.md)
+- [Joining with a recurring contribution](./flows/join.md)
+- [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)
+- [Starting a recurring contribution](./flows/start-contribution.md)
 - [Changing the amount or the period](./flows/update-contribution.md)
 - [Changing the payment method](./flows/update-payment-method.md)
 
@@ -317,43 +323,45 @@ manual account, and with it the source and reference. Cancelling for a contact
 without a contribution changes nothing. Both still mark the contribution as
 cancelled and send the emails.
 
-### One-time donations
+### One-time contributions
 
-A single payment that is not part of a contribution. It has the two-step shape
-of a start: the donor sets up a payment method at the provider
-(`POST /contact/:id/payment`, with the amount), then beabee completes the
-donation (`POST /contact/:id/payment/complete`) and the provider charges it
-there and then. Which providers take one-time donations is in their documents.
+A single payment that is not part of a recurring contribution. It has the
+two-step shape of a start: the contact sets up a payment method at the
+provider (`POST /contact/:id/payment`, with the amount), then beabee completes
+the payment (`POST /contact/:id/payment/complete`) and the provider charges it
+there and then. Which providers take one-time contributions is in their
+documents.
 
 ```mermaid
 flowchart TD
-    start(["Donor returns with a payment method set up"])
+    start(["Contact returns with a payment method set up"])
     account["Account: created at the provider if there is none"]
     charge["Provider charges the amount once"]
-    paid(["Payment stored when the provider confirms it.<br/>The contact gets the donation email"])
-    failed(["400 payment-failed.<br/>Payment stored as failed,<br/>the contact gets the failed-donation email"])
+    paid(["Payment stored when the provider confirms it.<br/>The contact gets the one-time contribution email"])
+    failed(["400 payment-failed.<br/>Payment stored as failed,<br/>the contact gets the email for a failed payment"])
 
     start --> account --> charge
     charge -- "succeeded" --> paid
     charge -- "declined, or needs authentication" --> failed
 ```
 
-**A donation changes neither the contribution nor the membership.** A
-contributor who donates keeps their contribution as it is, and a donation does
-not make anyone a member.
+**A one-time contribution changes neither the recurring contribution nor the
+membership.** A contact with a recurring contribution keeps it as it is, and a
+one-time contribution does not make anyone a member.
 
 **The payment method is used once and not kept.** It does not replace the
 saved payment method of a contributor, and the account of someone who only
-donates never has one.
+makes one-time contributions never has one.
 
-**There is no authentication step.** A payment that would need the donor to
+**There is no authentication step.** A payment that would need the contact to
 authenticate fails like a declined one.
 
 **The fee option applies** as for a monthly contribution: it raises the charge.
 
-**Who can donate.** Any contact, with or without a contribution. The provider
-of the payment method they donate with has to take one-time donations; which
-provider collects their contribution does not matter.
+**Who can make one.** Any contact, with or without a recurring contribution.
+The provider of the payment method they pay with has to take one-time
+contributions; which provider collects their recurring contribution does not
+matter.
 
 ### Renewals and failed payments
 
@@ -436,7 +444,8 @@ be offered on the join form.
   provider.
 - **The member cannot change a manual contribution.** Their change request is
   refused. What they can do is start an automatic contribution, which follows
-  [Starting a contribution](./flows/start-contribution.md) and first charges
+  [Starting a recurring contribution](./flows/start-contribution.md) and
+  first charges
   on the Renewal Date. Their manual account is removed.
 
 Each of the three requests is added to the contact's activity and passed on to
