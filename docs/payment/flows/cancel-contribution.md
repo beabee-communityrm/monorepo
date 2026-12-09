@@ -9,8 +9,8 @@ they touch. Both end in the same place.
 contribution is. Where GoCardless differs is in
 [GoCardless](../gocardless.md#cancelling).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
@@ -54,10 +54,10 @@ sequenceDiagram
 
 Both ways add a `contact.contribution.cancelled` entry to `activity_event`.
 
-**Stripe ends a subscription** when it is cancelled in Stripe's dashboard.
-It also does when the customer is deleted, and when its retries of a failed
-payment are used up, if the Stripe account is set to cancel then (both from
-the code).
+**Stripe ends a subscription** when it is cancelled in Stripe's dashboard or
+its customer is deleted. It also does after failed payments, if the Stripe
+account is set to cancel then (from production logs), see
+[Renewals and failed payments](./renewal.md).
 
 **The membership is not ended.** `contact_role` is not written, so the contact
 stays a member until the expiry date: the end of the period they paid for plus
@@ -70,8 +70,10 @@ payment method, without the card.
 **A Next Amount is dropped.** A schedule that carried it is cancelled with the
 subscription.
 
-**The email depends on who cancelled** (from the code). Admins get
-`cancelled-member` in every case.
+**The email depends on who cancelled** (from production logs). An instance
+without the `cancelled-contribution-no-survey` template sends
+`cancelled-contribution` in its place. Admins get `cancelled-member` in every
+case, if the instance has that template.
 
 | Cancelled by                        | Email to the contact                    |
 | ----------------------------------- | --------------------------------------- |

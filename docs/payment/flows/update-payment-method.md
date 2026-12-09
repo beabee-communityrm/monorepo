@@ -9,8 +9,8 @@ at Stripe, and one after it. No amount or period is sent.
 contribution is. Where GoCardless differs is in
 [GoCardless](../gocardless.md#changing-the-payment-method).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 

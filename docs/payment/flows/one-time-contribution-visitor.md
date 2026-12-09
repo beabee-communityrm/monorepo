@@ -12,8 +12,8 @@ the email address is confirmed.
 contribution is. The rules every one follows are in
 [A one-time contribution by a contact](./one-time-contribution.md).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 

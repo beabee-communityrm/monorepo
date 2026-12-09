@@ -10,8 +10,8 @@ goes on, what the contact had is released.
 contribution is. A start with the same kind of payment method is in
 [Starting a recurring contribution](./start-contribution.md).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
@@ -101,7 +101,8 @@ nothing that keeps the contact a member, so the switch cancels it.
 kind of payment method and the payment method itself change.
 
 **A direct debit is not paid within the request.** The payment is pending
-until Stripe reports the invoice as paid. The membership is granted in step 3.
+until Stripe reports the invoice as paid, 8 to 11 days later (from production
+logs). The membership is granted in step 3.
 
 **A second submit of step 3** changes nothing and answers 200 with the
 contribution as it stands.

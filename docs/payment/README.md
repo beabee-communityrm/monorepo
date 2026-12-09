@@ -216,7 +216,13 @@ provider, stays a manual contributor and loses the manual account.
 A flow page follows one flow through the API app, the database, the webhook
 app and Stripe. What a flow page states was observed: the flow was run against
 Stripe in test mode, and the tables were read after each step. A statement
-marked "from the code" was read from the code and not seen in a run.
+marked "from the code" was read from the code and not seen in a run. One
+marked "from production logs" was seen in the logs of live instances and not
+in a run: above all how long things take, which test mode shortens.
+
+The events on a page are listed in the order Stripe created them. They can
+reach the webhook app in another order, `invoice.paid` before
+`invoice.created` for example (from production logs).
 
 - [Joining with a recurring contribution](./flows/join.md)
 - [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)

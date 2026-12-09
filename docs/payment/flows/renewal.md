@@ -10,8 +10,8 @@ browser and no request to the API app take part.
 contribution, the Renewal Date and the grace period are. Where GoCardless
 differs is in [GoCardless](../gocardless.md#renewals-and-failed-payments).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
@@ -46,11 +46,20 @@ sequenceDiagram
     else paid by direct debit
         S->>W: invoice.updated
         W->>D: payment: pending
+        Note over W,S: 8 to 11 days
         S->>W: invoice.updated
         W->>D: payment: successful
         S->>W: invoice.paid
         W->>D: contact_role and contact_contribution,<br/>as for a card
-    else declined
+    else direct debit fails
+        S->>W: invoice.updated
+        W->>D: payment: pending
+        Note over W,S: up to a week
+        S->>W: invoice.payment_failed
+        W->>D: activity_event: contact.payment.failed
+        S->>W: customer.subscription.deleted
+        Note over W: the contribution is cancelled
+    else card declined
         S->>W: invoice.updated
         W->>D: payment: pending
         S->>W: customer.subscription.updated
@@ -58,7 +67,7 @@ sequenceDiagram
         S->>W: invoice.payment_failed
         W->>D: activity_event: contact.payment.failed
     end
-    Note over D,S: 3. Stripe tries a declined payment again
+    Note over D,S: 3. Stripe tries a declined card again
     loop each attempt, days apart
         alt paid
             S->>W: invoice.updated
@@ -94,7 +103,19 @@ status decides the payment's:
 | `void`          | Cancelled      | Withdrawn                            |
 | `uncollectible` | Failed         | Could not be collected               |
 
-**A declined renewal does not end the contribution**, and it does not write
+**A direct debit takes 8 to 11 days** from the invoice to `invoice.paid`,
+which is 6 or 7 business days, where a card takes about an hour (from
+production logs). The payment is pending for that time and the membership is
+only extended at the end of it. The 14 days of
+[the grace period](../README.md#the-grace-period) are what keeps the contact a
+member meanwhile.
+
+**A direct debit that fails is not tried again.** The failure arrives up to a
+week after the invoice. Stripe cancels the subscription within seconds, which
+ends the contribution with the email for failed payments (from production
+logs).
+
+**A declined card does not end the contribution**, and it does not write
 `contact_role`. The membership runs out on the date the last paid invoice
 wrote, the end of its period plus the grace period, so the contact stays a
 member through the first attempts.
@@ -109,11 +130,14 @@ stays open at Stripe, so its payment stays pending.
 **How often Stripe tries again, and what it does then, is set in the Stripe
 account.** A subscription that Stripe cancels ends the contribution as in
 [Cancelling a recurring contribution](./cancel-contribution.md), with the
-email for failed payments (from the code). A subscription that is left unpaid
-stays on the contribution. Once the membership has run out, a start or a
-switch cancels it, see
+email for failed payments (from production logs).
+
+**A subscription that is left unpaid stays on the contribution.** Stripe goes
+on creating an invoice for every period without charging it, and beabee stores
+each one as a draft payment (from production logs). Once the membership has
+run out, a start or a switch cancels the subscription, see
 [Switching to another kind of payment method](./switch-payment-method.md).
 
 **The tax rate follows the instance's setting.** When the draft invoice of a
 renewal arrives, beabee brings its tax rate, and that of its subscription, in
-line with the setting (from the code).
+line with the setting (from production logs).

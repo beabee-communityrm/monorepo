@@ -11,8 +11,8 @@ part.
 account. Where GoCardless differs is in
 [GoCardless](../gocardless.md#changes-made-at-gocardless).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
@@ -84,7 +84,7 @@ is not changed.
 
 **An object at Stripe is ours only if it links to our rows.** An event for a
 customer, subscription or payment method that no account or contribution holds
-writes nothing (from the code).
+writes nothing (from production logs).
 
 **When events were missed**, the reconcile command makes the same repairs, see
 [Operations](../README.md#operations) (from the code).
