@@ -17,9 +17,8 @@ import { MCWebhook } from '@beabee/core/type';
  */
 export const setupStripe = async (danger: boolean, webhookSecret?: string) => {
   if (!config.stripe.secretKey) {
-    throw new Error(
-      'BEABEE_STRIPE_SECRETKEY must be set before running Stripe setup'
-    );
+    console.log('BEABEE_STRIPE_SECRETKEY not set, skipping Stripe setup');
+    return;
   }
 
   console.log('Setting up Stripe integration...\n');
@@ -139,7 +138,10 @@ export const setupStripe = async (danger: boolean, webhookSecret?: string) => {
 
 export const setupMailchimp = async (danger: boolean) => {
   if (config.newsletter.provider !== 'mailchimp') {
-    throw new Error('BEABEE_NEWSLETTER_PROVIDER must be mailchimp');
+    console.log(
+      'BEABEE_NEWSLETTER_PROVIDER is not mailchimp, skipping Mailchimp setup'
+    );
+    return;
   }
   console.log('Setting up Mailchimp integration...\n');
 
@@ -227,10 +229,9 @@ export const setupMailchimp = async (danger: boolean) => {
 export const setupIdp = async () => {
   await runApp(async () => {
     if (!idpService.isEnabled) {
-      console.error(
-        'No identity provider configured, set BEABEE_IDP_PROVIDER first'
+      console.log(
+        'BEABEE_IDP_PROVIDER not set, skipping identity provider setup'
       );
-      process.exitCode = 1;
       return;
     }
 
