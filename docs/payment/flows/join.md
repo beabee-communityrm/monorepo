@@ -10,8 +10,8 @@ subscription are all created by that one request.
 contribution is. A contact who is logged in takes the same steps without a
 signup, see [Starting a recurring contribution](./start-contribution.md).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 

@@ -12,8 +12,8 @@ join form, see
 [A one-time contribution without an account](./one-time-contribution-visitor.md).
 GoCardless takes no one-time contributions.
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
@@ -107,7 +107,8 @@ one-time contribution, so both end the same way. The invoice is marked
 uncollectible so that Stripe does not try again.
 
 **A direct debit is not paid within the request.** Step 3 answers 204 while
-the payment is pending.
+the payment is pending. How long a direct debit takes is in
+[Renewals and failed payments](./renewal.md).
 
 **The fee option raises the charge.** With it, 20.00 by card was charged as
 20.50.

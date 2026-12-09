@@ -11,8 +11,8 @@ contribution is. A visitor without an account takes the same steps spread over
 a signup, see [Joining with a recurring contribution](./join.md). Where
 GoCardless differs is in [GoCardless](../gocardless.md#starting-a-contribution).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
@@ -97,7 +97,7 @@ No email is sent.
 **Needs authentication.** Step 3 answers with a `clientSecret`, with which the
 browser authenticates the payment. The membership is granted before any money
 has moved. Once the payment is authenticated, Stripe reports the invoice as
-paid (from the code). If it never is, Stripe gives up on the subscription
+paid (from production logs). If it never is, Stripe gives up on the subscription
 after about a day: beabee then removes the membership and the subscription
 from the contribution and sends the "contribution didn't start" email, see
 [Changes made at Stripe](./changes-at-stripe.md).

@@ -1,9 +1,9 @@
 # Changing the amount or the period
 
 A contact who is logged in changes the amount or the period of a recurring
-contribution that is paid by card through Stripe. This page follows that change through
-every part of beabee it touches. It is one request and involves no payment
-details: the change uses the saved card.
+contribution that is paid by card through Stripe. This page follows that
+change through every part of beabee it touches. It is one request and involves
+no payment details: the change uses the saved card.
 
 A change ends in one of two ways. It **applies now**: the contribution records
 the new amount straight away. Or it becomes the **Next Amount**: the
@@ -19,8 +19,8 @@ the member chooses whether to pay it now.
 contribution is. Where GoCardless differs is in
 [GoCardless](../gocardless.md#changing-the-amount-or-the-period).
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
@@ -126,10 +126,10 @@ of an annual contribution of 60, an increase to 120 costs 55: eleven months.
 
 **Difference not paid.** Stripe holds the change until the payment is
 authenticated. It then applies the change, and beabee moves the Next Amount to
-the amount (from the code). If it never is, or the card was declined, Stripe drops the change after about
-a day and voids the invoice, and the payment becomes cancelled. Stripe reports
-that with an event beabee does not handle, so `nextAmount` stays, marked as
-pending, until a new change.
+the amount (from the code). If it never is, or the card was declined, Stripe
+drops the change after about a day and voids the invoice, and the payment
+becomes cancelled. Stripe reports that with an event beabee does not handle,
+so `nextAmount` stays, marked as pending, until a new change.
 
 **By direct debit** the price changes at once, and the invoice for the
 difference is collected by debit (from the code).

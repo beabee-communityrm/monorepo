@@ -10,8 +10,8 @@ request releases.
 [Contributions and payments](../README.md) explains what a recurring
 contribution is.
 
-A statement marked "from the code" was not seen in a run, see
-[Flows](../README.md#flows).
+A statement marked "from the code" or "from production logs" was not seen in a
+run, see [Flows](../README.md#flows).
 
 ## Sequence
 
