@@ -232,6 +232,7 @@ yarn format
 
 - [Environment Variables Guide](docs/environment-variables.md) - Setup and workflow guide
 - [Payment System](docs/payment/README.md) - Payment architecture and workflows
+- [Salesforce Integration](docs/salesforce-integration.md) - Contact mirror and newsletter provider, field contract and backfilling
 - [Release Workflow](docs/release-workflow.md) - How releases and npm publishes work
 - [CI and Deployment](docs/ci.md) - Merge queue, required checks and how images get deployed
 
