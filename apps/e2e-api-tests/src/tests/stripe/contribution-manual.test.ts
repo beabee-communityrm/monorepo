@@ -12,7 +12,7 @@ import { PaymentProviderName } from '@beabee/core/type';
 
 import { describe, expect, it } from 'vitest';
 
-import { getDataSource } from '#utils/database.ts';
+import { db } from '#utils/database.ts';
 import { waitForEmailSubject } from '#utils/mail.ts';
 import {
   client,
@@ -86,9 +86,7 @@ describe.skipIf(!hasStripeKey)(
       expect((await getContributionRow(contactId)).nextAmount).toBeNull();
       // Only a manual contributor has a manual account
       expect(
-        await (
-          await getDataSource()
-        )
+        await db
           .getRepository(ContactPaymentAccount)
           .existsBy({ contactId, provider: PaymentProviderName.Manual })
       ).toBe(false);

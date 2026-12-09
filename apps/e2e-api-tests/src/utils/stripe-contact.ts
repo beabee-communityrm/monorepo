@@ -25,7 +25,7 @@ import type {
   ContributionRow,
 } from '#types/index.ts';
 
-import { getDataSource } from './database.ts';
+import { db } from './database.ts';
 import {
   advanceTestClockToNow,
   confirmSepaSetupIntent,
@@ -77,9 +77,7 @@ export async function useClockCustomer(
   contactId: string,
   customerId: string
 ): Promise<void> {
-  await (
-    await getDataSource()
-  )
+  await db
     .getRepository(ContactPaymentAccount)
     .upsert({ contactId, provider: PaymentProviderName.Stripe, customerId }, [
       'contactId',
@@ -205,11 +203,10 @@ export async function completePaymentMethodUpdate(
 export async function getContributionRow(
   contactId: string
 ): Promise<ContributionRow> {
-  const dataSource = await getDataSource();
-  const contribution = await dataSource
+  const contribution = await db
     .getRepository(ContactContribution)
     .findOneByOrFail({ contactId });
-  const account = await dataSource
+  const account = await db
     .getRepository(ContactPaymentAccount)
     .findOneBy({ contactId, provider: PaymentProviderName.Stripe });
   return Object.assign(contribution, {

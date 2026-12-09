@@ -1,8 +1,8 @@
 import { api } from '@beabee/test-utils/test-data';
 
-import { afterAll, beforeEach } from 'vitest';
+import { afterAll, beforeAll, beforeEach } from 'vitest';
 
-import { closeDataSource } from '#utils/database.ts';
+import { db } from '#utils/database.ts';
 
 // All tests share one address, so each test starts with fresh rate limits
 // instead of the counts earlier tests left behind
@@ -18,4 +18,5 @@ beforeEach(async () => {
   }
 });
 
-afterAll(closeDataSource);
+beforeAll(() => db.initialize());
+afterAll(() => db.destroy());
