@@ -1,3 +1,5 @@
+import type { ContactOriginData } from '@beabee/beabee-common';
+
 import config from '#config/config';
 import { getRepository } from '#database';
 import { log as mainLogger } from '#logging';
@@ -28,12 +30,20 @@ class ContactSyncService {
 
   /**
    * Create the external record for a new contact
+   * @param contact The new contact
+   * @param origin Where the contact signed up from, if known
    */
-  async createContact(contact: Contact): Promise<void> {
+  async createContact(
+    contact: Contact,
+    origin: ContactOriginData | null
+  ): Promise<void> {
     if (!this.isEnabled) return;
     log.info('Sync new contact ' + contact.id);
     try {
-      await this.provider.createContact(await this.withProfile(contact));
+      await this.provider.createContact(
+        await this.withProfile(contact),
+        origin
+      );
     } catch (err) {
       log.error(`Failed to sync new contact ${contact.id}`, err);
     }

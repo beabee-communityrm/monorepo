@@ -1,3 +1,5 @@
+import type { ContactOriginData } from '@beabee/beabee-common';
+
 import axios, { AxiosInstance } from 'axios';
 
 import { SalesforceContactSyncConfig, config } from '#config/config';
@@ -140,6 +142,23 @@ export function contactToProfileFields(
     // The flow linking profiles to contacts only runs on this status, and the
     // field has no default value
     Sync_Status__c: 'Updated',
+  };
+}
+
+/**
+ * The profile fields recording where a contact signed up from. Only written
+ * when the profile is created, as the origin never changes afterwards.
+ *
+ * @param origin The signup origin
+ * @returns A record of Salesforce field API names to values
+ */
+export function originToProfileFields(
+  origin: ContactOriginData
+): Record<string, string | null> {
+  return {
+    utm_source__c: origin.source.slice(0, 100) || null,
+    utm_medium__c: origin.medium.slice(0, 100) || null,
+    utm_campaign__c: origin.campaign.slice(0, 100) || null,
   };
 }
 

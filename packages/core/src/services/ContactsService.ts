@@ -156,7 +156,7 @@ class ContactsService {
         contact.idpSubject = idpSubject;
       }
 
-      await ContactSyncService.createContact(contact);
+      await ContactSyncService.createContact(contact, origin);
 
       return contact;
     } catch (error) {

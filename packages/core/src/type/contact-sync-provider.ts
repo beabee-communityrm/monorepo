@@ -1,3 +1,5 @@
+import type { ContactOriginData } from '@beabee/beabee-common';
+
 import type { Contact, ContactProfile } from '#models/index';
 
 /**
@@ -9,8 +11,12 @@ export interface ContactSyncProvider {
   /**
    * Create the external record for a new contact
    * @param contact The contact, with its profile loaded
+   * @param origin Where the contact signed up from, if known
    */
-  createContact(contact: Contact): Promise<void>;
+  createContact(
+    contact: Contact,
+    origin: ContactOriginData | null
+  ): Promise<void>;
   /**
    * Update the external record after a contact update
    * @param contact The contact, with its profile loaded and the updates applied
