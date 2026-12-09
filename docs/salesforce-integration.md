@@ -56,6 +56,9 @@ repaired by the next one. Text values are cut to the field lengths below.
 | `MailingCity_bee__c` (100) | contact sync | delivery address city |
 | `MailingPostcode_bee__c` (12) | contact sync | delivery address postcode |
 | `MailingCountry_bee__c` (100) | contact sync | delivery address country |
+| `utm_source__c` (100) | contact sync, on creation only | `utm_source` of the signup |
+| `utm_medium__c` (100) | contact sync, on creation only | `utm_medium` of the signup |
+| `utm_campaign__c` (100) | contact sync, on creation only | `utm_campaign` of the signup |
 | `Spotlight_bee__c` | newsletter | member of the `spotlight` group |
 | `Receive_Updates__c` | newsletter | member of the `updates` group |
 | `DOIDate_bee__c` | newsletter | date the contact became subscribed |
@@ -71,7 +74,10 @@ therefore sets it to `Updated`; the flow sets it to `Matched` or
 
 The contact sync writes on contact creation and whenever one of the mirrored
 contact or profile fields changes. `lastSeen` is written to the database
-directly on login and is picked up by the next write.
+directly on login and is picked up by the next write. The `utm_*` fields hold
+the origin the join page recorded when the signup started; they are written
+once, when the profile is created, and stay empty for contacts created
+without a signup.
 
 ## Newsletter state
 
