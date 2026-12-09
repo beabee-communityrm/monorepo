@@ -21,7 +21,7 @@ marked "from the code" was not seen in a run, see
 ## Sequence
 
 The arrows into the database name the table and the fields a step writes. The
-numbers are the requests and events the rest of the page refers to. Step 3
+numbered lines are the steps the rest of the page refers to. Step 3
 branches three times: on whether the contact has an account at Stripe, on
 whether they are a member, and on the outcome of the first payment. The events
 of step 4 are the ones beabee handles, in the order Stripe created them.
@@ -37,13 +37,15 @@ sequenceDiagram
     end
     participant S as Stripe
 
-    B->>A: 1. POST /contact/me/contribution (amount, period, payment method)
+    Note over B,S: 1. The contact asks to start
+    B->>A: POST /contact/me/contribution (amount, period, payment method)
     A->>S: create SetupIntent
     A->>D: payment_flow
     A-->>B: client secret
-    B->>S: 2. confirm SetupIntent with the card
-    Note over S: card saved, nothing charged
-    B->>A: 3. POST /contact/me/contribution/complete (SetupIntent ID)
+    Note over B,S: 2. The card is saved at Stripe, nothing is charged
+    B->>S: confirm SetupIntent with the card
+    Note over B,S: 3. The start is completed
+    B->>A: POST /contact/me/contribution/complete (SetupIntent ID)
     A->>D: lock payment_flow
     A->>S: read SetupIntent and card
     alt no account at Stripe
@@ -67,18 +69,19 @@ sequenceDiagram
         A->>S: cancel subscription
         A-->>B: 400 payment-failed
     end
+    Note over B,S: 4. Stripe reports the first payment
     alt paid
-        S->>W: 4. invoice.created
+        S->>W: invoice.created
         W->>D: payment: successful
         S->>W: invoice.paid
         W->>D: contact_role: the same date again
     else needs authentication
-        S->>W: 4. invoice.payment_failed
+        S->>W: invoice.payment_failed
         W->>D: activity_event: contact.payment.failed
         S->>W: invoice.created
         W->>D: payment: pending
     else declined
-        S->>W: 4. invoice.payment_failed
+        S->>W: invoice.payment_failed
         W->>D: activity_event: contact.payment.failed
         S->>W: invoice.created
         W->>D: payment: pending
