@@ -53,6 +53,11 @@ export class StripeWebhookEventHandler {
           event.data.previous_attributes
         );
         break;
+      case 'customer.subscription.pending_update_expired':
+        await this.handleCustomerSubscriptionPendingUpdateExpired(
+          event.data.object
+        );
+        break;
       case 'customer.subscription.deleted':
         await this.handleCustomerSubscriptionDeleted(event.data.object);
         break;
@@ -164,6 +169,27 @@ export class StripeWebhookEventHandler {
           nextAmount: null,
         });
       }
+    }
+  }
+
+  /**
+   * Handles a pending update that expired because its payment was never
+   * authenticated, by dropping the amount that was waiting for it. Stripe
+   * sends no customer.subscription.updated event for an expiry
+   * @param subscription The Stripe subscription whose pending update expired
+   */
+  private static async handleCustomerSubscriptionPendingUpdateExpired(
+    subscription: Stripe.Subscription
+  ): Promise<void> {
+    const contact = await PaymentService.getContactBySubscription(
+      subscription.id
+    );
+    const nextAmount =
+      contact && (await PaymentService.getContribution(contact)).nextAmount;
+    // A next amount without the pending flag is scheduled for the renewal
+    if (contact && nextAmount?.pending) {
+      log.info(`Pending update for subscription ${subscription.id} expired`);
+      await PaymentService.updateData(contact, { nextAmount: null });
     }
   }
 

@@ -24,6 +24,7 @@ import { getChargeableAmount } from '#utils/payment';
 export const STRIPE_WEBHOOK_EVENTS = [
   'customer.deleted',
   'customer.subscription.updated',
+  'customer.subscription.pending_update_expired',
   'customer.subscription.deleted',
   'invoice.created',
   'invoice.updated',

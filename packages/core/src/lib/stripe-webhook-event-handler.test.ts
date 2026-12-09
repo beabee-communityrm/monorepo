@@ -30,7 +30,10 @@ function createSubscription(
 }
 
 function createEvent(
-  type: 'customer.subscription.updated' | 'customer.subscription.deleted',
+  type:
+    | 'customer.subscription.updated'
+    | 'customer.subscription.pending_update_expired'
+    | 'customer.subscription.deleted',
   object: Stripe.Subscription,
   previous_attributes?: Partial<Stripe.Subscription>
 ): Stripe.Event {
@@ -176,6 +179,52 @@ describe('StripeWebhookEventHandler', () => {
       );
 
       expect(updateContact).not.toHaveBeenCalled();
+      expect(updateData).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('customer.subscription.pending_update_expired', () => {
+    it('clears a pending next amount', async () => {
+      getContactBySubscription.mockResolvedValue(
+        createContact({ chargeable: 18000, monthly: 15, pending: true })
+      );
+
+      await StripeWebhookEventHandler.handleEvent(
+        createEvent(
+          'customer.subscription.pending_update_expired',
+          createSubscription({})
+        )
+      );
+
+      expect(updateContact).not.toHaveBeenCalled();
+      expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
+    });
+
+    it('keeps a next amount scheduled for the renewal', async () => {
+      getContactBySubscription.mockResolvedValue(
+        createContact({ chargeable: 18000, monthly: 15 })
+      );
+
+      await StripeWebhookEventHandler.handleEvent(
+        createEvent(
+          'customer.subscription.pending_update_expired',
+          createSubscription({})
+        )
+      );
+
+      expect(updateData).not.toHaveBeenCalled();
+    });
+
+    it('ignores a subscription that is not ours', async () => {
+      getContactBySubscription.mockResolvedValue(null);
+
+      await StripeWebhookEventHandler.handleEvent(
+        createEvent(
+          'customer.subscription.pending_update_expired',
+          createSubscription({})
+        )
+      );
+
       expect(updateData).not.toHaveBeenCalled();
     });
   });
