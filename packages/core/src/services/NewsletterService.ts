@@ -127,6 +127,7 @@ class NewsletterService {
               : undefined
           );
 
+    const oldGroups = contact.newsletter.groups;
     await getRepository(ContactNewsletter).update(contact.id, {
       status: newState.status,
       groups: newState.groups,
@@ -134,7 +135,6 @@ class NewsletterService {
     contact.newsletter.status = newState.status;
     contact.newsletter.groups = newState.groups;
 
-    const oldGroups = contact.newsletter.groups;
     const groupsChanged =
       oldGroups.length !== newState.groups.length ||
       oldGroups.some((g) => !newState.groups.includes(g));
