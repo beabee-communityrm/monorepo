@@ -82,7 +82,7 @@ subscription.
 **The request is not checked.** A second cancellation, or one by a contact
 without a contribution, writes `cancelledAt` and the activity entry again.
 Cancelling a manual contribution removes its manual account, and with it the
-source and reference (from the code).
+source and reference.
 
 **Starting again** needs a card, because cancelling removed it. The contact
 starts as in [Starting a recurring contribution](./start-contribution.md), or

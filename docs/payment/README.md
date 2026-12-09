@@ -226,6 +226,7 @@ marked "from the code" was read from the code and not seen in a run.
 - [Switching to another kind of payment method](./flows/switch-payment-method.md)
 - [Cancelling a recurring contribution](./flows/cancel-contribution.md)
 - [A one-time contribution by a contact](./flows/one-time-contribution.md)
+- [Recording a manual contribution](./flows/manual-contribution.md)
 
 The sections below describe the other flows with beabee as one box.
 
@@ -276,48 +277,6 @@ active meanwhile. Only when the provider gives up and cancels the
 subscription does beabee cancel the contribution, as described under
 [Cancelling a recurring contribution](./flows/cancel-contribution.md). What a
 failed payment does to the membership's expiry date is provider-specific.
-
-### Manual contributions
-
-A contribution that is paid outside beabee, for example by bank transfer. An
-admin records it; beabee collects nothing, stores no payments for it and does
-not touch the membership. All three requests are for admins only.
-
-| Request                                                    | Contribution                                 | Manual account                  |
-| ---------------------------------------------------------- | -------------------------------------------- | ------------------------------- |
-| `POST /contact/:id/contribution` with a manual payment     | Provider `manual`, with the amount and period | Set, with source and reference  |
-| `PATCH /contact/:id/contribution` on a manual contribution | New amount and period                        | Unchanged                       |
-| `DELETE /contact/:id/contribution`                         | No provider, no amount, no period            | Removed                         |
-
-The `POST` is the same request that starts an automatic contribution. What
-tells them apart is the payment object, `{ "method": "manual" }` with an
-optional source and reference. It sets the contribution or replaces the one
-that is there, and can also be sent along with a new contact in
-`POST /contact`. The API reports the contact's payment source in the same
-shape, as long as the manual account exists.
-
-`manual` is a payment method like card or direct debit, and the manual account
-records it as the kind it holds. It is only accepted in this payment object:
-requests that set up a payment method at a provider refuse it, and it cannot
-be offered on the join form.
-
-- **Amount and period are required.**
-- **The membership is the admin's job.** They set its dates on the role;
-  nothing extends or ends it for a manual contributor.
-- **Setting and removing are switches.** They release what the contact had,
-  see
-  [Switching to another kind of payment method](./flows/switch-payment-method.md):
-  a subscription that pays for a membership has
-  to be cancelled first, and a saved payment method is removed at its
-  provider.
-- **The member cannot change a manual contribution.** Their change request is
-  refused. What they can do is start an automatic contribution, which follows
-  [Starting a recurring contribution](./flows/start-contribution.md) and
-  first charges
-  on the Renewal Date. Their manual account is removed.
-
-Each of the three requests is added to the contact's activity and passed on to
-the newsletter.
 
 ### Changes made at the provider
 
