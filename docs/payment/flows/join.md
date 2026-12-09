@@ -86,7 +86,8 @@ sequenceDiagram
 
 **Needs authentication.** The answer of step 4 also carries a
 `paymentClientSecret`, with which the browser authenticates the payment. What
-follows is in [Stripe](../stripe.md#starting-a-contribution).
+follows is the same as for a start, see
+[Starting a recurring contribution](./start-contribution.md).
 
 **Declined.** The contact exists with a customer and a saved card and has no
 contribution: the "saved payment method only" state from

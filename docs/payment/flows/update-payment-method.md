@@ -6,9 +6,7 @@ touches. It has the two requests of a start: one before the new card is saved
 at Stripe, and one after it. No amount or period is sent.
 
 [Contributions and payments](../README.md) explains what a recurring
-contribution is.
-What a provider does with the new payment method is in its document:
-[Stripe](../stripe.md#changing-the-payment-method),
+contribution is. Where GoCardless differs is in
 [GoCardless](../gocardless.md#changing-the-payment-method).
 
 A statement marked "from the code" was not seen in a run, see
@@ -67,7 +65,8 @@ The contribution, the subscription and the membership are not touched. No
 email is sent and nothing is added to `activity_event`.
 
 **The subscription follows the customer.** It charges the customer's default
-card, so the change needs no request for the subscription itself.
+card, so the change needs no request for the subscription itself. The
+customer's address is replaced with the billing address of the new card.
 
 **A contact without a subscription** can save a card this way: one who never
 started, one whose start was declined, or one who cancelled. Nothing is

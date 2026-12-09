@@ -16,9 +16,7 @@ for. An annual one has the difference for the whole months that remain, and
 the member chooses whether to pay it now.
 
 [Contributions and payments](../README.md) explains what a recurring
-contribution is.
-What a provider is told for each kind of change is in its document:
-[Stripe](../stripe.md#changing-the-amount-or-the-period),
+contribution is. Where GoCardless differs is in
 [GoCardless](../gocardless.md#changing-the-amount-or-the-period).
 
 A statement marked "from the code" was not seen in a run, see
@@ -127,11 +125,14 @@ of 0. For a change to annual, the year starts on the Renewal Date.
 of an annual contribution of 60, an increase to 120 costs 55: eleven months.
 
 **Difference not paid.** Stripe holds the change until the payment is
-authenticated, see [Stripe](../stripe.md#changing-the-amount-or-the-period).
-If it never is, or the card was declined, Stripe drops the change after about
+authenticated. It then applies the change, and beabee moves the Next Amount to
+the amount (from the code). If it never is, or the card was declined, Stripe drops the change after about
 a day and voids the invoice, and the payment becomes cancelled. Stripe reports
 that with an event beabee does not handle, so `nextAmount` stays, marked as
 pending, until a new change.
+
+**By direct debit** the price changes at once, and the invoice for the
+difference is collected by debit (from the code).
 
 **A decrease is never refunded.** It is scheduled also when the member chose
 to pay now.

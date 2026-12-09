@@ -1,17 +1,15 @@
 # Starting a recurring contribution
 
 A contact who is logged in and has no recurring contribution starts one and
-pays by card
-through Stripe. This page follows that one path through every part of beabee
-it touches. The start is two requests: one before the card is saved at Stripe,
-and one after it, which creates the customer and the subscription.
+pays by card through Stripe. This page follows that one path through every
+part of beabee it touches. The start is two requests: one before the card is
+saved at Stripe, and one after it, which creates the customer and the
+subscription.
 
 [Contributions and payments](../README.md) explains what a recurring
 contribution is. A visitor without an account takes the same steps spread over
-a signup, see [Joining with a recurring contribution](./join.md). How a provider sets up the payment
-method and takes the first payment is in its document:
-[Stripe](../stripe.md#starting-a-contribution),
-[GoCardless](../gocardless.md#starting-a-contribution).
+a signup, see [Joining with a recurring contribution](./join.md). Where
+GoCardless differs is in [GoCardless](../gocardless.md#starting-a-contribution).
 
 A statement marked "from the code" was not seen in a run, see
 [Flows](../README.md#flows).
@@ -97,8 +95,12 @@ sequenceDiagram
 No email is sent.
 
 **Needs authentication.** Step 3 answers with a `clientSecret`, with which the
-browser authenticates the payment. What follows is in
-[Stripe](../stripe.md#starting-a-contribution).
+browser authenticates the payment. The membership is granted before any money
+has moved. Once the payment is authenticated, Stripe reports the invoice as
+paid. If it never is, Stripe gives up on the subscription after about 23
+hours: beabee then removes the membership and the subscription from the
+contribution and sends the "contribution didn't start" email (all from the
+code).
 
 **Declined.** The contact has a customer and a saved card and no contribution:
 the "saved payment method only" state from
@@ -113,7 +115,10 @@ for is not paid twice.
 
 **A saved payment method of another kind** is released first, see
 [Switching](../README.md#switching). A manual contributor is such a contact,
-and also gets the "manual to automatic" email (both from the code).
+and also gets the "manual to automatic" email. One who is a member first gets
+a subscription on the previous amount, starting on the Renewal Date, which is
+then changed to the new amount, so that Stripe can work out the difference to
+pay (all from the code).
 
 **A start that is not finished** leaves `payment_flow` and an unused
 SetupIntent. `database clean` removes the row after seven days (from the
