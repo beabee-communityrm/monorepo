@@ -110,6 +110,11 @@ export async function writeStackEnv(
     }
   }
   values.set('STACK_INTEGRATIONS', integrations.join(','));
+  const profiles = [
+    values.get('COMPOSE_PROFILES'),
+    ...integrations.map((name) => INTEGRATIONS[name].profile),
+  ].filter(Boolean);
+  if (profiles.length) values.set('COMPOSE_PROFILES', profiles.join(','));
 
   const example = await readFile(join(stack.root, '.env.example'), 'utf8');
   const lines = example.split('\n').map((line) => {

@@ -14,8 +14,14 @@ import { MCWebhook } from '@beabee/core/type';
  * @param webhookSecret Signing secret of a Stripe CLI listener. Stripe only
  * accepts public URLs for webhook endpoints, so a local instance stores the
  * listener's secret instead of creating one
+ * @param membershipProductId An existing membership product to use instead
+ * of creating one, e.g. one product shared by local instances
  */
-export const setupStripe = async (danger: boolean, webhookSecret?: string) => {
+export const setupStripe = async (
+  danger: boolean,
+  webhookSecret?: string,
+  membershipProductId?: string
+) => {
   if (!config.stripe.secretKey) {
     console.log('BEABEE_STRIPE_SECRETKEY not set, skipping Stripe setup');
     return;
@@ -32,7 +38,15 @@ export const setupStripe = async (danger: boolean, webhookSecret?: string) => {
       // Step 1: Check/create membership product
       const productId = optionsService.getText('stripe-membership-product-id');
 
-      if (productId) {
+      if (membershipProductId) {
+        if (danger) {
+          await optionsService.set(
+            'stripe-membership-product-id',
+            membershipProductId
+          );
+        }
+        console.log(`✅ Using membership product: ${membershipProductId}`);
+      } else if (productId) {
         console.log(`✅ Membership product already exists: ${productId}`);
       } else {
         console.log('Creating Stripe membership product...');
