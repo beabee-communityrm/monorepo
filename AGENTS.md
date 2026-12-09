@@ -120,6 +120,8 @@ For all TypeScript, JavaScript, and Vue files:
 
 **Code:** TypeScript prop interfaces with JSDoc | `defineEmits<>()` syntax | `computed` for class logic | `withDefaults()` for props | Defensive event handlers
 
+**Routing:** Vue Router for current route + navigation (`useRoute()` | `router.currentRoute` | `router.push`), never `window.location` | `window.location` only to leave the app (e.g. payment redirect)
+
 **Features:** Props for customization | Slots for content projection | Event system | Proper disabled states
 
 **CNR mode:** CNR instances always get `hideContribution: true` at setup (policy, not code) → `!hideContribution` alone hides contribution UI
