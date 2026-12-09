@@ -1,5 +1,7 @@
 /** An integration that `stack up --integrations` enables */
 export interface Integration {
+  /** The Compose profile of the services it needs */
+  profile?: string;
   /** Settings it always gets, whatever `env.local` says */
   set?: Record<string, string>;
   /** Payment methods it adds to the join form */

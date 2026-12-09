@@ -102,11 +102,20 @@ export const setupCommand: CommandModule = {
                     type: 'string',
                     describe:
                       'Store this signing secret instead of creating a webhook endpoint, for a local Stripe CLI listener',
+                  })
+                  .option('membership-product-id', {
+                    type: 'string',
+                    describe:
+                      'Use this existing membership product instead of creating one',
                   }),
               handler: async (argv) => {
                 const { setupStripe } =
                   await import('../actions/setup/integrations.js');
-                return setupStripe(argv.danger, argv.webhookSecret);
+                return setupStripe(
+                  argv.danger,
+                  argv.webhookSecret,
+                  argv.membershipProductId
+                );
               },
             })
             .command({

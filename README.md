@@ -105,7 +105,7 @@ The `docker-compose.yml` file defines several services, including:
 - `stripe_cli`: Stripe CLI forwarding webhooks to `webhook_app` (profile `stripe`)
 - `auth`: Keycloak identity provider for testing OIDC login (profile `keycloak`)
 
-Services with a profile only start when it is enabled, e.g. `COMPOSE_PROFILES=stripe` in `~/.config/beabee/env.local`, or `docker compose --profile stripe up -d`.
+Services with a profile only start when it is enabled: `yarn dev-cli stack up --integrations stripe` enables `stripe`, others go at the top of `~/.config/beabee/env.local`, e.g. `COMPOSE_PROFILES=keycloak`, or `docker compose --profile keycloak up -d`.
 
 The frontend service is configured to use the `BEABEE_AUDIENCE` environment variable for API requests.
 
