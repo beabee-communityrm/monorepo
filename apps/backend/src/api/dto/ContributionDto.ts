@@ -8,19 +8,19 @@ import {
   IsBoolean,
   IsEnum,
   IsIn,
-  IsNumber,
+  IsInt,
   IsOptional,
   IsString,
 } from 'class-validator';
 
 import IsTrustedUrl from '#api/validators/IsTrustedUrl';
+import IsValidContributionAmount from '#api/validators/IsValidContributionAmount';
 import IsValidPayFee from '#api/validators/IsValidPayFee';
-import MinContributionAmount from '#api/validators/MinContributionAmount';
 
 import { StartPaymentFlowDto } from './PaymentFlowDto.js';
 
 export class UpdateContributionDto {
-  @MinContributionAmount()
+  @IsValidContributionAmount()
   amount!: number;
 
   @IsEnum(ContributionPeriod)
@@ -49,7 +49,7 @@ export class ForceUpdateContributionDto {
   type!: ContributionType.Manual | ContributionType.None;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   amount?: number;
 
   @IsOptional()
