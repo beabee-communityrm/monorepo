@@ -98,17 +98,6 @@ export async function writeStackEnv(
   integrations: string[]
 ): Promise<void> {
   const { shared, sections } = await readLocalFile();
-  for (const name of integrations) {
-    const missing = INTEGRATIONS[name].required.filter(
-      (key) => !sections[name]?.[key]
-    );
-    if (missing.length) {
-      throw new Error(
-        `${name} needs ${missing.join(', ')} in the [${name}] section of ${localFile}`
-      );
-    }
-  }
-
   const values = new Map<string, string>();
   for (const settings of [
     shared,
