@@ -85,11 +85,15 @@ export class SalesforceProvider implements NewsletterProvider {
     key: string,
     oldKey = key
   ): Promise<NewsletterContact> {
-    log.info('Upsert contact ' + key);
     const groups = applyGroupChange(contact);
     const newlySubscribed =
       contact.status === NewsletterStatus.Subscribed &&
       contact.previous?.status !== NewsletterStatus.Subscribed;
+    log.info('Upsert contact ' + key, {
+      status: contact.status,
+      previousStatus: contact.previous?.status,
+      groups,
+    });
     try {
       await this.api.patch(profileUrl(key), {
         ...identityFields(contact),
