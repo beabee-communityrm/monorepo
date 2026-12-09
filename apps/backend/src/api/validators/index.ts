@@ -9,7 +9,7 @@ export * from './IsSlug.js';
 export * from './IsTrustedUrl.js';
 export * from './IsType.js';
 export * from './IsUrl.js';
+export * from './IsValidContributionAmount.js';
 export * from './IsValidPayFee.js';
 export * from './IsVariantsObject.js';
 export * from './IsVatNumber.js';
-export * from './MinContributionAmount.js';

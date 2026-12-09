@@ -6,7 +6,6 @@ import {
   ValidationArguments,
   ValidationOptions,
   buildMessage,
-  isNumber,
 } from 'class-validator';
 
 function getMinAmount(period: ContributionPeriod) {
@@ -30,21 +29,24 @@ function getPeriod(
     : undefined;
 }
 
-export default function MinContributionAmount(
+export default function IsValidContributionAmount(
   validationOptions?: ValidationOptions
 ): PropertyDecorator {
   return ValidateBy(
     {
-      name: 'minContributionAmount',
+      name: 'isValidContributionAmount',
       validator: {
         validate: (value, args) => {
           const period = getPeriod(args);
-          return !!period && isNumber(value) && value >= getMinAmount(period);
+          return (
+            !!period && Number.isInteger(value) && value >= getMinAmount(period)
+          );
         },
         defaultMessage: buildMessage((eachPrefix, args) => {
           const period = getPeriod(args);
           return period
-            ? eachPrefix + `$property must be at least ${getMinAmount(period)}`
+            ? eachPrefix +
+                `$property must be a whole number of at least ${getMinAmount(period)}`
             : eachPrefix + `must have a valid period`;
         }, validationOptions),
       },

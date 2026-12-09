@@ -10,6 +10,7 @@ import {
   IsDate,
   IsEnum,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -23,6 +24,7 @@ import { GetContactDto } from '#api/dto/ContactDto';
 import { StartPaymentFlowDto } from './PaymentFlowDto.js';
 
 export class CreatePaymentDto extends StartPaymentFlowDto {
+  @IsInt()
   @Min(1)
   amount!: number;
 
