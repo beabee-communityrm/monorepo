@@ -50,6 +50,7 @@ repaired by the next one. Text values are cut to the field lengths below.
 | `LastName_bee__c` (50) | both | lastname |
 | `Sync_Status__c` | both | always `Updated` |
 | `ProfileCreateDate_bee__c` | contact sync | `joined` |
+| `FirstLogin_bee__c` | contact sync | `joined` |
 | `LastSeen_bee__c` | contact sync | `lastSeen`, or empty |
 | `beabeeProfileLink_bee__c` | contact sync | link to the contact in the beabee admin |
 | `MailingStreet_bee__c` (100) | contact sync | delivery address lines 1 and 2 |
