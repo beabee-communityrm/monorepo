@@ -12,10 +12,7 @@ method and takes the first payment is in its document:
 [Stripe](../stripe.md#starting-a-contribution),
 [GoCardless](../gocardless.md#starting-a-contribution).
 
-Observed in runs against Stripe in test mode: the first payment succeeds, is
-declined, and needs authentication; a declined start is followed by a second
-one; and a contact cancels and starts again while still a member. A statement
-marked "from the code" was not seen in a run, see
+A statement marked "from the code" was not seen in a run, see
 [Flows](../README.md#flows).
 
 ## Sequence
@@ -62,7 +59,7 @@ sequenceDiagram
         A->>S: create subscription, first invoice<br/>on the Renewal Date
     end
     alt paid, needs authentication, or not charged yet
-        A->>D: contact_contribution: provider, period,<br/>monthlyAmount, payFee, subscriptionId
+        A->>D: contact_contribution: provider, period, monthlyAmount,<br/>payFee, subscriptionId, cancelledAt cleared
         A->>D: contact_role: member until<br/>period end plus grace period
         A-->>B: needs authentication: 400 payment-requires-action<br/>otherwise: 200, the contribution
     else declined
@@ -96,44 +93,27 @@ sequenceDiagram
     end
 ```
 
-**Paid.** The request of step 3 grants the membership. The payment row is
-written only by the webhook: in a run where no event reached the webhook app,
-the start ended with a member and no payment row. No email is sent.
+No email is sent.
 
-**Needs authentication.** Step 3 answers 400 with a `clientSecret`, and the
-browser authenticates the payment with it. The contribution is stored and the
-contact is a member while the payment is pending. What follows a completed or
-an abandoned authentication is in
-[Stripe](../stripe.md#starting-a-contribution); neither was run.
+**Needs authentication.** Step 3 answers with a `clientSecret`, with which the
+browser authenticates the payment. What follows is in
+[Stripe](../stripe.md#starting-a-contribution).
 
-**Declined.** The card was saved before the subscription was created, so the
-contact has a customer and a saved card, no contribution and no membership.
-This is the "saved payment method only" state from
-[Contact states](../README.md#contact-states). The subscription was never
-stored, which is why the event for its expiry finds no contact.
+**Declined.** The contact has a customer and a saved card and no contribution:
+the "saved payment method only" state from
+[Contact states](../README.md#contact-states). A new start replaces the card.
 
-**A second submit of step 3** finds `payment_flow` locked, changes nothing and
-answers 200 with the contribution as it stands. That is also the answer after
-a declined or an unauthenticated first submit.
+**A second submit of step 3** changes nothing and answers 200 with the
+contribution as it stands, also after a declined or an unauthenticated first
+submit.
 
-**A saved card**, for example after a declined start. Step 3 creates no
-customer, and the new card takes the place of the previous one.
-
-**A member**, for example a contact who cancelled and starts again before the
-membership runs out. The subscription is created without a charge and its
-first invoice is due on the Renewal Date, so that time already paid for is not
-paid twice. Step 3 also clears `cancelledAt` on `contact_contribution`, and
-`contact_role` keeps its date. There is no payment row until the Renewal Date.
+**A member** is first charged on the Renewal Date so that time already paid
+for is not paid twice.
 
 **A saved payment method of another kind** is released first, see
 [Switching](../README.md#switching). A manual contributor is such a contact,
-and also gets the "manual to automatic" email (from the code). This was not
-run for this page.
+and also gets the "manual to automatic" email (both from the code).
 
-## If a step does not finish
-
-| Stops after                     | What is left                                  | What clears it                                                                                     |
-| ------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Step 1 or 2: the contact leaves | `payment_flow`, an unused SetupIntent         | `database clean` removes the row after seven days (from the code). The SetupIntent stays at Stripe |
-| Step 3, payment declined        | A customer with a saved card, no contribution | A new start, which replaces the card                                                               |
-| Step 3, before step 4           | A member without a payment row                | The webhook. Stripe repeats an event the webhook app did not accept                                |
+**A start that is not finished** leaves `payment_flow` and an unused
+SetupIntent. `database clean` removes the row after seven days (from the
+code). The SetupIntent stays at Stripe.
