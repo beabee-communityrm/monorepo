@@ -18,7 +18,6 @@
   },
   "dependencies": {
     "@beabee/client": "workspace:*",
-    "@beabee/core": "workspace:*",
     "@beabee/test-utils": "workspace:*",
     "stripe": "^15.12.0",
     "typeorm": "^1.1.2"

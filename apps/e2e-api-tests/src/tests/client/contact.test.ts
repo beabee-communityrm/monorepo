@@ -5,7 +5,7 @@ import {
   RoleTypeData,
 } from '@beabee/beabee-common';
 import { ApiError, BeabeeClient, ContactClient } from '@beabee/client';
-import { ContactRole } from '@beabee/core/models';
+import { ContactRole } from '@beabee/test-utils/database';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { Secret, TOTP } from 'otpauth';
