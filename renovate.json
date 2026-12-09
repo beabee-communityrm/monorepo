@@ -1,1 +1,37 @@
-{}
+{
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 10,
+  "packageRules": [
+    {
+      "description": "Don't apply major updates in apps/legacy",
+      "matchFileNames": ["apps/legacy/**"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Keep some packages on their current versions everywhere",
+      "matchPackageNames": [
+        "@formio/vue",
+        "maplibre-gl",
+        "@maptiler/geocoding-control",
+        "stripe",
+        "@stripe/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Keep TypeScript on its current version in frontends and packages/vue",
+      "matchPackageNames": ["typescript"],
+      "matchFileNames": [
+        "apps/frontend/**",
+        "apps/frontend-old/**",
+        "packages/vue/**"
+      ],
+      "enabled": false
+    }
+  ],
+  "dependencyDashboard": true,
+  "major": {
+    "dependencyDashboardApproval": true
+  }
+}
