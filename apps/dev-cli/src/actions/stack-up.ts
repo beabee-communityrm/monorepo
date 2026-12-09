@@ -47,7 +47,7 @@ Stack ${stack.name} is up
 
   App:         ${host}:${ports.ROUTER_PORT} (new frontend: ${host}:${ports.ROUTER_PORT}/?frontend=new)
   Superadmin:  ${adminEmail} / ${ADMIN_PASSWORD}
-  Emails:      ${host}:${ports.MAIL_PORT}
+  Emails:      ${host}:${ports.MAIL_PORT}/index.html
   Database:    postgres://membership_system:membership_system@localhost:${ports.DB_PORT}/membership_system
   MinIO:       ${host}:${ports.BEABEE_MINIO_PORT_CONSOLE}
   yarn dev:    ${host}:${ports.VITE_DEV_SERVER_PORT}
