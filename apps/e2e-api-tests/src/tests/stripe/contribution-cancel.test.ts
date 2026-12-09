@@ -15,6 +15,7 @@ import {
   client,
   completeContribution,
   completePaymentMethodUpdate,
+  createClockContact,
   createContributor,
   getContribution,
   getContributionRow,
@@ -26,6 +27,7 @@ import {
 import {
   DAY,
   advanceTestClock,
+  advanceTestClockToNow,
   confirmSetupIntent,
   deleteCustomer,
   getPaymentMethodCustomer,
@@ -138,6 +140,106 @@ describe.skipIf(!hasStripeKey)(
       expect(
         (await getContributionRow(contactId)).subscriptionId
       ).not.toBeNull();
+    });
+
+    it('charges a card that replaced a declined one at the next attempt', async () => {
+      const { contactId, clockId, contribution } = await createContributor(
+        5,
+        ContributionPeriod.Monthly
+      );
+      await completePaymentMethodUpdate(
+        contactId,
+        await confirmSetupIntent(
+          await startPaymentMethodUpdate(contactId),
+          'pm_card_chargeCustomerFail'
+        )
+      );
+
+      await advanceTestClock(clockId, 32 * DAY);
+      await waitFor('the failed payment event', async () => {
+        const { items } = await client.contact.listActivity(contactId);
+        return items.some(
+          (event) => event.eventType === ActivityEventType.ContactPaymentFailed
+        );
+      });
+
+      // Replacing the card does not pay the open invoice
+      const updated = await completePaymentMethodUpdate(
+        contactId,
+        await confirmSetupIntent(
+          await startPaymentMethodUpdate(contactId),
+          'pm_card_visa'
+        )
+      );
+      expect(updated.membershipExpiryDate).toEqual(
+        contribution.membershipExpiryDate
+      );
+      await waitForPayments(contactId, [
+        PaymentStatus.Successful,
+        PaymentStatus.Pending,
+      ]);
+
+      // Long enough for Stripe's next attempt, whatever its schedule
+      await advanceTestClock(clockId, 14 * DAY);
+
+      await waitForPayments(contactId, [
+        PaymentStatus.Successful,
+        PaymentStatus.Successful,
+      ]);
+      const renewed = await waitFor('the membership to extend', async () => {
+        const current = await getContribution(contactId);
+        return current.membershipExpiryDate! >
+          contribution.membershipExpiryDate!
+          ? current
+          : undefined;
+      });
+      expect(renewed.cancellationDate).toBeUndefined();
+    });
+
+    it('keeps the contribution of a subscription Stripe gave up on, and records its next invoice as a draft', async () => {
+      // Long enough ago for the retries of the first renewal to be used up
+      // and the following renewal to have come
+      const { contactId, clockId } = await createClockContact(75);
+      await completeContribution(
+        contactId,
+        await confirmSetupIntent(
+          await startContribution(contactId, {
+            amount: 5,
+            period: ContributionPeriod.Monthly,
+          }),
+          'pm_card_visa'
+        )
+      );
+      await waitForPayments(contactId, [PaymentStatus.Successful]);
+      await completePaymentMethodUpdate(
+        contactId,
+        await confirmSetupIntent(
+          await startPaymentMethodUpdate(contactId),
+          'pm_card_chargeCustomerFail'
+        )
+      );
+
+      await advanceTestClockToNow(clockId, 30 * DAY);
+
+      // Stripe goes on creating invoices for the subscription without
+      // charging them
+      await waitForPayments(contactId, [
+        PaymentStatus.Successful,
+        PaymentStatus.Pending,
+        PaymentStatus.Draft,
+      ]);
+
+      // What Stripe does after its last attempt is set in the Stripe account
+      const { subscriptionId } = await getContributionRow(contactId);
+      expect(await getSubscriptionStatus(subscriptionId!)).toBe('unpaid');
+
+      const current = await getContribution(contactId);
+      expect(current).toMatchObject({
+        type: ContributionType.Automatic,
+        amount: 5,
+        membershipStatus: MembershipStatus.Expired,
+      });
+      expect(current.cancellationDate).toBeUndefined();
     });
 
     it('ends the contribution of a Stripe customer that was deleted', async () => {

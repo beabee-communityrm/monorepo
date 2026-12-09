@@ -45,7 +45,10 @@ const completeUrl = client.signup.completeUrl;
  * removed when the test finishes
  * @param daysAgo How far in the past the clock starts
  */
-export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
+export async function createClockContact(
+  daysAgo = 0,
+  paymentMethod = PaymentMethod.StripeCard
+): Promise<ClockContact> {
   const email = `stripe-clock-${Date.now()}@example.com`;
 
   const clockId = await createTestClock(daysAgo);
@@ -59,7 +62,7 @@ export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
   });
   onTestFinished(() => client.contact.delete(contact.id));
 
-  await useClockCustomer(contact.id, customerId);
+  await useClockCustomer(contact.id, customerId, paymentMethod);
 
   return { contactId: contact.id, clockId, customerId, email };
 }
@@ -70,19 +73,24 @@ export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
  */
 export async function useClockCustomer(
   contactId: string,
-  customerId: string
+  customerId: string,
+  paymentMethod = PaymentMethod.StripeCard
 ): Promise<void> {
   await query(
     'UPDATE contact_contribution SET method = $1, "customerId" = $2 WHERE "contactId" = $3',
-    [PaymentMethod.StripeCard, customerId, contactId]
+    [paymentMethod, customerId, contactId]
   );
 }
 
-async function startFlow(path: string, body: object): Promise<string> {
+async function startFlow(
+  path: string,
+  body: object,
+  paymentMethod = PaymentMethod.StripeCard
+): Promise<string> {
   const { data: flow } =
     await client.contact.contribution.fetch.post<PaymentFlowResult>(path, {
       ...body,
-      paymentMethod: PaymentMethod.StripeCard,
+      paymentMethod,
       completeUrl,
     });
   if (!flow.clientSecret) {
@@ -92,18 +100,19 @@ async function startFlow(path: string, body: object): Promise<string> {
 }
 
 /**
- * Start the setup of a card contribution
+ * Start the setup of a contribution, paid by card unless stated otherwise
  * @returns The setup intent's client secret
  */
 export async function startContribution(
   contactId: string,
-  form: ContributionForm
+  form: ContributionForm,
+  paymentMethod = PaymentMethod.StripeCard
 ): Promise<string> {
-  return await startFlow(`/${contactId}/contribution`, {
-    payFee: false,
-    prorate: false,
-    ...form,
-  });
+  return await startFlow(
+    `/${contactId}/contribution`,
+    { payFee: false, prorate: false, ...form },
+    paymentMethod
+  );
 }
 
 export async function completeContribution(
