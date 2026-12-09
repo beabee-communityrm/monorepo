@@ -4,6 +4,11 @@ import { entities } from '@beabee/core/entities';
 
 import { DataSource } from 'typeorm';
 
+// Tests and seeders get the entities and their enums from here, not from core,
+// so they write rows directly and don't reach for core's services
+export * from '@beabee/core/models';
+export { PaymentProviderName } from '@beabee/core/type';
+
 /**
  * Create a connection to a local stack's database that reads and writes
  * through the core entities. Call `initialize()` before using it
