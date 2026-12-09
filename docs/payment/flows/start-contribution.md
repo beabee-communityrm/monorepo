@@ -97,10 +97,10 @@ No email is sent.
 **Needs authentication.** Step 3 answers with a `clientSecret`, with which the
 browser authenticates the payment. The membership is granted before any money
 has moved. Once the payment is authenticated, Stripe reports the invoice as
-paid. If it never is, Stripe gives up on the subscription after about 23
-hours: beabee then removes the membership and the subscription from the
-contribution and sends the "contribution didn't start" email (all from the
-code).
+paid (from the code). If it never is, Stripe gives up on the subscription
+after about a day: beabee then removes the membership and the subscription
+from the contribution and sends the "contribution didn't start" email, see
+[Changes made at Stripe](./changes-at-stripe.md).
 
 **Declined.** The contact has a customer and a saved card and no contribution:
 the "saved payment method only" state from
