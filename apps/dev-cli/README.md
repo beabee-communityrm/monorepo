@@ -21,16 +21,25 @@ yarn workspace @beabee/dev-cli start <command>
 Run this checkout's stack. Each checkout, worktrees included, gets its own stack named after its directory, at `http://<name>.localhost:<port>`.
 
 ```bash
-yarn dev-cli stack up [--fresh]
+yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid]
 yarn dev-cli stack down
 yarn dev-cli stack destroy
 ```
 
 `stack up`:
 
-1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
+1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the enabled integrations' fixed settings and the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
 2. Runs `docker compose up -d`, which starts the services without a profile and runs the migrations
-3. Creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, and prints the URLs
+3. Creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, sets the join form's payment methods to the enabled integrations' and prints the URLs
+
+`--integrations` enables integrations, comma-separated, or `none`; later runs without it keep the last selection (`STACK_INTEGRATIONS` in `.env`). An enabled integration takes its settings from `env.local` by their prefix; a disabled one keeps `.env.example`'s local defaults, whatever `env.local` says:
+
+| Integration  | Settings from `env.local` | Always set                                                                                            |
+| ------------ | ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `maptiler`   | `BEABEE_MAPTILER_*`       |                                                                                                       |
+| `captchafox` | `BEABEE_CAPTCHAFOX_*`     |                                                                                                       |
+| `gocardless` | `BEABEE_GOCARDLESS_*`     | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally |
+| `sendgrid`   | `BEABEE_EMAIL_*`          | SendGrid as the email provider, in test mode: emails are validated, not delivered                     |
 
 `--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data.
 

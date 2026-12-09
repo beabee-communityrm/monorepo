@@ -54,6 +54,8 @@ BEABEE_STRIPE_SECRETKEY=sk_test_...
 BEABEE_MAPTILER_KEY=your_maptiler_api_key
 ```
 
+The settings of an integration such as MapTiler or SendGrid only reach `.env` when it is enabled with `yarn dev-cli stack up --integrations maptiler,sendgrid`; see `apps/dev-cli/README.md` for the list.
+
 > ⚠️ **Important**: Use test keys for development, never production keys in local environment.
 
 ### Stripe setup (development)
@@ -226,7 +228,7 @@ Use MapTiler to power the public map in CrowdNewsroom.
 2. **Add the key to `env.local` and restart**
    - Set `BEABEE_MAPTILER_KEY=...` in `~/.config/beabee/env.local` and apply changes:
      ```bash
-     yarn dev-cli stack up
+     yarn dev-cli stack up --integrations maptiler
      ```
 
 3. **Copy a vector style URL**
