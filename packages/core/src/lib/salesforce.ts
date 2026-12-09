@@ -131,6 +131,7 @@ export function contactToProfileFields(
   return {
     ...identityFields(contact),
     ProfileCreateDate_bee__c: contact.joined.toISOString(),
+    FirstLogin_bee__c: contact.joined.toISOString(),
     LastSeen_bee__c: contact.lastSeen?.toISOString() ?? null,
     beabeeProfileLink_bee__c: `${config.audience}/admin/contacts/${contact.id}`,
     MailingStreet_bee__c: address
