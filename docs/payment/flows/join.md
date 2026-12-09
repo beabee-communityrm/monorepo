@@ -6,8 +6,9 @@ through every part of beabee it touches. Nothing about the contact exists
 until the email address is confirmed: the contact, the Stripe customer and the
 subscription are all created by that one request.
 
-What a contribution is, and the rules every start follows, are in
-[Contributions and payments](../README.md).
+[Contributions and payments](../README.md) explains what a contribution is. A
+contact who is logged in takes the same steps without a signup, see
+[Starting a contribution](./start.md).
 
 Observed in three runs against Stripe in test mode: the first payment succeeds,
 is declined, and needs authentication. A statement marked "from the code" was

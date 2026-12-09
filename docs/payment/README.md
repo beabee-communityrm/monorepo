@@ -204,12 +204,16 @@ provider, stays a manual contributor and loses the manual account.
 
 ## Flows
 
-The sections below describe each flow with beabee as one box. A flow page, such
-as [Joining with a contribution](./flows/join.md), follows one flow through the
-API app, the database, the webhook app and the provider. What a flow page
-states was observed: the flow was run against the provider in test mode, and
-the tables were read after each step. A statement marked "from the code" was
-read from the code and not seen in a run.
+A flow page follows one flow through the API app, the database, the webhook
+app and the provider. What a flow page states was observed: the flow was run
+against the provider in test mode, and the tables were read after each step. A
+statement marked "from the code" was read from the code and not seen in a run.
+
+- [Joining with a contribution](./flows/join.md)
+- [Joining with a one-time donation](./flows/join-donation.md)
+- [Starting a contribution](./flows/start.md)
+
+The sections below describe the other flows with beabee as one box.
 
 ### Switching
 
@@ -246,51 +250,6 @@ payment method is refused at its first request, and checked again on
 completion.
 
 **Accounts at payment providers stay**, without their payment method.
-
-### Starting a contribution
-
-For a contact who is logged in. Joining differs as described at the end.
-
-Every provider splits the start in two: the member first sets up a payment
-method at the provider, then beabee creates the subscription on it. How the
-payment method is set up, and whether the result of the first payment is
-known straight away, is in each provider's document.
-
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant BE as beabee
-    participant P as Provider
-
-    B->>BE: POST /contact/me/contribution (amount, period, payment method)
-    BE->>P: begin setting up a payment method
-    BE-->>B: what the browser needs to continue
-    B->>P: set up the payment method
-    B->>BE: POST /contact/me/contribution/complete
-    BE->>P: create the subscription on the payment method
-    BE-->>B: the contribution
-    P->>BE: webhook: payment confirmed
-    Note over BE: payment stored, membership extended
-```
-
-**Completing the start.** The request is locked to its payment method setup,
-so a second submit does nothing. What the completion does depends on what the
-contact has: a saved payment method of the same kind or not, and a membership
-or not. Those paths, and every request, write and event of a start by card,
-are in [Starting a contribution](./flows/start.md).
-
-A member is first charged on the Renewal Date so that time already paid for is
-not paid twice. A contact who was a manual contributor also gets the "manual
-to automatic" email.
-
-**The membership is granted before the first payment is confirmed.** A first
-payment that then fails or is never completed removes it again; when and how
-is provider-specific.
-
-**Joining.** The contact does not exist yet. The payment method is set up in
-the same way, and everything from step 2 on happens when the member confirms
-their email address, straight after the contact is created. Every request,
-write and event of a join is in [Joining with a contribution](./flows/join.md).
 
 ### Changing the amount or the period
 
@@ -486,14 +445,6 @@ authenticate fails like a declined one.
 of the payment method they donate with has to take one-time donations; which
 provider collects their contribution does not matter.
 
-**Joining with a donation.** The contact is created and charged as soon as the
-payment method is set up, before the email address is confirmed. That is the
-opposite order to joining with a contribution. The confirmation email then
-lets the donor finish setting up their account. If a contact with that address
-already exists, the donation is added to them, and the name and password
-entered with the signup are not applied. Every request, write and event of such
-a join is in [Joining with a one-time donation](./flows/join-donation.md).
-
 ### Renewals and failed payments
 
 After a start nothing more comes from the member. The provider collects each
@@ -575,8 +526,8 @@ be offered on the join form.
   provider.
 - **The member cannot change a manual contribution.** Their change request is
   refused. What they can do is start an automatic contribution, which follows
-  [Starting a contribution](#starting-a-contribution) and first charges on the
-  Renewal Date. Their manual account is removed.
+  [Starting a contribution](./flows/start.md) and first charges on the Renewal
+  Date. Their manual account is removed.
 
 Each of the three requests is added to the contact's activity and passed on to
 the newsletter.
