@@ -45,14 +45,14 @@ BEABEE_EMAIL_SETTINGS_APIKEY=SG...
 BEABEE_MAPTILER_KEY=...
 ```
 
-A section only reaches `.env` when its integration is enabled; otherwise the stack keeps `.env.example`'s local defaults. `stack up` stops if an enabled integration's section misses a setting it can't start without:
+A section only reaches `.env` when its integration is enabled; otherwise the stack keeps `.env.example`'s local defaults. Some integrations also get fixed settings:
 
-| Integration  | Required in its section                             | Always set                                                                                            |
-| ------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `maptiler`   | `BEABEE_MAPTILER_KEY`                               |                                                                                                       |
-| `captchafox` | `BEABEE_CAPTCHAFOX_KEY`, `BEABEE_CAPTCHAFOX_SECRET` |                                                                                                       |
-| `gocardless` | `BEABEE_GOCARDLESS_ACCESSTOKEN`                     | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally |
-| `sendgrid`   | `BEABEE_EMAIL_SETTINGS_APIKEY`                      | SendGrid as the email provider, in test mode: emails are validated, not delivered                     |
+| Integration  | Always set                                                                                            |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| `maptiler`   |                                                                                                       |
+| `captchafox` |                                                                                                       |
+| `gocardless` | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally |
+| `sendgrid`   | SendGrid as the email provider, in test mode: emails are validated, not delivered                     |
 
 `--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data.
 
