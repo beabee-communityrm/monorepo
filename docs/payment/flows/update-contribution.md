@@ -20,11 +20,7 @@ What a provider is told for each kind of change is in its document:
 [Stripe](../stripe.md#changing-the-amount-or-the-period),
 [GoCardless](../gocardless.md#changing-the-amount-or-the-period).
 
-Observed in runs against Stripe in test mode: a monthly and an annual
-contribution changed in both directions; the difference paid, declined,
-needing authentication and not paid; a change by a contact without a
-subscription; and the renewal after a change, reached by moving a Stripe test
-clock forward. A statement marked "from the code" was not seen in a run, see
+A statement marked "from the code" was not seen in a run, see
 [Flows](../README.md#flows).
 
 ## Sequence
@@ -107,71 +103,37 @@ sequenceDiagram
 
 Every change that is not refused adds a `contact.contribution.updated` entry
 to `activity_event`, which records whether the change applied now. No email is
-sent, by the request or by an event.
+sent.
 
-**Refused.** A contact without a saved card cannot change a contribution. That
-includes a contact who cancelled, because cancelling removes the card. A
-member cannot go from annual to monthly: the year is paid in advance, and
-beabee has no rule for what happens to the months that remain. Nothing is
-written.
+**Refused.** A change needs a saved card, and cancelling removes the card: a
+contact who cancelled saves one again first. A member cannot go from annual to
+monthly, because the year is paid in advance and beabee has no rule for the
+months that remain.
 
-**A new subscription** is created when no subscription pays for a membership.
-It is a start on the saved card, see
-[Starting a contribution](./start-contribution.md), and the events of step 2
-are those of a start. Four contacts were seen to take this path:
+**A new subscription** is created when no subscription pays for a membership:
+there is none, its first payment was never authenticated, or the membership
+has run out. It is a start on the saved card, see
+[Starting a contribution](./start-contribution.md): a member is first charged
+on the Renewal Date, anyone else at once. A subscription that is replaced is
+cancelled without an email, and the contribution is not marked as cancelled.
 
-- A contact whose start was declined and who then saved a working card. The
-  subscription is charged at once and the request grants the membership. With
-  the declined card still saved, the change is declined too and stores
-  nothing.
-- A member who cancelled and then saved a card again. The subscription is
-  created without a charge and first bills on the Renewal Date. The change
-  clears `cancelledAt`.
-- A member whose first payment was never authenticated. Stripe refuses to
-  change such a subscription (from the code), so it is cancelled and its
-  replacement is charged at once. That payment needed authentication again:
-  the request
-  answered 400 with a `clientSecret`, and the contribution recorded the new
-  amount and the new subscription.
-- A contact whose membership has run out while the subscription still exists.
-  The subscription is cancelled at Stripe and its replacement is charged at
-  once. No email is sent for that cancellation and the contribution is not
-  marked as cancelled. The expiry date was set in the database for this run.
-
-**Nothing to pay.** Every change of a monthly contribution takes this path: an
-increase, a decrease, a change to annual, and the fee option. So does an
-annual increase whose difference is under 1.00. Stripe puts the subscription
-on a trial until the current period ends and issues an invoice for 0, which
-beabee stores as a payment of 0. The new price is first charged on the Renewal
-Date. For a change to annual, the year starts then.
+**Nothing to pay.** Every change of a monthly contribution, also a decrease, a
+change to annual and the fee option, and an annual increase whose difference
+is under 1.00. Stripe issues an invoice for 0, which is stored as a payment
+of 0. For a change to annual, the year starts on the Renewal Date.
 
 **The difference** is for the whole months left in the year. On the first day
 of an annual contribution of 60, an increase to 120 costs 55: eleven months.
 
-**Difference paid.** The contribution records the new amount at once. The
-payment for the difference is a second payment row, of type `prorated`.
+**Difference not paid.** Stripe holds the change until the payment is
+authenticated, see [Stripe](../stripe.md#changing-the-amount-or-the-period).
+If it never is, or the card was declined, Stripe drops the change after about
+a day and voids the invoice, and the payment becomes cancelled. Stripe reports
+that with an event beabee does not handle, so `nextAmount` stays, marked as
+pending, until a new change.
 
-**Difference not paid.** The card is declined, or the payment needs
-authentication. Stripe holds the change as a pending update, and the
-contribution keeps its amount and records a Next Amount marked as pending. A
-declined payment answers 200 with no error. One that needs authentication
-answers 400 with a `clientSecret`, and the browser authenticates the payment
-with it. A completed authentication was not run, see
-[Stripe](../stripe.md#changing-the-amount-or-the-period).
+**A decrease is never refunded.** It is scheduled also when the member chose
+to pay now.
 
-**Scheduled.** The member did not choose to pay the difference, or the change
-is a decrease. Stripe is given a schedule that switches the price when the
-period ends, and step 3 applies the Next Amount. A decrease is never refunded:
-it is scheduled also when the member chose to pay now.
-
-**A second change** replaces a Next Amount. An increase from 60 to 120 was
-scheduled and then changed to 180 with the difference paid now: the schedule
-was released, 110 was charged, and `nextAmount` was cleared.
-
-## If a step does not finish
-
-| Stops after                          | What is left                                       | What clears it                                                                                                                                                                                                                                   |
-| ------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Step 1, before step 2                | No payment row for the invoice of the change       | The webhook. Stripe repeats an event the webhook app did not accept                                                                                                                                                                              |
-| Step 1, the difference is never paid | A Next Amount marked as pending, a pending payment | After about a day Stripe drops the change and voids the invoice, and the webhook app sets the payment to cancelled. Stripe reports the expiry with an event beabee does not handle, so `nextAmount` stays, marked as pending, until a new change |
-| Step 1, before step 3                | A Next Amount                                      | The renewal, if its amount equals the Next Amount                                                                                                                                                                                                |
+**A second change** replaces a Next Amount, and releases the schedule that
+carried it.

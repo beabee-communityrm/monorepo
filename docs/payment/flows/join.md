@@ -10,9 +10,8 @@ subscription are all created by that one request.
 contact who is logged in takes the same steps without a signup, see
 [Starting a contribution](./start-contribution.md).
 
-Observed in three runs against Stripe in test mode: the first payment succeeds,
-is declined, and needs authentication. A statement marked "from the code" was
-not seen in a run, see [Flows](../README.md#flows).
+A statement marked "from the code" was not seen in a run, see
+[Flows](../README.md#flows).
 
 ## Sequence
 
@@ -85,32 +84,18 @@ sequenceDiagram
     end
 ```
 
-**Paid.** The request of step 4 grants the membership. The payment row is
-written only by the webhook: in a run where the webhook app rejected every
-event, the join ended with a member and no payment row.
+**Needs authentication.** The answer of step 4 also carries a
+`paymentClientSecret`, with which the browser authenticates the payment. What
+follows is in [Stripe](../stripe.md#starting-a-contribution).
 
-**Needs authentication.** Step 4 answers with `paymentClientSecret` as well,
-and the browser authenticates the payment with it. The contact is a member
-while the payment is pending. What follows a completed or an abandoned
-authentication is in [Stripe](../stripe.md#starting-a-contribution); neither
-was run for a join.
-
-**Declined.** The writes above the first branch have happened, so the contact exists
-with a customer and a saved card, an empty contribution and no membership. This
-is the "saved payment method only" state from
+**Declined.** The contact exists with a customer and a saved card and has no
+contribution: the "saved payment method only" state from
 [Contact states](../README.md#contact-states). The link in the email is used
-up: a second click waits ten seconds and answers 500, because `signup_flow`
-stays locked and was never linked to the contact. The subscription was never
-stored either, which is why the event for its expiry finds no contact.
+up: a second click answers 500 after ten seconds.
 
-## If a step does not finish
+**A join that is not finished** leaves `signup_flow`, `payment_flow` and an
+unused SetupIntent. `database clean` removes the rows after one and seven days
+(from the code). The SetupIntent stays at Stripe.
 
-| Stops after                       | What is left                                                                | What clears it                                                                                              |
-| --------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Step 1 or 2: the visitor leaves   | `signup_flow`, `payment_flow`, an unused SetupIntent                        | `database clean` removes the rows after one and seven days (from the code). The SetupIntent stays at Stripe |
-| Step 3: the email is never opened | The same                                                                    | The same                                                                                                    |
-| Step 4, payment declined          | A contact with a saved card and no contribution, and a locked `signup_flow` | Nothing in this flow                                                                                        |
-| Step 4, before step 5             | A member without a payment row                                              | The webhook. Stripe repeats an event the webhook app did not accept                                         |
-
-The signup endpoints share one allowance of five requests a minute from one
-address. A sixth request to any of them is answered 429.
+**The signup endpoints share one allowance** of five requests a minute from
+one address. A sixth request to any of them is answered 429.
