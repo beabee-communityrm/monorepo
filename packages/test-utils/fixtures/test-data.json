@@ -1,6 +1,5 @@
 {
   "api": {
-    "host": "http://localhost:4002",
     "path": "/api/1.0"
   },
   "testUser": {

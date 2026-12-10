@@ -15,6 +15,12 @@ const stackUpCommand: CommandModule<object, StackUpArgs> = {
         describe: "Remove the stack's data first",
         default: false,
       })
+      .option('envLocal', {
+        alias: 'env-local',
+        type: 'string',
+        describe:
+          'Settings file to use instead of ~/.config/beabee/env.local, e.g. the test settings in packages/test-utils/env.local',
+      })
       .option('integrations', {
         type: 'string',
         describe: `Integrations to enable, comma-separated, or none; later runs keep them. Available: ${Object.keys(INTEGRATIONS).join(', ')}`,

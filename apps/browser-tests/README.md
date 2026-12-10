@@ -6,7 +6,7 @@ Tests are split by frontend: `src/tests` targets `apps/frontend`, `src/tests-old
 
 ## Prerequisites
 
-A running Beabee instance (default: `http://localhost:4002/`). Override by changing `playwright.config.ts`
+The checkout's test stack, see [Test stacks](../../docs/environment-variables.md#test-stacks). The tests read its URL from `.env`.
 
 ## Running tests
 
@@ -31,10 +31,10 @@ yarn workspace @beabee/browser-tests playwright codegen localhost:3000
 
 Before tests run, a setup project (`src/setup/auth.setup.ts`) authenticates two users and saves their browser storage state to `.auth/` (git-ignored):
 
-| File | User | Credentials source |
-| ---- | ---- | ------------------ |
+| File                | User             | Credentials source                                        |
+| ------------------- | ---------------- | --------------------------------------------------------- |
 | `.auth/member.json` | Non-admin member | `rateLimitedTestUser` from `@beabee/test-utils/test-data` |
-| `.auth/admin.json` | Admin | `testUser` from `@beabee/test-utils/test-data` |
+| `.auth/admin.json`  | Admin            | `testUser` from `@beabee/test-utils/test-data`            |
 
 Each test file opts in to a stored auth state via `test.use({ storageState: ... })`. Tests that need to act as both users open additional browser contexts with `browser.newContext({ storageState: ... })`.
 
@@ -57,11 +57,11 @@ playwright.config.ts
 
 ## Configuration
 
-| Option                | Default                  | Description                                                               |
-| --------------------- | ------------------------ | ------------------------------------------------------------------------- |
-| `PLAYWRIGHT_BASE_URL` | `http://localhost:4002/` | Base URL for the running instance                                         |
-| `workers`             | `4`                      | Parallel file-level concurrency (tests within a file always run serially) |
-| `trace`               | `retain-on-failure`      | Playwright trace mode                                                     |
-| `screenshot`          | `only-on-failure`        | Screenshot capture mode                                                   |
+| Option                | Default                       | Description                                                               |
+| --------------------- | ----------------------------- | ------------------------------------------------------------------------- |
+| `PLAYWRIGHT_BASE_URL` | `BEABEE_AUDIENCE` from `.env` | Base URL for the running instance                                         |
+| `workers`             | `4`                           | Parallel file-level concurrency (tests within a file always run serially) |
+| `trace`               | `retain-on-failure`           | Playwright trace mode                                                     |
+| `screenshot`          | `only-on-failure`             | Screenshot capture mode                                                   |
 
 Reports are written to `playwright-report/` and test artifacts to `test-results/`.

@@ -20,8 +20,5 @@ jobs:
             exit 1
           fi
       - uses: ./.github/actions/setup
-        with:
-          stripe_public_key: ${{ secrets.BEABEE_STRIPE_PUBLICKEY }}
-          stripe_secret_key: ${{ secrets.BEABEE_STRIPE_SECRETKEY }}
       - run: yarn check
       - run: yarn test
