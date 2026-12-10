@@ -27,4 +27,6 @@ export interface StackUpArgs {
   fresh: boolean;
   /** Integrations to enable, e.g. `maptiler,sendgrid`; the last run's if not given */
   integrations?: string;
+  /** The developer's settings, `~/.config/beabee/env.local` if not given */
+  envLocal?: string;
 }

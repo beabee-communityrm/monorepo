@@ -1,5 +1,5 @@
 import type { StackUpArgs } from '../types/index.ts';
-import { readStackEnv, writeStackEnv } from '../utils/env.ts';
+import { defaultLocalFile, readStackEnv, writeStackEnv } from '../utils/env.ts';
 import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
 import { compose } from '../utils/run.ts';
 import {
@@ -14,6 +14,7 @@ const ADMIN_PASSWORD = 'beabee-admin';
 export async function stackUp({
   fresh,
   integrations: list,
+  envLocal = defaultLocalFile,
 }: StackUpArgs): Promise<void> {
   const location = getStackLocation();
   const env = await readStackEnv(location.root);
@@ -22,7 +23,7 @@ export async function stackUp({
     : await findFreePorts();
   const stack = { ...location, ports };
   const integrations = parseIntegrations(list ?? env?.STACK_INTEGRATIONS ?? '');
-  await writeStackEnv(stack, integrations);
+  await writeStackEnv(stack, integrations, envLocal);
 
   if (fresh) {
     await compose(stack, 'down', '--volumes');

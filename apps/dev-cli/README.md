@@ -23,7 +23,7 @@ Run this checkout's stack. Each checkout, worktrees included, gets its own stack
 `stack up` is a thin layer over Docker Compose, so a change to `docker-compose.yml` needs no change here. It lists no services and works around nothing in the Compose file: an optional service gets a Compose profile there. Building stays with the developer. A setup step it runs must be safe to repeat in the command itself, as backend-cli's `user create` skips an existing email, rather than checked from here.
 
 ```bash
-yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid]
+yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid] [--env-local <file>]
 yarn dev-cli stack down
 yarn dev-cli stack destroy
 ```
@@ -56,6 +56,8 @@ A section only reaches `.env` when its integration is enabled; otherwise the sta
 | `gocardless` | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally                                                                                                                                                                                                                                                          |
 | `sendgrid`   | SendGrid as the email provider, in test mode: emails are validated, not delivered                                                                                                                                                                                                                                                                              |
 | `stripe`     | the `stripe` profile with `stripe_cli`; setup stores the listener's webhook secret `BEABEE_STRIPE_WEBHOOKSECRET` and the membership product `BEABEE_STRIPE_MEMBERSHIPPRODUCTID` from its section, so stacks share one product; card, SEPA, BACS and PayPal in the join form. Each listener also receives the events of other stacks on the same Stripe account |
+
+`--env-local` reads the settings from another file, such as the test stacks' `packages/test-utils/env.local`.
 
 `--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations.
 
