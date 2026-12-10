@@ -85,7 +85,7 @@ export class StartManualContributionDto implements StartManualContributionData {
 }
 
 export class StartContributionWithPaymentDto {
-  @MinContributionAmount()
+  @IsValidContributionAmount()
   amount!: number;
 
   @IsEnum(ContributionPeriod)
