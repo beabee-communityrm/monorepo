@@ -134,14 +134,7 @@ export class StripeWebhookEventHandler {
         log.info(
           `Subscription ${subscription.id} never started, revoking membership from ${contact.id}`
         );
-        await ContactRoleService.revokeContactRole(contact, 'member');
-        await PaymentService.updateData(contact, {
-          subscriptionId: null,
-        });
-        await EmailService.sendTemplateToContact(
-          'contribution-didnt-start',
-          contact
-        );
+        await this.revokeUnpaidMembership(contact);
       }
     }
 
@@ -451,11 +444,28 @@ export class StripeWebhookEventHandler {
     log.info(
       `First payment for subscription ${subscriptionId} failed, revoking membership from ${contact.id}`
     );
+    await this.revokeUnpaidMembership(contact, subscriptionId);
+  }
+
+  /**
+   * Revokes the membership a subscription granted before its first payment,
+   * and tells the contact that the contribution didn't start
+   *
+   * @param contact The contact
+   * @param cancelSubscriptionId The subscription to cancel, if Stripe has not
+   * ended it itself
+   */
+  private static async revokeUnpaidMembership(
+    contact: Contact,
+    cancelSubscriptionId?: string
+  ): Promise<void> {
     await ContactRoleService.revokeContactRole(contact, 'member');
     // Cleared before the subscription is cancelled, so its
     // customer.subscription.deleted event finds no contribution to cancel
     await PaymentService.updateData(contact, { subscriptionId: null });
-    await deleteSubscription(subscriptionId);
+    if (cancelSubscriptionId) {
+      await deleteSubscription(cancelSubscriptionId);
+    }
     await EmailService.sendTemplateToContact(
       'contribution-didnt-start',
       contact
