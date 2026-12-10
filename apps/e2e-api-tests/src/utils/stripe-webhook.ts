@@ -1,6 +1,8 @@
+import { Option } from '@beabee/test-utils/database';
+
 import Stripe from 'stripe';
 
-import { query } from './db.ts';
+import { db } from './database.ts';
 import { apiHost } from './stripe-contact.ts';
 
 /**
@@ -9,10 +11,9 @@ import { apiHost } from './stripe-contact.ts';
  * delivers an event, so this is the way to choose the order
  */
 export async function deliverWebhookEvent(event: Stripe.Event): Promise<void> {
-  const [{ value: secret }] = await query<{ value: string }>(
-    'SELECT value FROM option WHERE key = $1',
-    ['stripe-webhook-secret']
-  );
+  const { value: secret } = await db
+    .getRepository(Option)
+    .findOneByOrFail({ key: 'stripe-webhook-secret' });
   const payload = JSON.stringify(event);
   const res = await fetch(`${apiHost}/webhook/stripe`, {
     method: 'POST',

@@ -1,8 +1,13 @@
 import { ContributionPeriod, PaymentStatus } from '@beabee/beabee-common';
+import {
+  ActivityEvent,
+  ContactRole,
+  Payment,
+} from '@beabee/test-utils/database';
 
 import { describe, expect, it } from 'vitest';
 
-import { query } from '#utils/db.ts';
+import { db } from '#utils/database.ts';
 import {
   createContributor,
   getContribution,
@@ -36,7 +41,7 @@ describe.skipIf(!hasStripeKey)(
           : undefined;
       });
 
-      await query('DELETE FROM payment WHERE id = $1', [payment.id]);
+      await db.getRepository(Payment).delete({ id: payment.id });
       for (const event of events.toReversed()) {
         await deliverWebhookEvent(event);
       }
@@ -70,15 +75,22 @@ describe.skipIf(!hasStripeKey)(
       expect(paid).toHaveLength(1);
 
       // As if none of the renewal's events had arrived
-      await query('DELETE FROM payment WHERE id = $1', [payment.id]);
-      await query(
-        `DELETE FROM activity_event WHERE "targetId" = $1 AND metadata ->> 'paymentId' = $2`,
-        [contactId, payment.id]
-      );
-      await query(
-        `UPDATE contact_role SET "dateExpires" = $1 WHERE "contactId" = $2 AND type = 'member'`,
-        [contribution.membershipExpiryDate, contactId]
-      );
+      await db.getRepository(Payment).delete({ id: payment.id });
+      await db
+        .getRepository(ActivityEvent)
+        .createQueryBuilder()
+        .delete()
+        .where({ targetId: contactId })
+        .andWhere("metadata ->> 'paymentId' = :paymentId", {
+          paymentId: payment.id,
+        })
+        .execute();
+      await db
+        .getRepository(ContactRole)
+        .update(
+          { contactId, type: 'member' },
+          { dateExpires: contribution.membershipExpiryDate ?? null }
+        );
 
       await deliverWebhookEvent(paid[0]);
       expect((await getContribution(contactId)).membershipExpiryDate).toEqual(

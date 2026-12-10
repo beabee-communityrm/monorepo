@@ -6,10 +6,14 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '@beabee/beabee-common';
+import {
+  ContactPaymentAccount,
+  PaymentProviderName,
+} from '@beabee/test-utils/database';
 
 import { describe, expect, it } from 'vitest';
 
-import { query } from '#utils/db.ts';
+import { db } from '#utils/database.ts';
 import { waitForEmailSubject } from '#utils/mail.ts';
 import {
   client,
@@ -83,11 +87,10 @@ describe.skipIf(!hasStripeKey)(
       expect((await getContributionRow(contactId)).nextAmount).toBeNull();
       // Only a manual contributor has a manual account
       expect(
-        await query(
-          `SELECT 1 FROM contact_payment_account WHERE "contactId" = $1 AND provider = 'manual'`,
-          [contactId]
-        )
-      ).toEqual([]);
+        await db
+          .getRepository(ContactPaymentAccount)
+          .existsBy({ contactId, provider: PaymentProviderName.Manual })
+      ).toBe(false);
       await waitForEmailSubject(email, 'Your payment was updated');
 
       // Nothing is charged yet, Stripe only issues an empty invoice

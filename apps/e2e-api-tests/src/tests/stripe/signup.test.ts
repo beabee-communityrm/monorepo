@@ -9,12 +9,13 @@ import {
   PaymentType,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
+import { SignupFlow } from '@beabee/test-utils/database';
 import { api } from '@beabee/test-utils/test-data';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { query } from '#utils/db.ts';
-import { waitForEmailSubject } from '#utils/mail.ts';
+import { db } from '#utils/database.ts';
+import { waitForEmailSubject, waitForLinkId } from '#utils/mail.ts';
 import {
   apiHost,
   client,
@@ -77,11 +78,9 @@ describe.skipIf(!hasStripeKey)(
       await waitForEmailSubject(email, 'Please confirm your email address');
       expect(await findContact(email)).toBeUndefined();
 
-      const [signupFlow] = await query<{ id: string }>(
-        'SELECT id FROM signup_flow WHERE email = $1',
-        [email]
+      const result = await guest.signup.confirmEmail(
+        await waitForLinkId(email, '/join/confirm-email/')
       );
-      const result = await guest.signup.confirmEmail(signupFlow.id);
       expect(result.paymentClientSecret).toBeUndefined();
 
       const contact = await findContact(email);
@@ -131,10 +130,9 @@ describe.skipIf(!hasStripeKey)(
       });
       await waitForEmailSubject(email, 'Please confirm your email address');
 
-      const [signupFlow] = await query<{ id: string }>(
-        'SELECT id FROM signup_flow WHERE email = $1',
-        [email]
-      );
+      const signupFlow = await db
+        .getRepository(SignupFlow)
+        .findOneByOrFail({ email });
       await expect(
         guest.signup.confirmEmail(signupFlow.id)
       ).rejects.toMatchObject({
