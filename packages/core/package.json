@@ -93,6 +93,10 @@
       "types": "./src/database.ts",
       "default": "./dist/database.js"
     },
+    "./entities": {
+      "types": "./src/entities.ts",
+      "default": "./dist/entities.js"
+    },
     "./errors": {
       "types": "./src/errors/index.ts",
       "default": "./dist/errors/index.js"

@@ -3,8 +3,8 @@ import {
   ContributionType,
   MembershipStatus,
   PaymentMethod,
-  PaymentPeriod,
   calcPaymentFee,
+  getActualAmount,
 } from '@beabee/beabee-common';
 
 import { addMonths } from 'date-fns/addMonths';
@@ -69,23 +69,6 @@ export function getMonthlyAmount(
   period: ContributionPeriod
 ): number {
   return period === ContributionPeriod.Annually ? amount / 12 : amount;
-}
-
-/**
- * Calculate the actual amount to charge based on the monthly amount and period
- *
- * @param monthlyAmount The monthly amount
- * @param period The period
- * @returns The actual amount
- */
-export function getActualAmount(
-  monthlyAmount: number,
-  period: PaymentPeriod
-): number {
-  // TODO: fix this properly
-  return Math.round(
-    monthlyAmount * (period === ContributionPeriod.Annually ? 12 : 1)
-  );
 }
 
 /**

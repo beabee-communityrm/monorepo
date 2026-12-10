@@ -1,9 +1,7 @@
-import { ContributionPeriod, ContributionType } from '@beabee/beabee-common';
+import { ContributionType, getActualAmount } from '@beabee/beabee-common';
 
 import config from '#config/config';
-import { Contact } from '#models/index';
-
-import { getActualAmount } from './payment.js';
+import { Contact, ContactContribution } from '#models/index';
 
 export function generateContactCode(contact: Partial<Contact>): string | null {
   if (contact.firstname && contact.lastname) {
@@ -13,11 +11,11 @@ export function generateContactCode(contact: Partial<Contact>): string | null {
   return null;
 }
 
-export function getContributionDescription(
-  type: ContributionType,
-  monthlyAmount: number | null,
-  period: ContributionPeriod | null
-): string {
+export function getContributionDescription({
+  type,
+  monthlyAmount,
+  period,
+}: ContactContribution): string {
   if (type === 'None' || !period || !monthlyAmount) {
     return 'None';
   } else {

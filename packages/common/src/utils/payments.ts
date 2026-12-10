@@ -1,5 +1,9 @@
 import { ContributionPeriod, PaymentMethod } from '../data/index.js';
-import type { Feeable, StripeFeeCountry } from '../types/index.js';
+import type {
+  Feeable,
+  PaymentPeriod,
+  StripeFeeCountry,
+} from '../types/index.js';
 
 const stripeFees = {
   gb: {
@@ -53,4 +57,21 @@ export function calcPaymentFee(
   return feeable.period === ContributionPeriod.Annually
     ? 0
     : feeFn(feeable.amount);
+}
+
+/**
+ * Calculate the actual amount to charge based on the monthly amount and period
+ *
+ * @param monthlyAmount The monthly amount
+ * @param period The period
+ * @returns The actual amount
+ */
+export function getActualAmount(
+  monthlyAmount: number,
+  period: PaymentPeriod
+): number {
+  // TODO: fix this properly
+  return Math.round(
+    monthlyAmount * (period === ContributionPeriod.Annually ? 12 : 1)
+  );
 }
