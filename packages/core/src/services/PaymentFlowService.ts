@@ -1,6 +1,7 @@
 import {
   PaymentFlowParams,
   PaymentFlowResult,
+  PaymentInput,
   PaymentMethod,
 } from '@beabee/beabee-common';
 
@@ -66,11 +67,21 @@ class PaymentFlowService {
     contact: Contact,
     paymentFlowId: string
   ): Promise<UpdateContributionResult | undefined> {
-    const flow = await getRepository(PaymentFlow).findOneBy({
-      paymentFlowId,
-    });
+    const flow = await getRepository<
+      PaymentFlow<PaymentFlowParams | PaymentInput>
+    >(PaymentFlow).findOneBy({ paymentFlowId });
     if (!flow) {
       throw new NotFoundError();
+    }
+
+    // A payment that PaymentService.startPayment started is completed there
+    const { params } = flow;
+    if ('method' in params) {
+      const outcome = await PaymentService.completePayment(
+        contact,
+        paymentFlowId
+      );
+      return outcome.status === 'done' ? outcome.result : undefined;
     }
 
     // Use atomic update to prevent multiple simultaneous attempts to finalize
@@ -83,7 +94,10 @@ class PaymentFlowService {
       return;
     }
 
-    const completedPaymentFlow = await this.completePaymentFlow(flow);
+    const completedPaymentFlow = await this.completePaymentFlow({
+      ...flow,
+      params,
+    });
     return await this.processCompletedFlow(contact, completedPaymentFlow);
   }
 

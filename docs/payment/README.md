@@ -266,6 +266,24 @@ sequenceDiagram
     Note over BE: payment stored, membership extended
 ```
 
+**How the request says what it is paid with.** There are two request bodies,
+and a body that mixes them is refused:
+
+| Request body                                | Accepted for                                  | Answer                                                         |
+| ------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------- |
+| `payment`, an object that names the method  | GoCardless direct debit, manual               | A redirect URL for GoCardless, the contribution for manual     |
+| `paymentMethod` and `completeUrl`           | Every payment method a provider sets up       | What the browser needs to set up the payment method            |
+
+A payment object carries what its method needs:
+`{ "method": "gc_direct-debit", "returnUrl": "…" }` or
+`{ "method": "manual", "source": "…", "reference": "…" }`. A return URL has to
+be on a trusted origin. The same two bodies, without amount and period,
+[change the payment method](#changing-the-payment-method).
+
+A payment that sends the member to the provider is stored with what it is for
+and what it was started with. The complete request only sends the ID the
+provider handed back, and is finished the way the stored payment was started.
+
 **Completing the start.** The request is locked to its payment method setup,
 so a second submit does nothing. Then:
 
@@ -369,11 +387,20 @@ Replaces the saved payment method. It has the same two-step shape as a start:
 the member sets up the new payment method at the provider
 (`PUT /contact/:id/payment-method`), then beabee completes the change
 (`POST /contact/:id/payment-method/complete`). No amount or period is sent.
+The request names the payment method in one of the
+[two bodies of a start](#starting-a-contribution).
+
+**A payment object replaces the payment method within the provider that has
+the contribution.** A method of another provider is refused, and so is any
+method for a contact without a contribution: at the request, before anything
+is set up, and again on completion. To change provider the contact starts a
+new contribution. A manual payment object replaces the source and reference of
+a manual contribution without a second step.
 
 What happens next depends on whether the new payment method is of the same
 kind as the saved one, for example a card replacing a card. The member's pages
 always ask for the same kind. The API also accepts a different one, which is a
-[switch](#switching).
+[switch](#switching); a payment object only one of the same provider.
 
 ```mermaid
 flowchart TD
@@ -555,20 +582,22 @@ expiry date is provider-specific.
 
 A contribution that is paid outside beabee, for example by bank transfer. An
 admin records it; beabee collects nothing, stores no payments for it and does
-not touch the membership. All three requests are for admins only.
+not touch the membership. All four requests are for admins only.
 
 | Request                                                    | Contribution                                 | Manual account                  |
 | ---------------------------------------------------------- | -------------------------------------------- | ------------------------------- |
 | `POST /contact/:id/contribution` with a manual payment     | Provider `manual`, with the amount and period | Set, with source and reference  |
+| `PUT /contact/:id/payment-method` with a manual payment    | Amount and period kept                       | Set, with source and reference  |
 | `PATCH /contact/:id/contribution` on a manual contribution | New amount and period                        | Unchanged                       |
 | `DELETE /contact/:id/contribution`                         | No provider, no amount, no period            | Removed                         |
 
 The `POST` is the same request that starts an automatic contribution. What
-tells them apart is the payment object, `{ "method": "manual" }` with an
+makes it manual is its payment object, `{ "method": "manual" }` with an
 optional source and reference. It sets the contribution or replaces the one
 that is there, and can also be sent along with a new contact in
-`POST /contact`. The API reports the contact's payment source in the same
-shape, as long as the manual account exists.
+`POST /contact`. The `PUT` replaces the source and reference of a manual
+contribution, dropping one that is not sent. The API reports the contact's
+payment source in the same shape, as long as the manual account exists.
 
 `manual` is a payment method like card or direct debit, and the manual account
 records it as the kind it holds. It is only accepted in this payment object:
@@ -587,8 +616,8 @@ be offered on the join form.
   [Starting a contribution](#starting-a-contribution) and first charges on the
   Renewal Date. Their manual account is removed.
 
-Each of the three requests is added to the contact's activity and passed on to
-the newsletter.
+Setting, changing and removing the contribution are each added to the
+contact's activity and passed on to the newsletter.
 
 ### Changes made at the provider
 

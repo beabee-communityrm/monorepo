@@ -1,5 +1,6 @@
 import {
   ContributionPeriod,
+  GoCardlessPaymentData,
   ManualPaymentData,
   PaymentFlowParams,
   PaymentMethod,
@@ -63,6 +64,14 @@ export class ManualPaymentDto implements ManualPaymentData {
   reference?: string;
 }
 
+export class GoCardlessPaymentDto implements GoCardlessPaymentData {
+  @Equals(PaymentMethod.GoCardlessDirectDebit)
+  method!: PaymentMethod.GoCardlessDirectDebit;
+
+  @IsTrustedUrl()
+  returnUrl!: string;
+}
+
 export class StartManualContributionDto implements StartManualContributionData {
   @IsInt()
   amount!: number;
@@ -73,4 +82,31 @@ export class StartManualContributionDto implements StartManualContributionData {
   @ValidateNested()
   @Type(() => ManualPaymentDto)
   payment!: ManualPaymentDto;
+}
+
+export class StartContributionWithPaymentDto {
+  @IsValidContributionAmount()
+  amount!: number;
+
+  @IsEnum(ContributionPeriod)
+  period!: ContributionPeriod;
+
+  @IsValidPayFee()
+  payFee!: boolean;
+
+  @ValidateNested()
+  @Type(() => GoCardlessPaymentDto)
+  payment!: GoCardlessPaymentDto;
+}
+
+export class UpdateManualPaymentMethodDto {
+  @ValidateNested()
+  @Type(() => ManualPaymentDto)
+  payment!: ManualPaymentDto;
+}
+
+export class UpdatePaymentMethodDto {
+  @ValidateNested()
+  @Type(() => GoCardlessPaymentDto)
+  payment!: GoCardlessPaymentDto;
 }
