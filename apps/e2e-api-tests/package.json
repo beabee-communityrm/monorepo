@@ -7,6 +7,9 @@
     "test": "vitest run",
     "test:stripe": "vitest run --config vitest.stripe.config.ts",
     "test:watch": "vitest",
+    "check": "yarn check:tsc && yarn check:prettier",
+    "check:tsc": "tsc --noEmit",
+    "check:prettier": "prettier -c .",
     "format": "prettier --write ."
   },
   "imports": {
