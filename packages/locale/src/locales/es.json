@@ -1964,6 +1964,7 @@
         "formSubtitle": "Subtítulo",
         "formTitle": "Título",
         "googleApplePayNoticeText": "También debes habilitar Google Pay y Apple Pay en Stripe. Ponte en contacto con el servicio de asistencia para obtener ayuda.",
+        "hideContribution": "Ocultar contribuciones: los usuarios se unen solo con su correo electrónico",
         "minAmount": "Importe mínimo",
         "noticeText": "Aviso debajo del botón de pago",
         "noticeTextHelp": "Usa este campo para añadir un aviso debajo del botón de pago, por ejemplo explicando los períodos de pago o autorizaciones bancarias. También puedes dejarlo en blanco.",

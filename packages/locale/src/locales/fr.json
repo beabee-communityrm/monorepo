@@ -1970,6 +1970,7 @@
         "formSubtitle": "Sous-titre",
         "formTitle": "Titre",
         "googleApplePayNoticeText": "",
+        "hideContribution": "Masquer les cotisations : les utilisateurs s'inscrivent uniquement avec leur adresse e-mail",
         "minAmount": "Montant minimum",
         "noticeText": "",
         "noticeTextHelp": "",

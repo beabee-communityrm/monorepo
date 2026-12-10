@@ -225,18 +225,21 @@ export class StripeWebhookEventHandler {
   private static async handleInvoiceCreated(
     invoice: Stripe.Invoice
   ): Promise<void> {
-    let payment;
-    try {
-      // Create the new payment entry
-      payment = await this.handleInvoiceUpdated(invoice);
-    } catch (err) {
-      // If the payment already exists then the invoice.updated handled already
-      // handled it, this can be ignored as invoice.updated is more up-to-date
-      // than invoice.created
-      if (isDuplicateIndex(err, 'id')) {
-        payment = await this.findOrCreatePaymentForInvoice(invoice);
-      } else {
-        throw err;
+    // Stripe can deliver invoice.created after later events for the invoice
+    // and more than once. Every other event is newer, so a payment one of
+    // them stored is left as it is
+    let payment = await getRepository(Payment).findOneBy({ id: invoice.id });
+    if (!payment) {
+      try {
+        // Create the new payment entry
+        payment = (await this.handleInvoiceUpdated(invoice)) ?? null;
+      } catch (err) {
+        // A concurrent invoice.updated inserted the payment first
+        if (isDuplicateIndex(err, 'id')) {
+          payment = await getRepository(Payment).findOneBy({ id: invoice.id });
+        } else {
+          throw err;
+        }
       }
     }
 
