@@ -9,6 +9,7 @@ import { runApp } from '@beabee/core/server';
 import { contactsService } from '@beabee/core/services/ContactsService';
 import { resetSecurityFlowService } from '@beabee/core/services/ResetSecurityFlowService';
 import { generatePassword } from '@beabee/core/utils/auth';
+import { normalizeEmailAddress } from '@beabee/core/utils/email';
 
 import moment from 'moment';
 
@@ -16,6 +17,13 @@ import type { CreateUserArgs } from '../../types/user.js';
 
 export const createUser = async (argv: CreateUserArgs): Promise<void> => {
   await runApp(async () => {
+    // Running it again, e.g. from setup, leaves an existing contact as it is
+    const email = normalizeEmailAddress(argv.email);
+    if (await contactsService.findOneBy({ email })) {
+      console.log(`A contact with the email ${email} already exists`);
+      return;
+    }
+
     const roles: ContactRole[] = [];
 
     if (argv.membership !== 'none') {

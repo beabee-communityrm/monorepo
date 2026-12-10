@@ -70,8 +70,7 @@ When user explicitly asks ("add error handling", "refactor", "add tests"), do it
 | `yarn test` | All test suites |
 | `yarn format` | Format all packages |
 | `yarn workspace @beabee/[pkg] run [script]` | Package-specific |
-| `yarn bootstrap` | Copy env files + bootstrap |
-| `yarn setup` | Init backend: migrations, support email, payment methods, admin. Run after `docker compose up -d`. Options replace the prompts, see README "Initial Setup" |
+| `yarn dev-cli stack up [--fresh]` | This checkout's stack at `http://<checkout>.localhost:<port>`: writes `.env` (from `.env.example` + `~/.config/beabee/env.local`, never edit `.env`), `docker compose up -d`, superadmin; prints URLs + login. Needs `yarn build` first. `stack down` keeps data, `stack destroy` removes it |
 | `yarn clear` | Clean build artifacts |
 | `yarn generate:index` | Generate index files |
 | `yarn publish:latest` | Publish packages to NPM (latest) |

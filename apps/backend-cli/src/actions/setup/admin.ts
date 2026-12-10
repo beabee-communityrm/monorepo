@@ -113,7 +113,6 @@ export async function setupAdmin(args: SetupAdminArgs): Promise<boolean> {
     };
 
     await createUser(userArgs);
-    console.log('✅ Initial admin user created successfully!');
     return true;
   } catch (error) {
     if (

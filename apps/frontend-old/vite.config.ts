@@ -57,6 +57,10 @@ export default ({ command, mode }) => {
     '#assets': `${resolve(__dirname, './src/assets')}`,
   };
 
+  // The dev server runs on the stack's host, so it shares the stack's session
+  const devServerUrl = new URL(env.BEABEE_AUDIENCE || 'http://localhost');
+  devServerUrl.port = env.VITE_DEV_SERVER_PORT || '3000';
+
   /*
    * Use environment variables when developing locally
    * On production, the environment variables are replaced in the Dockerfile on each request using `./docker-entrypoint.sh`.
@@ -69,7 +73,7 @@ export default ({ command, mode }) => {
           // In Docker this is the router application URL
           // In Vite this is the Vite dev server URL with hot module reloading
           // and proxy API requests to the router application URL
-          __appUrl__: `http://localhost:${env.VITE_DEV_SERVER_PORT}`,
+          __appUrl__: devServerUrl.origin,
           __apiUrl__: '/api/1.0/',
           __revision__: env.REVISION || 'dev',
           __version__: env.VERSION || 'dev',
@@ -96,13 +100,14 @@ export default ({ command, mode }) => {
     },
     plugins,
     server: {
-      port: Number(env.VITE_DEV_SERVER_PORT || 3000),
+      port: Number(devServerUrl.port),
       // Proxy API requests to the backend via router service (nginx)
       proxy: {
         '^/(api|login|favicon.png)': {
-          target: env.BEABEE_AUDIENCE || 'http://localhost:3002',
+          // Node doesn't resolve *.localhost everywhere, so this goes to localhost
+          target: `http://localhost:${env.ROUTER_PORT || 3002}`,
           changeOrigin: true,
-          cookieDomainRewrite: 'localhost',
+          cookieDomainRewrite: devServerUrl.hostname,
         },
       },
     },
