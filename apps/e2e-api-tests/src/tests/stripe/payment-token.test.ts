@@ -44,9 +44,7 @@ const FAILED_SUBJECT = 'Your one-time payment failed';
  * doesn't save its payment method
  */
 async function createPaymentToken(paymentMethod: string): Promise<string> {
-  return await createConfirmationToken(paymentMethod, {
-    setup_future_usage: undefined,
-  });
+  return await createConfirmationToken(paymentMethod, {}, false);
 }
 
 /** Create a contact who has no Stripe customer yet */
