@@ -1,7 +1,8 @@
-import { ActivityEventType } from '@beabee/beabee-common';
+import { ActivityEventType, PaymentStatus } from '@beabee/beabee-common';
 
 import { add } from 'date-fns/add';
 import Stripe from 'stripe';
+import { Not } from 'typeorm';
 
 import { isDuplicateIndex } from '#utils/db';
 
@@ -295,10 +296,75 @@ export class StripeWebhookEventHandler {
       }
     }
 
-    log.info('Updating payment for invoice ' + invoice.id);
-    Object.assign(payment, convertInvoiceToPayment(invoice));
+    return await this.savePayment(payment, invoice);
+  }
 
-    return await getRepository(Payment).save(payment);
+  /**
+   * Stores an invoice in its payment. Only handleInvoicePaid makes a payment
+   * successful, and nothing changes the status after that, so an invoice that
+   * is paid is stored without its status
+   *
+   * @param payment The invoice's payment, as findOrCreatePaymentForInvoice returns it
+   * @param invoice The Stripe invoice
+   * @returns The payment
+   */
+  private static async savePayment(
+    payment: Payment,
+    invoice: Stripe.Invoice
+  ): Promise<Payment> {
+    log.info('Updating payment for invoice ' + invoice.id);
+    const { status, ...data } = convertInvoiceToPayment(invoice);
+    const isPaid = status === PaymentStatus.Successful;
+
+    // A payment that is not stored yet has no creation date
+    if (!payment.createdAt) {
+      Object.assign(payment, data, {
+        status: isPaid ? PaymentStatus.Pending : status,
+      });
+      await getRepository(Payment).insert(payment);
+      return payment;
+    }
+
+    // Events for one invoice are handled at the same time, so the status is
+    // checked by the statement that writes it. An invoice that is not paid
+    // is older than a successful payment and is left out
+    await getRepository(Payment).update(
+      isPaid
+        ? { id: payment.id }
+        : { id: payment.id, status: Not(PaymentStatus.Successful) },
+      isPaid ? data : { ...data, status }
+    );
+    return Object.assign(payment, data);
+  }
+
+  /**
+   * Makes the payment of a paid invoice successful
+   *
+   * @param invoice The paid Stripe invoice
+   * @returns Whether this call changed the payment, which only the first of
+   * several deliveries of the event does
+   */
+  private static async markPaymentSuccessful(
+    invoice: Stripe.Invoice
+  ): Promise<boolean> {
+    // Stripe can deliver invoice.paid before any other event for the invoice
+    const payment = await this.findOrCreatePaymentForInvoice(invoice);
+    if (!payment) return false;
+
+    if (!payment.createdAt) {
+      try {
+        await this.savePayment(payment, invoice);
+      } catch (err) {
+        // A concurrent event for the same invoice inserted the payment first
+        if (!isDuplicateIndex(err, 'id')) throw err;
+      }
+    }
+
+    const result = await getRepository(Payment).update(
+      { id: invoice.id, status: Not(PaymentStatus.Successful) },
+      { status: PaymentStatus.Successful }
+    );
+    return result.affected === 1;
   }
 
   /**
@@ -315,13 +381,6 @@ export class StripeWebhookEventHandler {
   ): Promise<void> {
     const contact = await this.getContactFromInvoice(invoice);
     if (!contact) return;
-
-    // Stripe can deliver an event more than once. The successful payment
-    // event is added last, so it marks an invoice that was handled before
-    if (await ActivityService.hasSuccessfulPayment(contact.id, invoice.id)) {
-      log.info(`Invoice ${invoice.id} was already handled as paid`);
-      return;
-    }
 
     log.info(`Invoice ${invoice.id} was paid`);
 
@@ -342,7 +401,16 @@ export class StripeWebhookEventHandler {
       }
 
       await this.updateContributionAfterPayment(contact, line);
-    } else if (isOneTimePaymentInvoice(invoice) && sendEmail) {
+    }
+
+    // Stripe can deliver an event more than once. The membership above is
+    // extended to the same date each time, the rest happens once
+    if (!(await this.markPaymentSuccessful(invoice))) {
+      log.info(`Invoice ${invoice.id} was already handled as paid`);
+      return;
+    }
+
+    if (isOneTimePaymentInvoice(invoice) && sendEmail) {
       await EmailService.sendTemplateToContact('one-time-donation', contact, {
         amount: invoice.total / 100,
       });
