@@ -35,6 +35,15 @@ async function waitForFailedPayment(contactId: string): Promise<void> {
   });
 }
 
+async function waitForRevokedMembership(contactId: string): Promise<void> {
+  await waitFor(
+    'the membership to be revoked',
+    async () =>
+      (await getContribution(contactId)).membershipStatus ===
+      MembershipStatus.None
+  );
+}
+
 describe.skipIf(!hasStripeKey)(
   'Stripe direct debit (needs BEABEE_STRIPE_SECRETKEY)',
   () => {
@@ -87,22 +96,35 @@ describe.skipIf(!hasStripeKey)(
       expect(current.cancellationDate).toBeUndefined();
     });
 
-    it('keeps the membership a failed first payment was granted', async () => {
+    it('ends a contribution whose first payment fails', async () => {
       const { contactId, contribution } = await createDirectDebitContributor(
         SEPA_IBAN.failed
       );
-      await waitForFailedPayment(contactId);
+      expect(contribution.membershipStatus).toBe(MembershipStatus.Active);
+      const { subscriptionId } = await getContributionRow(contactId);
 
-      // The subscription is left unpaid here too, so nothing ends the
-      // contribution
-      await waitForPayments(contactId, [PaymentStatus.Pending]);
-      const current = await getContribution(contactId);
-      expect(current).toMatchObject({
-        type: ContributionType.Automatic,
-        membershipStatus: MembershipStatus.Active,
-        membershipExpiryDate: contribution.membershipExpiryDate,
-      });
-      expect(current.cancellationDate).toBeUndefined();
+      await waitForFailedPayment(contactId);
+      await waitForRevokedMembership(contactId);
+
+      expect((await getContributionRow(contactId)).subscriptionId).toBeNull();
+      expect(await getSubscriptionStatus(subscriptionId!)).toBe('canceled');
+      // The subscription's end is not recorded as a cancellation
+      expect(
+        (await getContribution(contactId)).cancellationDate
+      ).toBeUndefined();
+    });
+
+    it('revokes the membership when the first payment fails after a cancellation', async () => {
+      const { contactId } = await createDirectDebitContributor(
+        SEPA_IBAN.failed
+      );
+      await client.contact.contribution.cancel(contactId);
+      expect((await getContribution(contactId)).membershipStatus).toBe(
+        MembershipStatus.Expiring
+      );
+
+      await waitForFailedPayment(contactId);
+      await waitForRevokedMembership(contactId);
     });
 
     it('collects a payment that was pending when the contribution was cancelled', async () => {

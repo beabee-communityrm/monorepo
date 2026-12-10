@@ -17,6 +17,7 @@ import PaymentService from '../services/PaymentService.js';
 import { STRIPE_WEBHOOK_EVENTS } from './stripe.js';
 import {
   convertInvoiceToPayment,
+  deleteSubscription,
   getSalesTaxRateObject,
   isOneTimePaymentInvoice,
   stripe,
@@ -133,14 +134,7 @@ export class StripeWebhookEventHandler {
         log.info(
           `Subscription ${subscription.id} never started, revoking membership from ${contact.id}`
         );
-        await ContactRoleService.revokeContactRole(contact, 'member');
-        await PaymentService.updateData(contact, {
-          subscriptionId: null,
-        });
-        await EmailService.sendTemplateToContact(
-          'contribution-didnt-start',
-          contact
-        );
+        await this.revokeUnpaidMembership(contact);
       }
     }
 
@@ -384,6 +378,10 @@ export class StripeWebhookEventHandler {
       metadata: { paymentId: invoice.id },
     });
 
+    if (invoice.billing_reason === 'subscription_create') {
+      await this.handleFirstPaymentFailed(contact, invoice);
+    }
+
     // For now only handle one-time payment invoices
     // TODO: Consider handling subscription invoices too
     if (!isOneTimePaymentInvoice(invoice)) {
@@ -407,6 +405,71 @@ export class StripeWebhookEventHandler {
         { amount: invoice.total / 100 }
       );
     }
+  }
+
+  /**
+   * Ends a contribution whose first payment failed after its subscription had
+   * started, as a direct debit's can, and revokes the membership it granted
+   *
+   * @param contact The contact the invoice belongs to
+   * @param invoice The first invoice of a subscription
+   */
+  private static async handleFirstPaymentFailed(
+    contact: Contact,
+    invoice: Stripe.Invoice
+  ): Promise<void> {
+    const subscriptionId =
+      typeof invoice.subscription === 'string'
+        ? invoice.subscription
+        : invoice.subscription?.id;
+    const contribution = await PaymentService.getContribution(contact);
+    if (
+      !subscriptionId ||
+      !contact.membership?.isActive ||
+      // A contribution that was cancelled in the meantime has no subscription,
+      // any other subscription has replaced this one
+      (contribution.subscriptionId &&
+        contribution.subscriptionId !== subscriptionId)
+    ) {
+      return;
+    }
+
+    // An incomplete subscription still waits for its first payment, and
+    // revokes the membership itself if it expires
+    const { status } = await stripe.subscriptions.retrieve(subscriptionId);
+    if (status === 'incomplete' || status === 'incomplete_expired') {
+      return;
+    }
+
+    log.info(
+      `First payment for subscription ${subscriptionId} failed, revoking membership from ${contact.id}`
+    );
+    await this.revokeUnpaidMembership(contact, subscriptionId);
+  }
+
+  /**
+   * Revokes the membership a subscription granted before its first payment,
+   * and tells the contact that the contribution didn't start
+   *
+   * @param contact The contact
+   * @param cancelSubscriptionId The subscription to cancel, if Stripe has not
+   * ended it itself
+   */
+  private static async revokeUnpaidMembership(
+    contact: Contact,
+    cancelSubscriptionId?: string
+  ): Promise<void> {
+    await ContactRoleService.revokeContactRole(contact, 'member');
+    // Cleared before the subscription is cancelled, so its
+    // customer.subscription.deleted event finds no contribution to cancel
+    await PaymentService.updateData(contact, { subscriptionId: null });
+    if (cancelSubscriptionId) {
+      await deleteSubscription(cancelSubscriptionId);
+    }
+    await EmailService.sendTemplateToContact(
+      'contribution-didnt-start',
+      contact
+    );
   }
 
   /**
