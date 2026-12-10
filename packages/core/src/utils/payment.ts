@@ -11,6 +11,7 @@ import { addMonths } from 'date-fns/addMonths';
 import { getYear } from 'date-fns/getYear';
 import { setYear } from 'date-fns/setYear';
 import { sub } from 'date-fns/sub';
+import { createHash } from 'node:crypto';
 
 import config from '#config/config';
 import {
@@ -38,6 +39,24 @@ export function getPaymentProviderName(
     default:
       return PaymentProviderName.Stripe;
   }
+}
+
+/**
+ * Get the ID of the payment flow a token starts. A token always gives the
+ * same ID, so the flow of a second payment with it can't be stored
+ *
+ * @param token The token
+ * @returns The ID, in the form of a UUID
+ */
+export function getTokenFlowId(token: string): string {
+  const hash = createHash('sha256').update(token).digest('hex');
+  return [
+    hash.slice(0, 8),
+    hash.slice(8, 12),
+    hash.slice(12, 16),
+    hash.slice(16, 20),
+    hash.slice(20, 32),
+  ].join('-');
 }
 
 /**

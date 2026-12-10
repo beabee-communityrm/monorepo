@@ -1,5 +1,7 @@
 import Stripe from 'stripe';
 
+import type { TokenPaymentMethod } from '#types/index.ts';
+
 import { waitFor } from './wait.ts';
 
 const secretKey = process.env.BEABEE_STRIPE_SECRETKEY;
@@ -149,6 +151,47 @@ export async function confirmSepaSetupIntent(
   return id;
 }
 
+/**
+ * Create a confirmation token, as Stripe Elements would do in the browser
+ * @param paymentMethod A test payment method, or the details of one
+ * @param params What to create the token with besides the defaults
+ * @param saves Whether the token is for a payment that saves its payment
+ * method
+ * @returns The ID of the token
+ */
+export async function createConfirmationToken(
+  paymentMethod: string | TokenPaymentMethod,
+  params: Stripe.TestHelpers.ConfirmationTokenCreateParams = {},
+  saves = true
+): Promise<string> {
+  const returnUrl = process.env.BEABEE_AUDIENCE;
+  const token = await stripe().testHelpers.confirmationTokens.create({
+    ...(typeof paymentMethod === 'string'
+      ? { payment_method: paymentMethod }
+      : {
+          // The SDK's type leaves out the card that Stripe takes here
+          payment_method_data:
+            paymentMethod as Stripe.TestHelpers.ConfirmationTokenCreateParams.PaymentMethodData,
+        }),
+    ...(saves && { setup_future_usage: 'off_session' as const }),
+    ...(returnUrl && { return_url: returnUrl }),
+    ...params,
+  });
+  return token.id;
+}
+
+/**
+ * Use a confirmation token up outside of beabee, on a setup intent without
+ * a customer
+ */
+export async function useConfirmationToken(token: string): Promise<void> {
+  await stripe().setupIntents.create({
+    confirm: true,
+    confirmation_token: token,
+    payment_method_types: ['card'],
+  });
+}
+
 /** The ID of the Stripe customer a payment method is attached to, if any */
 export async function getPaymentMethodCustomer(
   paymentMethodId: string
@@ -168,6 +211,25 @@ export async function getSetupIntentPaymentMethod(
     throw new Error('Setup intent has no payment method');
   }
   return setupIntent.payment_method;
+}
+
+/** The ID of the payment method a subscription itself charges, if any */
+export async function getSubscriptionPaymentMethod(
+  subscriptionId: string
+): Promise<string | null> {
+  const subscription = await stripe().subscriptions.retrieve(subscriptionId);
+  const paymentMethod = subscription.default_payment_method;
+  return typeof paymentMethod === 'string'
+    ? paymentMethod
+    : (paymentMethod?.id ?? null);
+}
+
+/** The city of a Stripe customer's address, if they have one */
+export async function getCustomerCity(
+  customerId: string
+): Promise<string | null> {
+  const customer = await stripe().customers.retrieve(customerId);
+  return customer.deleted ? null : (customer.address?.city ?? null);
 }
 
 export async function getSubscriptionStatus(

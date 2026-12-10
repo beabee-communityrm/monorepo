@@ -97,9 +97,22 @@ export abstract class PaymentProvider {
   ): Promise<UpdateContributionResult | undefined>;
 
   /**
-   * Start a payment, without changing anything the contact has. A provider
+   * Check that a payment can be started as its payment object says. Nothing
+   * is stored for a payment before it has passed
+   * @param form - What the payment is for
+   * @param payment - How it is paid
+   */
+  async checkPayment(
+    form: PaymentFlowForm,
+    payment: PaymentInput
+  ): Promise<void> {}
+
+  /**
+   * Start a payment, without changing what the contact pays with. A provider
    * that sends the member away to set the payment up answers with the
-   * redirect, any other with what the payment runs on
+   * redirect, any other with what the payment runs on. A payment that is
+   * declined throws and leaves nothing behind but the contact's customer at
+   * the provider
    * @param form - What the payment is for
    * @param payment - How it is paid
    * @param flowId - The ID a payment is recognised by when the member returns
@@ -141,6 +154,15 @@ export abstract class PaymentProvider {
    * @param ready - What the payment was going to run on
    */
   async discardPayment(ready: PaymentReady): Promise<void> {}
+
+  /**
+   * Cancel a contribution that still waits for the authentication it was
+   * started with, if the provider doesn't expire it itself
+   * @returns Whether the contribution was cancelled
+   */
+  async cancelAbandonedContribution(): Promise<boolean> {
+    return false;
+  }
 
   /**
    * Checks if contribution updates are allowed. This can be used to block

@@ -1,7 +1,11 @@
-/** The customer and mandate a payment runs on at its provider */
+/** What a payment runs on at its provider */
 export interface PaymentReady {
   customerId: string | null;
   mandateId: string | null;
+  /** The subscription the provider has already started for the payment */
+  subscription?: { id: string; periodEnd: Date };
+  /** Set while the payment waits for the member's authentication */
+  clientSecret?: string;
 }
 
 /**
