@@ -1,3 +1,6 @@
 {
-  "extends": ["@beabee/tsconfig/tsconfig.vanilla.json"]
+  "extends": ["@beabee/tsconfig/tsconfig.vanilla.json"],
+  "compilerOptions": {
+    "types": ["node"]
+  }
 }

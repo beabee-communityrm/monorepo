@@ -7,20 +7,18 @@ on:
 jobs:
   run-stripe-tests:
     runs-on: ubuntu-24.04
-    env:
-      COMPOSE_PROJECT_NAME: beabee-stripe-tests-${{ github.run_id }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup
-        with:
-          stripe_public_key: ${{ secrets.BEABEE_STRIPE_PUBLICKEY }}
-          stripe_secret_key: ${{ secrets.BEABEE_STRIPE_SECRETKEY }}
 
       - uses: ./.github/actions/test-setup
         with:
+          stripe_public_key: ${{ secrets.BEABEE_STRIPE_PUBLICKEY }}
+          stripe_secret_key: ${{ secrets.BEABEE_STRIPE_SECRETKEY }}
+          stripe_webhook_secret: ${{ secrets.BEABEE_STRIPE_WEBHOOKSECRET }}
           stripe_membership_product_id: ${{ secrets.BEABEE_STRIPE_MEMBERSHIPPRODUCTID }}
 
       - name: Run Stripe tests

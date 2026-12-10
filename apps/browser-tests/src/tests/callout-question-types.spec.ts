@@ -310,7 +310,7 @@ test("Answer every question type", async ({
   await createContact();
 
   // A canned MapTiler answer, so the address lookup needs no network. The
-  // key in .env.test only has to be non-empty
+  // key in the test settings only has to be non-empty
   await context.route("https://api.maptiler.com/geocoding/**", (route) =>
     route.fulfill({
       json: {

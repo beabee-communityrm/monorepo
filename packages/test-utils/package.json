@@ -9,7 +9,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./test-data": "./fixtures/test-data.json"
+    "./test-data": "./src/test-data.ts"
   },
   "scripts": {
     "check": "yarn check:tsc && yarn check:prettier",
