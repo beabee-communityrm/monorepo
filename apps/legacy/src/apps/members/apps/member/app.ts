@@ -39,10 +39,11 @@ app.use(
     });
     if (contact) {
       req.model = contact;
-      const { method, ...contribution } =
-        await PaymentService.getContribution(contact);
+      const contribution = await PaymentService.getContribution(contact);
       res.locals.contribution = contribution;
-      res.locals.paymentMethod = method;
+      res.locals.account = (await PaymentService.getAccounts(contact)).find(
+        (a) => a.provider === contribution.provider
+      );
       next();
     } else {
       next('route');

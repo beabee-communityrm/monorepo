@@ -47,10 +47,7 @@ const completeUrl = client.signup.completeUrl;
  * removed when the test finishes
  * @param daysAgo How far in the past the clock starts
  */
-export async function createClockContact(
-  daysAgo = 0,
-  paymentMethod = PaymentMethod.StripeCard
-): Promise<ClockContact> {
+export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
   // Files run side by side, so the time alone would not be unique
   const email = `stripe-clock-${randomUUID()}@example.com`;
 
@@ -65,23 +62,21 @@ export async function createClockContact(
   });
   onTestFinished(() => client.contact.delete(contact.id));
 
-  await useClockCustomer(contact.id, customerId, paymentMethod);
+  await useClockCustomer(contact.id, customerId);
 
   return { contactId: contact.id, clockId, customerId, email };
 }
 
-/**
- * Make the payment flow use a customer that follows a test clock. The flow
- * only keeps a customer whose payment method stays the same
- */
+/** Make the payment flow use a customer that follows a test clock */
 export async function useClockCustomer(
   contactId: string,
-  customerId: string,
-  paymentMethod = PaymentMethod.StripeCard
+  customerId: string
 ): Promise<void> {
   await query(
-    'UPDATE contact_contribution SET method = $1, "customerId" = $2 WHERE "contactId" = $3',
-    [paymentMethod, customerId, contactId]
+    `INSERT INTO contact_payment_account ("contactId", provider, "customerId")
+     VALUES ($1, 'stripe', $2)
+     ON CONFLICT ("contactId", provider) DO UPDATE SET "customerId" = $2`,
+    [contactId, customerId]
   );
 }
 
@@ -196,12 +191,19 @@ export async function completePaymentMethodUpdate(
   return ContactContributionClient.deserialize(data);
 }
 
-/** The contribution state the API doesn't expose */
+/**
+ * The contribution state the API doesn't expose, along with the contact's
+ * Stripe account
+ */
 export async function getContributionRow(
   contactId: string
 ): Promise<ContributionRow> {
   const [row] = await query<ContributionRow>(
-    'SELECT * FROM contact_contribution WHERE "contactId" = $1',
+    `SELECT cc.*, cpa."customerId", cpa."mandateId", cpa.method
+     FROM contact_contribution cc
+     LEFT JOIN contact_payment_account cpa
+       ON cpa."contactId" = cc."contactId" AND cpa.provider = 'stripe'
+     WHERE cc."contactId" = $1`,
     [contactId]
   );
   return row;
@@ -257,7 +259,7 @@ export async function createContributor(
 export async function createDirectDebitContributor(
   iban: string
 ): Promise<ClockContributor> {
-  const contact = await createClockContact(0, PaymentMethod.StripeSEPA);
+  const contact = await createClockContact();
   const contribution = await completeContribution(
     contact.contactId,
     await confirmSepaSetupIntent(

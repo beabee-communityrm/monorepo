@@ -63,7 +63,7 @@ async function processSegment(segment: Segment) {
     segment.newsletterTag ||
     outgoingEmails.some((oe) => oe.trigger === 'onLeave')
       ? await ContactsService.findByIds(oldSegmentContactIds, {
-          relations: { profile: true, newsletter: true },
+          relations: { profile: true, newsletter: true, contribution: true },
         })
       : [];
 

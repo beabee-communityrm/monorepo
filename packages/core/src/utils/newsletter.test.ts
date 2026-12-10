@@ -1,22 +1,31 @@
-import {
-  ContributionPeriod,
-  ContributionType,
-  NewsletterStatus,
-} from '@beabee/beabee-common';
+import { ContributionPeriod, NewsletterStatus } from '@beabee/beabee-common';
 
 import { sub } from 'date-fns/sub';
 import { describe, expect, it } from 'vitest';
 
 import {
   Contact,
+  ContactContribution,
   ContactNewsletter,
   ContactProfile,
   ContactRole,
   Password,
 } from '#models/index';
 import type { ContactNewsletterUpdates } from '#type/index';
+import { PaymentProviderName } from '#type/payment-provider-name';
 
 import { convertContactToNlUpdate } from './newsletter';
+
+function createContribution(
+  contribution: Partial<ContactContribution> = {}
+): ContactContribution {
+  return Object.assign(new ContactContribution(), {
+    provider: null,
+    period: null,
+    monthlyAmount: null,
+    ...contribution,
+  });
+}
 
 // Helper function to create a mock contact
 function createMockContact(
@@ -33,9 +42,7 @@ function createMockContact(
     password: Password.none,
     joined: new Date('2023-01-01'),
     lastSeen: new Date('2023-12-01'),
-    contributionType: ContributionType.None,
-    contributionPeriod: null,
-    contributionMonthlyAmount: null,
+    contribution: createContribution(),
     referralCode: 'REF123',
     pollsCode: 'POLL456',
     roles: [],
@@ -86,7 +93,11 @@ describe('convertContactToNlUpdate', () => {
         status: NewsletterStatus.None,
       };
 
-      const result = convertContactToNlUpdate(contact, updates);
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        updates
+      );
 
       expect(result).toBeUndefined();
     });
@@ -94,7 +105,11 @@ describe('convertContactToNlUpdate', () => {
     it('should return undefined when current status is None and no updates provided', () => {
       const contact = createMockContact();
 
-      const result = convertContactToNlUpdate(contact, {});
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        {}
+      );
 
       expect(result).toBeUndefined();
     });
@@ -105,7 +120,7 @@ describe('convertContactToNlUpdate', () => {
         groups: ['group1'],
       });
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result).toEqual({
         email: 'test@example.com',
@@ -131,7 +146,11 @@ describe('convertContactToNlUpdate', () => {
         status: NewsletterStatus.Pending,
       };
 
-      const result = convertContactToNlUpdate(contact, updates);
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        updates
+      );
 
       expect(result).toEqual({
         email: 'test@example.com',
@@ -161,7 +180,11 @@ describe('convertContactToNlUpdate', () => {
         status: NewsletterStatus.Pending,
       };
 
-      const result = convertContactToNlUpdate(contact, updates);
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        updates
+      );
 
       expect(result?.status).toBe(NewsletterStatus.Subscribed);
     });
@@ -187,7 +210,11 @@ describe('convertContactToNlUpdate', () => {
           status: to,
         };
 
-        const result = convertContactToNlUpdate(contact, updates);
+        const result = convertContactToNlUpdate(
+          contact,
+          contact.contribution,
+          updates
+        );
 
         expect(result?.status).toBe(to);
       });
@@ -198,7 +225,7 @@ describe('convertContactToNlUpdate', () => {
         status: NewsletterStatus.Subscribed,
       });
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.status).toBe(NewsletterStatus.Subscribed);
     });
@@ -211,7 +238,11 @@ describe('convertContactToNlUpdate', () => {
         status: NewsletterStatus.Subscribed,
       };
 
-      const result = convertContactToNlUpdate(contact, updates);
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        updates
+      );
 
       expect(result?.status).toBe(NewsletterStatus.Subscribed);
     });
@@ -224,7 +255,7 @@ describe('convertContactToNlUpdate', () => {
         groups: ['group1', 'group2'],
       });
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.groups).toBeUndefined();
     });
@@ -238,7 +269,11 @@ describe('convertContactToNlUpdate', () => {
         groups: ['group3', 'group4'],
       };
 
-      const result = convertContactToNlUpdate(contact, updates);
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        updates
+      );
 
       expect(result?.groups).toEqual(['group3', 'group4']);
       expect(result?.newsletterGroupChange).toBeUndefined();
@@ -252,9 +287,14 @@ describe('convertContactToNlUpdate', () => {
         groups: ['group1'],
       };
 
-      const result = convertContactToNlUpdate(contact, updates, {
-        newsletterGroupChange: 'remove',
-      });
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        updates,
+        {
+          newsletterGroupChange: 'remove',
+        }
+      );
 
       expect(result?.newsletterGroupChange).toBe('remove');
     });
@@ -267,13 +307,15 @@ describe('convertContactToNlUpdate', () => {
           status: NewsletterStatus.Subscribed,
         },
         {
-          contributionType: ContributionType.Automatic,
-          contributionMonthlyAmount: 25.5,
-          contributionPeriod: ContributionPeriod.Monthly,
+          contribution: createContribution({
+            provider: PaymentProviderName.Stripe,
+            monthlyAmount: 25.5,
+            period: ContributionPeriod.Monthly,
+          }),
         }
       );
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.fields.C_MNTHAMT).toBe('25.50');
       expect(result?.fields.C_PERIOD).toBe('monthly');
@@ -284,14 +326,10 @@ describe('convertContactToNlUpdate', () => {
         {
           status: NewsletterStatus.Subscribed,
         },
-        {
-          contributionType: ContributionType.None,
-          contributionMonthlyAmount: null,
-          contributionPeriod: null,
-        }
+        {}
       );
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.fields.C_MNTHAMT).toBe('');
       expect(result?.fields.C_PERIOD).toBe('');
@@ -308,7 +346,7 @@ describe('convertContactToNlUpdate', () => {
         true
       );
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.isActiveMember).toBe(true);
     });
@@ -318,7 +356,7 @@ describe('convertContactToNlUpdate', () => {
         status: NewsletterStatus.Subscribed,
       });
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.isActiveMember).toBe(false);
     });
@@ -333,7 +371,7 @@ describe('convertContactToNlUpdate', () => {
         }
       );
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.isActiveUser).toBe(true);
     });
@@ -343,7 +381,7 @@ describe('convertContactToNlUpdate', () => {
         status: NewsletterStatus.Subscribed,
       });
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result?.isActiveUser).toBe(false);
     });
@@ -360,9 +398,14 @@ describe('convertContactToNlUpdate', () => {
         groups: ['newGroup1', 'oldGroup1'],
       };
 
-      const result = convertContactToNlUpdate(contact, updates, {
-        newsletterGroupChange: 'add',
-      });
+      const result = convertContactToNlUpdate(
+        contact,
+        contact.contribution,
+        updates,
+        {
+          newsletterGroupChange: 'add',
+        }
+      );
 
       expect(result?.status).toBe(NewsletterStatus.Subscribed);
       expect(result?.groups).toEqual(['newGroup1', 'oldGroup1']);
@@ -380,13 +423,10 @@ describe('convertContactToNlUpdate', () => {
           lastname: '',
           referralCode: null,
           pollsCode: null,
-          contributionType: ContributionType.None,
-          contributionMonthlyAmount: null,
-          contributionPeriod: null,
         }
       );
 
-      const result = convertContactToNlUpdate(contact);
+      const result = convertContactToNlUpdate(contact, contact.contribution);
 
       expect(result).toEqual({
         email: 'min@test.com',

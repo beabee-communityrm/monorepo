@@ -90,6 +90,7 @@ import {
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
+  PaymentMethod,
   type PaymentSource,
 } from '@beabee/beabee-common';
 import { AppCardHeader, formatLocale } from '@beabee/vue';
@@ -126,7 +127,7 @@ const actionKeys = {
 } as const;
 
 const paidBy = (source: PaymentSource) => {
-  if (!source.method) return undefined;
+  if (source.method === PaymentMethod.Manual) return undefined;
   const method = t(`paymentMethods.${source.method}.label`);
   const digits =
     'last4' in source

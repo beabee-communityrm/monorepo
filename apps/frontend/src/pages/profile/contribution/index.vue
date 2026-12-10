@@ -39,7 +39,10 @@ meta:
         />
 
         <PaymentSource
-          v-if="contribution.paymentSource?.method"
+          v-if="
+            contribution.paymentSource &&
+            contribution.paymentSource.method !== PaymentMethod.Manual
+          "
           v-model="contribution"
           :payment-data="paymentSourceData"
           :payment-source="contribution.paymentSource"

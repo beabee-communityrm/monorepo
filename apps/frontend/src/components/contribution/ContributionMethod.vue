@@ -101,5 +101,6 @@ const methodLabels = computed(() => ({
   [PaymentMethod.GoCardlessDirectDebit]: t(
     'paymentMethods.gc_direct-debit.label'
   ),
+  [PaymentMethod.Manual]: t('common.contributionType.manual'),
 }));
 </script>
