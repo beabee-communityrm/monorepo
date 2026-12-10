@@ -815,7 +815,7 @@ __metadata:
     typescript: "npm:~7.0.2"
     yargs: "npm:^18.2.0"
   bin:
-    dev-cli: ./bin/dev-cli.js
+    dev-cli: ./src/index.ts
   languageName: unknown
   linkType: soft
 

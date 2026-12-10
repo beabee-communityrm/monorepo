@@ -1,10 +1,18 @@
+import { PaymentStatus } from '@beabee/beabee-common';
+
 import Stripe from 'stripe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getRepository } from '../database.js';
 import { Contact, ContactContribution } from '../models/index.js';
 import ContactsService from '../services/ContactsService.js';
 import PaymentService from '../services/PaymentService.js';
 import { StripeWebhookEventHandler } from './stripe-webhook-event-handler.js';
+
+vi.mock(import('../database.js'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getRepository: vi.fn(),
+}));
 
 const contact = Object.assign(new Contact(), { id: 'contact-1' });
 
@@ -61,6 +69,28 @@ describe('StripeWebhookEventHandler', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('invoice.created', () => {
+    it('leaves a payment that a later event already stored', async () => {
+      const payment = { id: 'in_1', status: PaymentStatus.Successful };
+      const save = vi.fn();
+      // Only the methods the handler calls
+      vi.mocked(getRepository).mockReturnValue({
+        findOneBy: vi.fn().mockResolvedValue(payment),
+        save,
+      } as unknown as ReturnType<typeof getRepository>);
+
+      await StripeWebhookEventHandler.handleEvent({
+        id: 'evt_1',
+        type: 'invoice.created',
+        // Only the fields the handler reads
+        data: { object: { id: 'in_1', status: 'draft', metadata: {} } },
+      } as Stripe.Event);
+
+      expect(save).not.toHaveBeenCalled();
+      expect(payment.status).toBe(PaymentStatus.Successful);
+    });
   });
 
   describe('customer.subscription.deleted', () => {

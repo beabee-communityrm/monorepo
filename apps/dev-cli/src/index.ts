@@ -1,4 +1,4 @@
-#!/usr/bin/env -S node --experimental-specifier-resolution=node --experimental-strip-types --no-warnings
+#!/usr/bin/env node
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
@@ -8,11 +8,12 @@ import {
   generateIndexCommand,
 } from './commands/index.ts';
 
-yargs(hideBin(process.argv))
+await yargs(hideBin(process.argv))
   .command(generateIndexCommand)
   .command(generateClassIndexCommand)
   .demandCommand(1, 'You need at least one command before moving on')
   .version(packageJson.version)
   .scriptName('yarn dev-cli')
+  .strict()
   .help()
-  .parse();
+  .parseAsync();

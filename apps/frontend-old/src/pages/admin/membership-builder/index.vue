@@ -41,42 +41,50 @@ meta:
           :error-message="validation.backgroundUrl.$errors[0]?.$message"
         />
 
-        <AppSubHeading> {{ stepT('suggestedAmounts') }} * </AppSubHeading>
-        <div class="mb-4 flex gap-4">
-          <PeriodAmounts
-            v-for="(period, periodI) in joinContent.periods"
-            :key="period.name"
-            v-model="joinContent.periods[periodI].presetAmounts"
-            :period="period.name"
-            :min-monthly-amount="joinContent.minMonthlyAmount"
-            class="flex-1"
-          />
-        </div>
+        <AppCheckbox
+          v-model="hideContribution"
+          :label="stepT('hideContribution')"
+          class="mb-4 font-semibold"
+        />
 
-        <div class="mb-4 flex gap-4">
-          <div class="flex-1">
-            <AppLabel :label="stepT('minAmount')" />
-            <div class="max-w-48">
-              <AppInput
-                v-model="joinContent.minMonthlyAmount"
-                type="number"
-                :min="1"
-                :prefix="generalContent.currencySymbol"
-                :suffix="t('common.perMonth')"
+        <template v-if="!hideContribution">
+          <AppSubHeading> {{ stepT('suggestedAmounts') }} * </AppSubHeading>
+          <div class="mb-4 flex gap-4">
+            <PeriodAmounts
+              v-for="(period, periodI) in joinContent.periods"
+              :key="period.name"
+              v-model="joinContent.periods[periodI].presetAmounts"
+              :period="period.name"
+              :min-monthly-amount="joinContent.minMonthlyAmount"
+              class="flex-1"
+            />
+          </div>
+
+          <div class="mb-4 flex gap-4">
+            <div class="flex-1">
+              <AppLabel :label="stepT('minAmount')" />
+              <div class="max-w-48">
+                <AppInput
+                  v-model="joinContent.minMonthlyAmount"
+                  type="number"
+                  :min="1"
+                  :prefix="generalContent.currencySymbol"
+                  :suffix="t('common.perMonth')"
+                  required
+                  class="block w-32"
+                />
+              </div>
+            </div>
+            <div class="flex-1">
+              <AppSelect
+                v-model="selectedDefaultAmount"
+                :label="stepT('defaultAmount')"
+                :items="defaultAmounts"
                 required
-                class="block w-32"
               />
             </div>
           </div>
-          <div class="flex-1">
-            <AppSelect
-              v-model="selectedDefaultAmount"
-              :label="stepT('defaultAmount')"
-              :items="defaultAmounts"
-              required
-            />
-          </div>
-        </div>
+        </template>
         <AppCheckbox
           v-model="joinContent.showNoContribution"
           :label="stepT('showNoContribution')"
@@ -159,6 +167,7 @@ const joinContent = ref<ContentJoinData>();
 const paymentContent = ref<ContentPaymentData>();
 const noticeText = ref('');
 const backgroundUrl = ref('');
+const hideContribution = ref(false);
 
 const formData = computed<JoinFormData>(() => ({
   email: '',
@@ -213,13 +222,15 @@ async function handleUpdate() {
   if (!joinContent.value || !paymentContent.value) {
     return;
   }
-  await Promise.all([
+  const [, , updatedGeneralContent] = await Promise.all([
     client.content.update('join', joinContent.value),
     client.content.update('payment', { noticeText: noticeText.value }),
     client.content.update('general', {
       backgroundUrl: backgroundUrl.value || '',
+      hideContribution: hideContribution.value,
     }),
   ]);
+  generalContent.value = updatedGeneralContent;
 }
 
 onBeforeMount(async () => {
@@ -227,5 +238,6 @@ onBeforeMount(async () => {
   paymentContent.value = await client.content.get('payment');
   noticeText.value = paymentContent.value.noticeText || '';
   backgroundUrl.value = generalContent.value.backgroundUrl || '';
+  hideContribution.value = generalContent.value.hideContribution;
 });
 </script>

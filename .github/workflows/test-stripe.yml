@@ -1,11 +1,14 @@
 name: Stripe tests
 
 on:
+  pull_request:
   merge_group:
   workflow_dispatch:
 
 jobs:
   run-stripe-tests:
+    # Skipped on pull requests so the required check passes there; the merge queue runs it
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     env:
       COMPOSE_PROJECT_NAME: beabee-stripe-tests-${{ github.run_id }}
