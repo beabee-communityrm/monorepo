@@ -313,6 +313,13 @@ export class StripeWebhookEventHandler {
     const contact = await this.getContactFromInvoice(invoice);
     if (!contact) return;
 
+    // Stripe can deliver an event more than once. The successful payment
+    // event is added last, so it marks an invoice that was handled before
+    if (await ActivityService.hasSuccessfulPayment(contact.id, invoice.id)) {
+      log.info(`Invoice ${invoice.id} was already handled as paid`);
+      return;
+    }
+
     log.info(`Invoice ${invoice.id} was paid`);
 
     if (invoice.subscription) {

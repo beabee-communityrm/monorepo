@@ -53,6 +53,25 @@ class ActivityService {
       log.error(`Failed to log ${events.length} events`, err);
     }
   }
+
+  /**
+   * Whether a successful payment event has been added for a payment
+   * @param contactId The contact the payment belongs to
+   * @param paymentId The ID of the payment
+   */
+  async hasSuccessfulPayment(
+    contactId: string,
+    paymentId: string
+  ): Promise<boolean> {
+    return await getRepository(ActivityEvent)
+      .createQueryBuilder('event')
+      .where('event.targetId = :contactId', { contactId })
+      .andWhere('event.eventType = :eventType', {
+        eventType: ActivityEventType.ContactPaymentSuccessful,
+      })
+      .andWhere("event.metadata ->> 'paymentId' = :paymentId", { paymentId })
+      .getExists();
+  }
 }
 
 export const activityService = new ActivityService();

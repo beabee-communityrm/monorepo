@@ -2,7 +2,9 @@ import Stripe from 'stripe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Contact, ContactContribution } from '../models/index.js';
+import ActivityService from '../services/ActivityService.js';
 import ContactsService from '../services/ContactsService.js';
+import EmailService from '../services/EmailService.js';
 import PaymentService from '../services/PaymentService.js';
 import { StripeWebhookEventHandler } from './stripe-webhook-event-handler.js';
 
@@ -226,6 +228,40 @@ describe('StripeWebhookEventHandler', () => {
       );
 
       expect(updateData).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('invoice.paid', () => {
+    it('does nothing for an invoice that was handled before', async () => {
+      vi.spyOn(PaymentService, 'getContactByAccount').mockResolvedValue(
+        contact
+      );
+      vi.spyOn(ActivityService, 'hasSuccessfulPayment').mockResolvedValue(true);
+      const addEvent = vi.spyOn(ActivityService, 'addEvent');
+      const sendTemplateToContact = vi.spyOn(
+        EmailService,
+        'sendTemplateToContact'
+      );
+
+      await StripeWebhookEventHandler.handleEvent({
+        id: 'evt_1',
+        type: 'invoice.paid',
+        data: {
+          // Only the fields the handler reads, as for a one-time payment
+          object: {
+            id: 'in_1',
+            customer: 'cus_1',
+            subscription: null,
+            total: 1000,
+            metadata: {
+              'beabee-invoice-type': 'one-time-payment-detach-mandate',
+            },
+          },
+        },
+      } as unknown as Stripe.Event);
+
+      expect(sendTemplateToContact).not.toHaveBeenCalled();
+      expect(addEvent).not.toHaveBeenCalled();
     });
   });
 });
