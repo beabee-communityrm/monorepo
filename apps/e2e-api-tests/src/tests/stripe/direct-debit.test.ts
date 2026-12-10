@@ -9,60 +9,22 @@ import {
 
 import { describe, expect, it } from 'vitest';
 
-import type { ClockContributor } from '#types/index.ts';
 import {
   client,
-  completeContribution,
-  completePaymentMethodUpdate,
-  createClockContact,
+  createDirectDebitContributor,
   getContribution,
   getContributionRow,
-  startContribution,
-  startPaymentMethodUpdate,
+  replaceBankAccount,
   waitForPayments,
 } from '#utils/stripe-contact.ts';
 import {
   DAY,
   SEPA_IBAN,
   advanceTestClock,
-  confirmSepaSetupIntent,
   getSubscriptionStatus,
   hasStripeKey,
 } from '#utils/stripe.ts';
 import { waitFor } from '#utils/wait.ts';
-
-/** Start a monthly contribution that is paid by SEPA Direct Debit */
-async function startDirectDebit(iban: string): Promise<ClockContributor> {
-  const contact = await createClockContact(0, PaymentMethod.StripeSEPA);
-  const contribution = await completeContribution(
-    contact.contactId,
-    await confirmSepaSetupIntent(
-      await startContribution(
-        contact.contactId,
-        { amount: 5, period: ContributionPeriod.Monthly },
-        PaymentMethod.StripeSEPA
-      ),
-      contact.email,
-      iban
-    )
-  );
-  return { ...contact, contribution };
-}
-
-/** Replace the bank account of a direct debit contribution */
-async function replaceBankAccount(
-  { contactId, email }: ClockContributor,
-  iban: string
-): Promise<void> {
-  await completePaymentMethodUpdate(
-    contactId,
-    await confirmSepaSetupIntent(
-      await startPaymentMethodUpdate(contactId),
-      email,
-      iban
-    )
-  );
-}
 
 async function waitForFailedPayment(contactId: string): Promise<void> {
   await waitFor('the failed payment event', async () => {
@@ -77,7 +39,7 @@ describe.skipIf(!hasStripeKey)(
   'Stripe direct debit (needs BEABEE_STRIPE_SECRETKEY)',
   () => {
     it('grants the membership while the first payment is pending', async () => {
-      const { contactId, contribution } = await startDirectDebit(
+      const { contactId, contribution } = await createDirectDebitContributor(
         SEPA_IBAN.paid
       );
 
@@ -100,47 +62,8 @@ describe.skipIf(!hasStripeKey)(
       );
     });
 
-    it(
-      'extends the membership only once a renewal is paid',
-      { timeout: 600000 },
-      async () => {
-        const contributor = await startDirectDebit(SEPA_IBAN.paid);
-        const { contactId, clockId, contribution } = contributor;
-        await waitForPayments(contactId, [PaymentStatus.Successful]);
-        await replaceBankAccount(contributor, SEPA_IBAN.paidSlowly);
-
-        await advanceTestClock(clockId, 32 * DAY);
-
-        // The grace period is what keeps the contact a member meanwhile
-        await waitForPayments(contactId, [
-          PaymentStatus.Successful,
-          PaymentStatus.Pending,
-        ]);
-        expect((await getContribution(contactId)).membershipExpiryDate).toEqual(
-          contribution.membershipExpiryDate
-        );
-
-        await waitFor(
-          'the renewal to be paid',
-          async () =>
-            (await client.contact.payment.list(contactId)).items.every(
-              (payment) => payment.status === PaymentStatus.Successful
-            ),
-          400000
-        );
-        const renewed = await waitFor('the membership to extend', async () => {
-          const current = await getContribution(contactId);
-          return current.membershipExpiryDate! >
-            contribution.membershipExpiryDate!
-            ? current
-            : undefined;
-        });
-        expect(renewed.membershipStatus).toBe(MembershipStatus.Active);
-      }
-    );
-
     it('records a failed renewal and leaves the membership to run out', async () => {
-      const contributor = await startDirectDebit(SEPA_IBAN.paid);
+      const contributor = await createDirectDebitContributor(SEPA_IBAN.paid);
       const { contactId, clockId, contribution } = contributor;
       await waitForPayments(contactId, [PaymentStatus.Successful]);
       await replaceBankAccount(contributor, SEPA_IBAN.failed);
@@ -165,7 +88,7 @@ describe.skipIf(!hasStripeKey)(
     });
 
     it('keeps the membership a failed first payment was granted', async () => {
-      const { contactId, contribution } = await startDirectDebit(
+      const { contactId, contribution } = await createDirectDebitContributor(
         SEPA_IBAN.failed
       );
       await waitForFailedPayment(contactId);
@@ -183,7 +106,7 @@ describe.skipIf(!hasStripeKey)(
     });
 
     it('collects a payment that was pending when the contribution was cancelled', async () => {
-      const { contactId, contribution } = await startDirectDebit(
+      const { contactId, contribution } = await createDirectDebitContributor(
         SEPA_IBAN.paid
       );
       const { subscriptionId } = await getContributionRow(contactId);

@@ -1,6 +1,6 @@
 import {
   type ContactContributionData,
-  type ContributionPeriod,
+  ContributionPeriod,
   type GetPaymentData,
   type PaymentFlowResult,
   PaymentMethod,
@@ -10,6 +10,7 @@ import {
 import { BeabeeClient, ContactContributionClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
+import { randomUUID } from 'crypto';
 import { onTestFinished } from 'vitest';
 
 import type {
@@ -22,6 +23,7 @@ import type {
 import { query } from './db.ts';
 import {
   advanceTestClockToNow,
+  confirmSepaSetupIntent,
   confirmSetupIntent,
   createTestClock,
   createTestClockCustomer,
@@ -49,7 +51,8 @@ export async function createClockContact(
   daysAgo = 0,
   paymentMethod = PaymentMethod.StripeCard
 ): Promise<ClockContact> {
-  const email = `stripe-clock-${Date.now()}@example.com`;
+  // Files run side by side, so the time alone would not be unique
+  const email = `stripe-clock-${randomUUID()}@example.com`;
 
   const clockId = await createTestClock(daysAgo);
   onTestFinished(() => deleteTestClock(clockId));
@@ -244,4 +247,43 @@ export async function createContributor(
   }
 
   return { ...contact, contribution };
+}
+
+/**
+ * Create a contact who contributes monthly by SEPA Direct Debit. The first
+ * payment is still pending when this returns
+ * @param iban The test bank account, which decides how the payments go
+ */
+export async function createDirectDebitContributor(
+  iban: string
+): Promise<ClockContributor> {
+  const contact = await createClockContact(0, PaymentMethod.StripeSEPA);
+  const contribution = await completeContribution(
+    contact.contactId,
+    await confirmSepaSetupIntent(
+      await startContribution(
+        contact.contactId,
+        { amount: 5, period: ContributionPeriod.Monthly },
+        PaymentMethod.StripeSEPA
+      ),
+      contact.email,
+      iban
+    )
+  );
+  return { ...contact, contribution };
+}
+
+/** Replace the bank account of a direct debit contribution */
+export async function replaceBankAccount(
+  { contactId, email }: ClockContributor,
+  iban: string
+): Promise<void> {
+  await completePaymentMethodUpdate(
+    contactId,
+    await confirmSepaSetupIntent(
+      await startPaymentMethodUpdate(contactId),
+      email,
+      iban
+    )
+  );
 }
