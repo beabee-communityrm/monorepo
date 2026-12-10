@@ -1,6 +1,6 @@
 import {
   type ContactContributionData,
-  type ContributionPeriod,
+  ContributionPeriod,
   type GetPaymentData,
   type PaymentFlowResult,
   PaymentMethod,
@@ -10,6 +10,7 @@ import {
 import { BeabeeClient, ContactContributionClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
+import { randomUUID } from 'crypto';
 import { onTestFinished } from 'vitest';
 
 import type {
@@ -22,6 +23,7 @@ import type {
 import { query } from './db.ts';
 import {
   advanceTestClockToNow,
+  confirmSepaSetupIntent,
   confirmSetupIntent,
   createTestClock,
   createTestClockCustomer,
@@ -45,8 +47,12 @@ const completeUrl = client.signup.completeUrl;
  * removed when the test finishes
  * @param daysAgo How far in the past the clock starts
  */
-export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
-  const email = `stripe-clock-${Date.now()}@example.com`;
+export async function createClockContact(
+  daysAgo = 0,
+  paymentMethod = PaymentMethod.StripeCard
+): Promise<ClockContact> {
+  // Files run side by side, so the time alone would not be unique
+  const email = `stripe-clock-${randomUUID()}@example.com`;
 
   const clockId = await createTestClock(daysAgo);
   onTestFinished(() => deleteTestClock(clockId));
@@ -59,7 +65,7 @@ export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
   });
   onTestFinished(() => client.contact.delete(contact.id));
 
-  await useClockCustomer(contact.id, customerId);
+  await useClockCustomer(contact.id, customerId, paymentMethod);
 
   return { contactId: contact.id, clockId, customerId, email };
 }
@@ -70,19 +76,24 @@ export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
  */
 export async function useClockCustomer(
   contactId: string,
-  customerId: string
+  customerId: string,
+  paymentMethod = PaymentMethod.StripeCard
 ): Promise<void> {
   await query(
     'UPDATE contact_contribution SET method = $1, "customerId" = $2 WHERE "contactId" = $3',
-    [PaymentMethod.StripeCard, customerId, contactId]
+    [paymentMethod, customerId, contactId]
   );
 }
 
-async function startFlow(path: string, body: object): Promise<string> {
+async function startFlow(
+  path: string,
+  body: object,
+  paymentMethod = PaymentMethod.StripeCard
+): Promise<string> {
   const { data: flow } =
     await client.contact.contribution.fetch.post<PaymentFlowResult>(path, {
       ...body,
-      paymentMethod: PaymentMethod.StripeCard,
+      paymentMethod,
       completeUrl,
     });
   if (!flow.clientSecret) {
@@ -92,18 +103,19 @@ async function startFlow(path: string, body: object): Promise<string> {
 }
 
 /**
- * Start the setup of a card contribution
+ * Start the setup of a contribution, paid by card unless stated otherwise
  * @returns The setup intent's client secret
  */
 export async function startContribution(
   contactId: string,
-  form: ContributionForm
+  form: ContributionForm,
+  paymentMethod = PaymentMethod.StripeCard
 ): Promise<string> {
-  return await startFlow(`/${contactId}/contribution`, {
-    payFee: false,
-    prorate: false,
-    ...form,
-  });
+  return await startFlow(
+    `/${contactId}/contribution`,
+    { payFee: false, prorate: false, ...form },
+    paymentMethod
+  );
 }
 
 export async function completeContribution(
@@ -235,4 +247,43 @@ export async function createContributor(
   }
 
   return { ...contact, contribution };
+}
+
+/**
+ * Create a contact who contributes monthly by SEPA Direct Debit. The first
+ * payment is still pending when this returns
+ * @param iban The test bank account, which decides how the payments go
+ */
+export async function createDirectDebitContributor(
+  iban: string
+): Promise<ClockContributor> {
+  const contact = await createClockContact(0, PaymentMethod.StripeSEPA);
+  const contribution = await completeContribution(
+    contact.contactId,
+    await confirmSepaSetupIntent(
+      await startContribution(
+        contact.contactId,
+        { amount: 5, period: ContributionPeriod.Monthly },
+        PaymentMethod.StripeSEPA
+      ),
+      contact.email,
+      iban
+    )
+  );
+  return { ...contact, contribution };
+}
+
+/** Replace the bank account of a direct debit contribution */
+export async function replaceBankAccount(
+  { contactId, email }: ClockContributor,
+  iban: string
+): Promise<void> {
+  await completePaymentMethodUpdate(
+    contactId,
+    await confirmSepaSetupIntent(
+      await startPaymentMethodUpdate(contactId),
+      email,
+      iban
+    )
+  );
 }

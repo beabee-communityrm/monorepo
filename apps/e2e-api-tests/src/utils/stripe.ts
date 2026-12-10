@@ -112,18 +112,31 @@ export async function confirmSetupIntent(
 }
 
 /**
+ * Stripe's test bank accounts for SEPA Direct Debit. Stripe takes at least
+ * three minutes of real time to settle a payment from the slow ones, which
+ * leaves time to act while the payment is pending
+ */
+export const SEPA_IBAN = {
+  paid: 'DE89370400440532013000',
+  paidSlowly: 'DE08370400440532013003',
+  failed: 'DE62370400440532013001',
+  failedSlowly: 'DE78370400440532013004',
+};
+
+/**
  * Confirm a SEPA setup intent with a test bank account and an online mandate
  * @returns The ID of the setup intent
  */
 export async function confirmSepaSetupIntent(
   clientSecret: string,
-  email: string
+  email: string,
+  iban = SEPA_IBAN.paid
 ): Promise<string> {
   const [id] = clientSecret.split('_secret_');
   await stripe().setupIntents.confirm(id, {
     payment_method_data: {
       type: 'sepa_debit',
-      sepa_debit: { iban: 'DE89370400440532013000' },
+      sepa_debit: { iban },
       billing_details: { name: 'Test Clock', email },
     },
     mandate_data: {
@@ -161,6 +174,27 @@ export async function getSubscriptionStatus(
   subscriptionId: string
 ): Promise<Stripe.Subscription.Status> {
   return (await stripe().subscriptions.retrieve(subscriptionId)).status;
+}
+
+/**
+ * The events Stripe created for an invoice, oldest first
+ * @param since When the test started, in milliseconds
+ */
+export async function listInvoiceEvents(
+  invoiceId: string,
+  since: number
+): Promise<Stripe.Event[]> {
+  const events: Stripe.Event[] = [];
+  for await (const event of stripe().events.list({
+    type: 'invoice.*',
+    created: { gte: Math.floor(since / 1000) },
+    limit: 100,
+  })) {
+    if ('id' in event.data.object && event.data.object.id === invoiceId) {
+      events.unshift(event);
+    }
+  }
+  return events;
 }
 
 /** Delete a customer, which also cancels their subscriptions */

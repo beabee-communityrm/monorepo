@@ -1,4 +1,5 @@
 import {
+  ApiErrorCode,
   ContributionPeriod,
   ContributionType,
   GetContactWith,
@@ -102,6 +103,58 @@ describe.skipIf(!hasStripeKey)(
       expect(payment).toMatchObject({
         amount: 5,
         type: PaymentType.Recurring,
+      });
+    });
+
+    it('rejects a confirmation whose first payment is declined', async () => {
+      const email = `stripe-signup-${Date.now()}@example.com`;
+
+      const flow = await guest.signup.start({
+        email,
+        contribution: {
+          amount: 5,
+          period: ContributionPeriod.Monthly,
+          payFee: false,
+          prorate: false,
+          paymentMethod: PaymentMethod.StripeCard,
+          completeUrl,
+        },
+      });
+      // The card can be saved but every charge on it is declined
+      await guest.signup.complete({
+        paymentFlowId: await confirmSetupIntent(
+          flow!.clientSecret!,
+          'pm_card_chargeCustomerFail'
+        ),
+        firstname: 'Test',
+        lastname: 'Signup',
+      });
+      await waitForEmailSubject(email, 'Please confirm your email address');
+
+      const [signupFlow] = await query<{ id: string }>(
+        'SELECT id FROM signup_flow WHERE email = $1',
+        [email]
+      );
+      await expect(
+        guest.signup.confirmEmail(signupFlow.id)
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.PAYMENT_FAILED,
+        subCode: 'generic_decline',
+      });
+
+      // The contact exists and keeps the card, without a contribution
+      const contact = await findContact(email);
+      onTestFinished(() => client.contact.delete(contact!.id));
+
+      expect(contact!.roles).toEqual([]);
+      expect(await getContributionRow(contact!.id)).toMatchObject({
+        method: PaymentMethod.StripeCard,
+        mandateId: expect.stringMatching(/^pm_/),
+        subscriptionId: null,
+      });
+      expect(await getContribution(contact!.id)).toMatchObject({
+        type: ContributionType.None,
+        membershipStatus: MembershipStatus.None,
       });
     });
 
