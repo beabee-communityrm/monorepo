@@ -292,7 +292,9 @@ describe('Payment object API', () => {
     );
     expect(replace.status).toBe(401);
 
-    const { data } = await contactFetch.get(`/${contactId}/contribution`);
+    const { data } = await contactFetch.get<Serial<ContactContributionData>>(
+      `/${contactId}/contribution`
+    );
     expect(ContactContributionClient.deserialize(data)).toMatchObject({
       amount: 5,
       paymentSource: { source: 'Bank transfer' },
