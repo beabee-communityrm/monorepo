@@ -72,6 +72,10 @@ describe.skipIf(!hasStripeKey)(
       // As if none of the renewal's events had arrived
       await query('DELETE FROM payment WHERE id = $1', [payment.id]);
       await query(
+        `DELETE FROM activity_event WHERE "targetId" = $1 AND metadata ->> 'paymentId' = $2`,
+        [contactId, payment.id]
+      );
+      await query(
         `UPDATE contact_role SET "dateExpires" = $1 WHERE "contactId" = $2 AND type = 'member'`,
         [contribution.membershipExpiryDate, contactId]
       );
