@@ -174,12 +174,14 @@ export class StripeWebhookEventHandler {
     const contact = await PaymentService.getContactBySubscription(
       subscription.id
     );
-    const nextAmount =
-      contact && (await PaymentService.getContribution(contact)).nextAmount;
+    const contribution =
+      contact && (await PaymentService.getContribution(contact));
     // A next amount without the pending flag is scheduled for the renewal
-    if (contact && nextAmount?.pending) {
+    if (contact && contribution?.nextAmount?.pending) {
       log.info(`Pending update for subscription ${subscription.id} expired`);
-      await PaymentService.updateData(contact, { nextAmount: null });
+      await PaymentService.updateContribution(contact, contribution, {
+        nextAmount: null,
+      });
     }
   }
 
