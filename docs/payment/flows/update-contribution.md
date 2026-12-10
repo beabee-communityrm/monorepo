@@ -128,8 +128,9 @@ of an annual contribution of 60, an increase to 120 costs 55: eleven months.
 authenticated. It then applies the change, and beabee moves the Next Amount to
 the amount (from the code). If it never is, or the card was declined, Stripe
 drops the change after about a day and voids the invoice, and the payment
-becomes cancelled. Stripe reports that with an event beabee does not handle,
-so `nextAmount` stays, marked as pending, until a new change.
+becomes cancelled. Stripe reports that with
+`customer.subscription.pending_update_expired`, and beabee clears a
+`nextAmount` that is marked as pending (from the code).
 
 **By direct debit** the price changes at once, and the invoice for the
 difference is collected by debit (from the code).
