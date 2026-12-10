@@ -42,7 +42,7 @@ function sessionFetch(
   return fetch(`${api.host}${api.path}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', Cookie: cookie },
-    body: body && JSON.stringify(body),
+    body: body ? JSON.stringify(body) : null,
   });
 }
 

@@ -46,6 +46,7 @@ describe('CalloutResponse API', () => {
           access: CalloutAccess.Anonymous,
           hidden: false,
           captcha: CalloutCaptcha.None,
+          sendResponseEmail: false,
           channels: [],
           excerpt: 'Test Callout Excerpt',
         },
