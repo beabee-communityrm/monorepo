@@ -140,8 +140,8 @@ export class StripeWebhookEventHandler {
         log.info(
           `Subscription ${subscription.id} never started, revoking membership from ${contact.id}`
         );
-        await this.revokeUnpaidMembership(contact);
         await this.dropUnattachedPaymentMethod(contact);
+        await this.revokeUnpaidMembership(contact);
       }
     }
 
