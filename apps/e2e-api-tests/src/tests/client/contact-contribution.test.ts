@@ -1,7 +1,9 @@
 import {
+  type ContactContributionData,
   ContributionPeriod,
   ContributionType,
   PaymentMethod,
+  type Serial,
 } from '@beabee/beabee-common';
 import { BeabeeClient, ContactContributionClient } from '@beabee/client';
 import { api, testUser } from '@beabee/test-utils/test-data';
@@ -17,9 +19,9 @@ describe('Manual contribution API', () => {
   let contactId: string;
 
   async function getContribution() {
-    const { data } = await client.contact.contribution.fetch.get(
-      `/${contactId}/contribution`
-    );
+    const { data } = await client.contact.contribution.fetch.get<
+      Serial<ContactContributionData>
+    >(`/${contactId}/contribution`);
     return ContactContributionClient.deserialize(data);
   }
 

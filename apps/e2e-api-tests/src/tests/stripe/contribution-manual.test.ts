@@ -5,6 +5,7 @@ import {
   MembershipStatus,
   PaymentMethod,
   PaymentStatus,
+  type StartManualContributionData,
 } from '@beabee/beabee-common';
 
 import { describe, expect, it } from 'vitest';
@@ -129,7 +130,7 @@ describe.skipIf(!hasStripeKey)(
         5,
         ContributionPeriod.Monthly
       );
-      const manual = {
+      const manual: StartManualContributionData = {
         amount: 7,
         period: ContributionPeriod.Monthly,
         payment: { method: PaymentMethod.Manual, reference: 'REF-2' },
