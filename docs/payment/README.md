@@ -3,11 +3,17 @@
 Design note for how beabee records what a contact pays and which payment
 provider collects it.
 
-This page covers what holds for any payment provider. How each provider fills
-the provider-specific steps is in [Stripe](./stripe.md) and
+This page covers what holds for any payment provider. The flow pages under
+[Flows](#flows) follow each flow through Stripe. What else is particular to
+Stripe is in [Stripe](./stripe.md), and where GoCardless differs is in
 [GoCardless](./gocardless.md).
 
 ## The model
+
+A contact can make two kinds of contribution. A **recurring contribution** is
+an amount the contact agreed to pay every month or every year. A **one-time
+contribution** is a single payment. On this page "contribution" on its own
+means the recurring one; a one-time contribution is always named in full.
 
 Two things describe a contact's payments. They are kept apart because they
 change at different moments and for different reasons.
@@ -31,8 +37,8 @@ contact saved one, a payment method. A manual account holds the reference and
 the source an admin can enter for a manual contribution; both are optional. It
 exists only as long as that contribution is collected: cancelling it, removing
 it or switching to a payment provider removes the account. An account at a
-payment provider needs no contribution: a contact who gave a one-time donation
-has an account and nothing else.
+payment provider needs no contribution: a contact who made a one-time
+contribution has an account and nothing else.
 
 An account also records the kind of payment method saved with it: card or
 direct debit, for example, or `manual` for a manual account. At most one of a
@@ -81,7 +87,8 @@ how the contact is charged. The role decides:
   membership is active, and cancelled and replaced when it is not.
 - **Annual to monthly.** Refused while the membership is active.
 - **Switching.** Refused while the membership is active and a subscription
-  is running, see [Switching](#switching).
+  is running, see
+  [Switching to another kind of payment method](./flows/switch-payment-method.md).
 - **Manual to automatic.** With an active membership the new subscription
   starts on the previous amount, so the change can be prorated.
 - **Joining.** A signup with a contribution is refused for a contact whose
@@ -140,14 +147,14 @@ handle:
 | State                           | Contribution provider | Accounts                                        |
 | ------------------------------- | --------------------- | ----------------------------------------------- |
 | No payments                     | none                  | none                                            |
-| One-time donor                  | none                  | at a payment provider, without a payment method |
+| One-time contribution only      | none                  | at a payment provider, without a payment method |
 | Saved payment method only       | none                  | at a payment provider, with a payment method    |
 | Manual contributor              | `manual`              | manual                                          |
 | Automatic contributor           | a payment provider    | at that provider, with a payment method         |
 | Cancelled automatic contributor | a payment provider    | at that provider, without a payment method      |
 
 Two things can be added to any of these states without changing it. A one-time
-donation adds an account at the provider that takes it, so a manual
+contribution adds an account at the provider that takes it, so a manual
 contributor can have one too. A contact
 who moved from one provider to another keeps the old account, without its
 payment method.
@@ -174,7 +181,8 @@ provider, stays a manual contributor and loses the manual account.
   it to a payment provider gets an email.
 - **A subscription that pays for a membership is never cancelled as a side
   effect.** Only cancelling ends it. Anything else that would replace it is
-  refused, see [Switching](#switching).
+  refused, see
+  [Switching to another kind of payment method](./flows/switch-payment-method.md).
 - **`PaymentService` owns contributions and accounts.** A request changes
   them only through it and the provider classes it calls. Other code reads a
   contact's contribution by asking `PaymentService`, which returns it as a
@@ -200,419 +208,35 @@ provider, stays a manual contributor and loses the manual account.
   provider reports the customer as deleted. A manual account has no customer
   behind it and goes when the contribution is cancelled, removed or switched.
 - **One contribution per contact.** A contact cannot have two recurring
-  contributions. One-time donations are separate and need no contribution.
+  contributions. One-time contributions are separate and need no recurring
+  contribution.
 
 ## Flows
 
-### Switching
-
-A contact switches when what they have in place is replaced by something of
-another kind. Three requests can do that:
-
-- a start, or a change of payment method, with a different kind of payment
-  method than the saved one, for example direct debit in place of a card
-- an admin setting a manual contribution
-- an admin removing the contribution
-
-All three first release what the contact had:
-
-```mermaid
-flowchart TD
-    start(["Request that switches"])
-    collecting{"Subscription running and<br/>membership active?"}
-    refused(["Refused: the contribution<br/>has to be cancelled first"])
-    providers["The provider that collects the contribution and the one<br/>that holds the payment method remove what they hold:<br/>subscription, payment method, manual account"]
-    contribution["Contribution: subscription, fee choice,<br/>Next Amount and cancellation cleared"]
-    done(["The request goes on"])
-
-    start --> collecting
-    collecting -- "yes" --> refused
-    collecting -- "no" --> providers --> contribution --> done
-```
-
-**A subscription whose membership has run out is failing.** It collects
-nothing that keeps the contact a member, so the switch cancels it. No email is
-sent for that cancellation.
-
-**The refusal comes before anything is set up.** A start or a change of
-payment method is refused at its first request, and checked again on
-completion.
-
-**Accounts at payment providers stay**, without their payment method.
-
-### Starting a contribution
-
-For a contact who is logged in. Joining differs as described at the end.
-
-Every provider splits the start in two: the member first sets up a payment
-method at the provider, then beabee creates the subscription on it. How the
-payment method is set up, and whether the result of the first payment is
-known straight away, is in each provider's document.
-
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant BE as beabee
-    participant P as Provider
-
-    B->>BE: POST /contact/me/contribution (amount, period, payment method)
-    BE->>P: begin setting up a payment method
-    BE-->>B: what the browser needs to continue
-    B->>P: set up the payment method
-    B->>BE: POST /contact/me/contribution/complete
-    BE->>P: create the subscription on the payment method
-    BE-->>B: the contribution
-    P->>BE: webhook: payment confirmed
-    Note over BE: payment stored, membership extended
-```
-
-**Completing the start.** The request is locked to its payment method setup,
-so a second submit does nothing. Then:
-
-```mermaid
-flowchart TD
-    start(["Member returns with a payment method set up"])
-    same{"Saved payment method<br/>of the same kind?"}
-    endOld["What the contact had is released,<br/>see Switching"]
-    save["Account: created at this provider if there is none,<br/>new payment method saved in place of the previous one"]
-    member{"Is the contact<br/>a member?"}
-    now["Subscription created,<br/>charges as soon as the provider can"]
-    later["Subscription created,<br/>first charges on the Renewal Date"]
-    record["Contribution: records the provider, period,<br/>amount, subscription and whether the fee is paid"]
-    grant["Membership: granted or extended"]
-
-    start --> same
-    same -- "no: different kind, or none" --> endOld --> save
-    same -- "yes" --> save
-    save --> member
-    member -- "no" --> now --> record
-    member -- "yes" --> later --> record
-    record --> grant
-```
-
-A member is first charged on the Renewal Date so that time already paid for is
-not paid twice. A contact who was a manual contributor also gets the "manual
-to automatic" email.
-
-**The membership is granted before the first payment is confirmed.** A first
-payment that then fails or is never completed removes it again; when and how
-is provider-specific.
-
-**Joining.** The contact does not exist yet. The payment method is set up in
-the same way, and everything from step 2 on happens when the member confirms
-their email address, straight after the contact is created.
-
-### Changing the amount or the period
-
-One request, `PATCH /contact/:id/contribution`, with the new amount and period.
-No payment details are involved: the change uses the saved payment method.
-
-A change ends in one of two ways. It **applies now**: the contribution records
-the new amount straight away. Or it becomes the **Next Amount**: the
-contribution keeps its amount and records the new one beside it, to be applied
-when the payment that carries it is confirmed.
-
-What decides between the two is whether the rest of the current period has to
-be paid for at the new amount. A monthly contribution has nothing left to pay
-for. An annual one has the difference for the whole months that remain, and
-the member chooses whether to pay it now.
-
-```mermaid
-flowchart TD
-    start(["Change requested"])
-    allowed{"Saved payment method,<br/>and not annual to monthly<br/>as a member?"}
-    refused(["Refused"])
-    running{"Member with a<br/>running subscription?"}
-    replace["Subscription: replaced by a new one,<br/>charged as at a start"]
-    diff{"Difference to pay for<br/>the rest of the period?"}
-    choice{"Member chose<br/>to pay it now?"}
-    charge["Provider charges the difference"]
-    now["Contribution: records the new amount"]
-    next["Contribution: records the Next Amount"]
-
-    start --> allowed
-    allowed -- "no" --> refused
-    allowed -- "yes" --> running
-    running -- "no" --> replace --> now
-    running -- "yes" --> diff
-    diff -- "none, or too small to charge" --> now
-    diff -- "yes" --> choice
-    diff -- "a decrease" --> next
-    choice -- "yes" --> charge --> now
-    choice -- "no" --> next
-```
-
-Whichever way it ends:
-
-- **The period is recorded at once**, also when the amount waits as a Next
-  Amount.
-- **A cancellation is cleared.** Changing a contribution that was cancelled
-  restarts it.
-- **The membership is extended** as at a start.
-- **A decrease is never refunded.** It waits for the next renewal.
-
-A Next Amount is applied when a payment for exactly that amount is confirmed,
-which is the next renewal. Until then the member is shown both amounts.
-
-**Annual to monthly** is refused for a member: the year is paid in advance,
-and beabee has no rule for what happens to the months that remain. A member
-can go from monthly to annual: the annual contribution starts when the current
-month ends.
-
-**A contact who is no longer a member**, or whose subscription is gone, gets a
-new subscription on the saved payment method. That is a start without the
-payment method step.
-
-### Changing the payment method
-
-Replaces the saved payment method. It has the same two-step shape as a start:
-the member sets up the new payment method at the provider
-(`PUT /contact/:id/payment-method`), then beabee completes the change
-(`POST /contact/:id/payment-method/complete`). No amount or period is sent.
-
-What happens next depends on whether the new payment method is of the same
-kind as the saved one, for example a card replacing a card. The member's pages
-always ask for the same kind. The API also accepts a different one, which is a
-[switch](#switching).
-
-```mermaid
-flowchart TD
-    start(["Member returns with the new payment method set up"])
-    same{"Same kind as the<br/>saved payment method?"}
-    swap["Account: new payment method saved,<br/>previous one removed at the provider"]
-    keep(["Contribution: unchanged.<br/>The next renewal is charged to the new payment method"])
-    release["What the contact had is released,<br/>see Switching"]
-    clear["Contribution: amount and period kept,<br/>provider becomes the new one"]
-    save["Account: new payment method saved at its provider"]
-    stopped(["No subscription is created"])
-
-    start --> same
-    same -- "yes" --> swap --> keep
-    same -- "no" --> release --> clear --> save --> stopped
-```
-
-**A different kind of payment method creates no subscription.** A member
-with a running subscription cannot switch, so this path is for a contributor
-who had cancelled or whose membership has run out. Afterwards the contact
-shows as an automatic contributor with their amount, but nothing is collected
-until they change the amount or period, or start again.
-
-Neither path changes the membership, sends an email or adds an entry to the
-contact's activity.
-
-How the subscription follows the new payment method is provider-specific.
-
-### Cancelling
-
-A contribution is cancelled in two ways: the member or an admin asks for it
-(`POST /contact/:id/contribution/cancel`), or the provider reports that the
-subscription has ended. Both end in the same place.
-
-```mermaid
-flowchart TD
-    request(["Member or admin cancels"])
-    report(["Provider reports the<br/>subscription as cancelled"])
-    known{"Does the contribution<br/>still name that subscription?"}
-    ignored(["Ignored"])
-    provider["Provider: subscription cancelled,<br/>payment method removed"]
-    contribution["Contribution: subscription and Next Amount cleared,<br/>marked as cancelled today.<br/>Provider, amount and period kept"]
-    notify["Email to the contact and to the admins,<br/>entry in the contact's activity"]
-    membership(["Membership: unchanged,<br/>runs out on its expiry date"])
-
-    request --> provider
-    report --> known
-    known -- "no" --> ignored
-    known -- "yes" --> provider
-    provider --> contribution --> notify --> membership
-```
-
-**Cancelling does not end the membership.** The contact stays a member until
-the expiry date, which is the end of the period they paid for plus the grace
-period. Until then they show as an expiring member, and no Renewal Date is
-shown.
-
-**The contact stays an automatic contributor.** The contribution keeps its
-provider, amount and period, so the type does not change. The account stays
-too, without its payment method.
-
-**beabee's own cancellation is not reported twice.** The contribution lets go
-of the subscription as beabee cancels it, so the provider's report of that
-cancellation finds no contribution for it and is ignored.
-
-**The email depends on who cancelled.**
-
-| Cancelled by                          | Email to the contact                    |
-| ------------------------------------- | --------------------------------------- |
-| Member or admin, through the API      | `cancelled-contribution-no-survey`      |
-| Provider                              | `cancelled-contribution`                |
-| Provider, after payments kept failing | `cancelled-contribution-payment-failed` |
-
-Admins get `cancelled-member` in every case.
-
-**Starting again** is a start like any other. The payment method was removed,
-so the member sets one up again. While they are still a member the new
-subscription first charges on the Renewal Date.
-
-**The request is not checked.** Cancelling a manual contribution removes its
-manual account, and with it the source and reference. Cancelling for a contact
-without a contribution changes nothing. Both still mark the contribution as
-cancelled and send the emails.
-
-### One-time donations
-
-A single payment that is not part of a contribution. It has the two-step shape
-of a start: the donor sets up a payment method at the provider
-(`POST /contact/:id/payment`, with the amount), then beabee completes the
-donation (`POST /contact/:id/payment/complete`) and the provider charges it
-there and then. Which providers take one-time donations is in their documents.
-
-```mermaid
-flowchart TD
-    start(["Donor returns with a payment method set up"])
-    account["Account: created at the provider if there is none"]
-    charge["Provider charges the amount once"]
-    paid(["Payment stored when the provider confirms it.<br/>The contact gets the donation email"])
-    failed(["400 payment-failed.<br/>Payment stored as failed,<br/>the contact gets the failed-donation email"])
-
-    start --> account --> charge
-    charge -- "succeeded" --> paid
-    charge -- "declined, or needs authentication" --> failed
-```
-
-**A donation changes neither the contribution nor the membership.** A
-contributor who donates keeps their contribution as it is, and a donation does
-not make anyone a member.
-
-**The payment method is used once and not kept.** It does not replace the
-saved payment method of a contributor, and the account of someone who only
-donates never has one.
-
-**There is no authentication step.** A payment that would need the donor to
-authenticate fails like a declined one.
-
-**The fee option applies** as for a monthly contribution: it raises the charge.
-
-**Who can donate.** Any contact, with or without a contribution. The provider
-of the payment method they donate with has to take one-time donations; which
-provider collects their contribution does not matter.
-
-**Joining with a donation.** The contact is created and charged as soon as the
-payment method is set up, before the email address is confirmed. That is the
-opposite order to joining with a contribution. The confirmation email then
-lets the donor finish setting up their account. If a contact with that address
-already exists, the donation is added to them, and the name and password
-entered with the signup are not applied.
-
-### Renewals and failed payments
-
-After a start nothing more comes from the member. The provider collects each
-renewal by itself and reports what happened by webhook, and that report is the
-only thing that stores a payment or extends a membership.
-
-```mermaid
-flowchart TD
-    report(["Provider reports a payment"])
-    ours{"For one of<br/>our accounts?"}
-    ignored(["Ignored"])
-    store["Payment: created or updated with<br/>status, amount and date"]
-    result{"Result"}
-    extend["Membership: extended to the end of<br/>the paid period plus the grace period"]
-    next{"Amount equals<br/>the Next Amount?"}
-    apply(["Contribution: the Next Amount<br/>becomes the amount"])
-    done(["Nothing more"])
-    failed(["Provider-specific"])
-
-    report --> ours
-    ours -- "no" --> ignored
-    ours -- "yes" --> store --> result
-    result -- "confirmed" --> extend --> next
-    next -- "yes" --> apply
-    next -- "no" --> done
-    result -- "still open" --> done
-    result -- "failed" --> failed
-```
-
-**A payment has one of five statuses**, whatever the provider calls them:
-
-| Status     | Meaning                                          |
-| ---------- | ------------------------------------------------ |
-| Draft      | Announced by the provider, not yet due           |
-| Pending    | Being collected                                  |
-| Successful | Confirmed                                        |
-| Failed     | Could not be collected                           |
-| Cancelled  | Withdrawn or reversed before or after collection |
-
-**No email is sent for a renewal**, whether it succeeds or fails.
-
-**A failed renewal does not end the contribution.** The provider decides
-whether and how often to try again, and the grace period keeps the member
-active meanwhile. Only when the provider gives up and cancels the
-subscription does beabee cancel the contribution, as described under
-[Cancelling](#cancelling). What a failed payment does to the membership's
-expiry date is provider-specific.
-
-### Manual contributions
-
-A contribution that is paid outside beabee, for example by bank transfer. An
-admin records it; beabee collects nothing, stores no payments for it and does
-not touch the membership. All three requests are for admins only.
-
-| Request                                                    | Contribution                                 | Manual account                  |
-| ---------------------------------------------------------- | -------------------------------------------- | ------------------------------- |
-| `POST /contact/:id/contribution` with a manual payment     | Provider `manual`, with the amount and period | Set, with source and reference  |
-| `PATCH /contact/:id/contribution` on a manual contribution | New amount and period                        | Unchanged                       |
-| `DELETE /contact/:id/contribution`                         | No provider, no amount, no period            | Removed                         |
-
-The `POST` is the same request that starts an automatic contribution. What
-tells them apart is the payment object, `{ "method": "manual" }` with an
-optional source and reference. It sets the contribution or replaces the one
-that is there, and can also be sent along with a new contact in
-`POST /contact`. The API reports the contact's payment source in the same
-shape, as long as the manual account exists.
-
-`manual` is a payment method like card or direct debit, and the manual account
-records it as the kind it holds. It is only accepted in this payment object:
-requests that set up a payment method at a provider refuse it, and it cannot
-be offered on the join form.
-
-- **Amount and period are required.**
-- **The membership is the admin's job.** They set its dates on the role;
-  nothing extends or ends it for a manual contributor.
-- **Setting and removing are switches.** They release what the contact had,
-  see [Switching](#switching): a subscription that pays for a membership has
-  to be cancelled first, and a saved payment method is removed at its
-  provider.
-- **The member cannot change a manual contribution.** Their change request is
-  refused. What they can do is start an automatic contribution, which follows
-  [Starting a contribution](#starting-a-contribution) and first charges on the
-  Renewal Date. Their manual account is removed.
-
-Each of the three requests is added to the contact's activity and passed on to
-the newsletter.
-
-### Changes made at the provider
-
-A subscription, payment method or customer can disappear at the provider
-without beabee asking: a member cancels a direct debit at their bank, someone
-deletes a customer in the provider's dashboard. The provider reports it by
-webhook and beabee brings its own records in line.
-
-| Gone at the provider             | What beabee does                                                         |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| Subscription                     | Cancels the contribution, see [Cancelling](#cancelling)                  |
-| Saved payment method             | Clears it from the account. The contribution is left as it is            |
-| Customer                         | Removes the account                                                      |
-| A first payment, never completed | Removes the membership and clears the subscription from the contribution |
-
-A payment method that goes while a subscription is running is not treated as a
-cancellation. The next renewal fails, and the contribution ends when the
-provider gives up on it.
-
-Which of these a provider reports is in its document. When webhooks were
-missed, the reconcile command under [Operations](#operations) makes the same
-repairs.
-
-### Changing or deleting the contact
+A flow page follows one flow through the API app, the database, the webhook
+app and Stripe. What a flow page states was observed: the flow was run against
+Stripe in test mode, and the tables were read after each step. A statement
+marked "from the code" was read from the code and not seen in a run. One
+marked "from production logs" was seen in the logs of live instances and not
+in a run: above all how long things take, which test mode shortens.
+
+The events on a page are listed in the order Stripe created them. They can
+reach the webhook app in another order, `invoice.paid` before
+`invoice.created` for example (from production logs).
+
+- [Joining with a recurring contribution](./flows/join.md)
+- [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)
+- [Starting a recurring contribution](./flows/start-contribution.md)
+- [Changing the amount or the period](./flows/update-contribution.md)
+- [Changing the payment method](./flows/update-payment-method.md)
+- [Switching to another kind of payment method](./flows/switch-payment-method.md)
+- [Cancelling a recurring contribution](./flows/cancel-contribution.md)
+- [A one-time contribution by a contact](./flows/one-time-contribution.md)
+- [Renewals and failed payments](./flows/renewal.md)
+- [Recording a manual contribution](./flows/manual-contribution.md)
+- [Changes made at Stripe](./flows/changes-at-stripe.md)
+
+## Changing or deleting the contact
 
 **A change of name or email address** is passed on to the provider that
 collects the contribution or holds the saved payment method. Other accounts of
