@@ -222,8 +222,9 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateContact).not.toHaveBeenCalled();
-      expect(updateData).toHaveBeenCalledWith(contact, { nextAmount: null });
+      expect(updateContribution).toHaveBeenCalledWith(contact, contribution, {
+        nextAmount: null,
+      });
     });
 
     it('keeps a next amount scheduled for the renewal', async () => {
@@ -238,7 +239,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateData).not.toHaveBeenCalled();
+      expect(updateContribution).not.toHaveBeenCalled();
     });
 
     it('ignores a subscription that is not ours', async () => {
@@ -251,7 +252,7 @@ describe('StripeWebhookEventHandler', () => {
         )
       );
 
-      expect(updateData).not.toHaveBeenCalled();
+      expect(updateContribution).not.toHaveBeenCalled();
     });
   });
 });
