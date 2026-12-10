@@ -41,6 +41,7 @@ export class CreatePaymentDto extends StartPaymentFlowDto {
 }
 
 export class CreatePaymentWithTokenDto {
+  @IsInt()
   @Min(1)
   amount!: number;
 
