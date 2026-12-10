@@ -9,10 +9,12 @@ import {
   PaymentType,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
+import { SignupFlow } from '@beabee/test-utils/database';
 import { api } from '@beabee/test-utils/test-data';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
+import { db } from '#utils/database.ts';
 import { waitForEmailSubject, waitForLinkId } from '#utils/mail.ts';
 import {
   apiHost,
@@ -128,10 +130,9 @@ describe.skipIf(!hasStripeKey)(
       });
       await waitForEmailSubject(email, 'Please confirm your email address');
 
-      const [signupFlow] = await query<{ id: string }>(
-        'SELECT id FROM signup_flow WHERE email = $1',
-        [email]
-      );
+      const signupFlow = await db
+        .getRepository(SignupFlow)
+        .findOneByOrFail({ email });
       await expect(
         guest.signup.confirmEmail(signupFlow.id)
       ).rejects.toMatchObject({
