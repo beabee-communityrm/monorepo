@@ -2,17 +2,23 @@ import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 
 import { stackDestroy, stackDown, stackUp } from '../actions/index.ts';
 import type { StackUpArgs } from '../types/index.ts';
+import { INTEGRATIONS } from '../utils/integrations.ts';
 
 const stackUpCommand: CommandModule<object, StackUpArgs> = {
   command: 'up',
   describe:
     "Start this checkout's stack: write .env, start the services and create a superadmin",
   builder: (yargs) =>
-    yargs.option('fresh', {
-      type: 'boolean',
-      describe: "Remove the stack's data first",
-      default: false,
-    }),
+    yargs
+      .option('fresh', {
+        type: 'boolean',
+        describe: "Remove the stack's data first",
+        default: false,
+      })
+      .option('integrations', {
+        type: 'string',
+        describe: `Integrations to enable, comma-separated, or none; later runs keep them. Available: ${Object.keys(INTEGRATIONS).join(', ')}`,
+      }),
   handler: (argv: ArgumentsCamelCase<StackUpArgs>) => stackUp(argv),
 };
 

@@ -23,16 +23,38 @@ Run this checkout's stack. Each checkout, worktrees included, gets its own stack
 `stack up` is a thin layer over Docker Compose, so a change to `docker-compose.yml` needs no change here. It lists no services and works around nothing in the Compose file: an optional service gets a Compose profile there. Building stays with the developer. A setup step it runs must be safe to repeat in the command itself, as backend-cli's `user create` skips an existing email, rather than checked from here.
 
 ```bash
-yarn dev-cli stack up [--fresh]
+yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid]
 yarn dev-cli stack down
 yarn dev-cli stack destroy
 ```
 
 `stack up`:
 
-1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
+1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the enabled integrations' fixed settings and the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
 2. Runs `docker compose up -d`, which starts the services without a profile and runs the migrations
-3. Creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, and prints the URLs
+3. Creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, sets the join form's payment methods to the enabled integrations' and prints the URLs
+
+`--integrations` enables integrations, comma-separated, or `none`; later runs without it keep the last selection (`STACK_INTEGRATIONS` in `.env`). Each integration has its own section in `env.local`, so integrations that share a key, such as an API key, keep their own values:
+
+```bash
+# Settings for every stack
+BEABEE_STRIPE_SECRETKEY=sk_test_...
+
+[sendgrid]
+BEABEE_EMAIL_SETTINGS_APIKEY=SG...
+
+[maptiler]
+BEABEE_MAPTILER_KEY=...
+```
+
+A section only reaches `.env` when its integration is enabled; otherwise the stack keeps `.env.example`'s local defaults. Some integrations also get fixed settings:
+
+| Integration  | Always set                                                                                            |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| `maptiler`   |                                                                                                       |
+| `captchafox` |                                                                                                       |
+| `gocardless` | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally |
+| `sendgrid`   | SendGrid as the email provider, in test mode: emails are validated, not delivered                     |
 
 `--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data.
 

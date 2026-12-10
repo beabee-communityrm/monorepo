@@ -51,8 +51,12 @@ All environment files are excluded from version control (`.gitignore`) to preven
 ```bash
 BEABEE_STRIPE_PUBLICKEY=pk_test_...
 BEABEE_STRIPE_SECRETKEY=sk_test_...
+
+[maptiler]
 BEABEE_MAPTILER_KEY=your_maptiler_api_key
 ```
+
+An integration such as MapTiler or SendGrid has its own `[name]` section, which only reaches `.env` when it is enabled with `yarn dev-cli stack up --integrations maptiler,sendgrid`; see `apps/dev-cli/README.md` for the list.
 
 > ⚠️ **Important**: Use test keys for development, never production keys in local environment.
 
@@ -224,9 +228,9 @@ Use MapTiler to power the public map in CrowdNewsroom.
    - ![MapTiler API keys](./assets/maptiler-keys.png)
 
 2. **Add the key to `env.local` and restart**
-   - Set `BEABEE_MAPTILER_KEY=...` in `~/.config/beabee/env.local` and apply changes:
+   - Set `BEABEE_MAPTILER_KEY=...` in the `[maptiler]` section of `~/.config/beabee/env.local` and apply changes:
      ```bash
-     yarn dev-cli stack up
+     yarn dev-cli stack up --integrations maptiler
      ```
 
 3. **Copy a vector style URL**
