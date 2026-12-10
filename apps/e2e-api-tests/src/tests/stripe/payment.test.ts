@@ -27,7 +27,6 @@ import {
   DAY,
   advanceTestClock,
   confirmSetupIntent,
-  deleteCustomer,
   getPaymentMethodCustomer,
   getSetupIntentPaymentMethod,
   getSubscriptionStatus,
@@ -87,9 +86,7 @@ describe.skipIf(!hasStripeKey)(
         )
       );
 
-      // Deleting the contact doesn't remove this customer
       const { customerId, method } = await getContributionRow(contact.id);
-      onTestFinished(() => deleteCustomer(customerId!));
       expect(customerId).toMatch(/^cus_/);
       expect(method).toBeNull();
 
@@ -187,7 +184,6 @@ describe.skipIf(!hasStripeKey)(
       );
 
       const { customerId, method } = await getContributionRow(contact.id);
-      onTestFinished(() => deleteCustomer(customerId!));
       expect(customerId).toMatch(/^cus_/);
       expect(method).toBeNull();
 

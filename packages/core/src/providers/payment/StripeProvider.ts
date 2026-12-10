@@ -236,7 +236,12 @@ export class StripeProvider extends PaymentProvider {
    */
   async permanentlyDeleteContact(): Promise<void> {
     if (this.account.customerId) {
-      await stripe.customers.del(this.account.customerId);
+      // Deleting a customer twice fails the same way an unknown ID does, so
+      // one that Stripe reports as deleted is left alone
+      const customer = await stripe.customers.retrieve(this.account.customerId);
+      if (!customer.deleted) {
+        await stripe.customers.del(this.account.customerId);
+      }
     }
   }
 

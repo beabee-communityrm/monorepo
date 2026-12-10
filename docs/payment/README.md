@@ -614,14 +614,15 @@ repairs.
 
 ### Changing or deleting the contact
 
-**A change of name or email address** is passed on to the provider that
-collects the contribution or holds the saved payment method. Other accounts of
-the contact are not updated.
+**A change of name or email address** is passed on to every provider that
+holds an account for the contact, whether or not it collects their
+contribution.
 
-**Deleting a contact for good** deletes their customer at that same provider,
-which also ends its subscriptions there. beabee then removes the contribution
-and all accounts. Payments are kept without a contact. A customer at another
-provider is left behind.
+**Deleting a contact for good** deletes their customer at each of those
+providers, which also ends its subscriptions there. A customer the provider
+has already deleted counts as done, any other error from a provider stops the
+deletion. beabee then removes the contribution and all accounts. Payments are
+kept without a contact.
 
 ## Operations
 
