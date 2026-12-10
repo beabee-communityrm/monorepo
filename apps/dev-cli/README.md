@@ -31,8 +31,8 @@ yarn dev-cli stack destroy
 `stack up`:
 
 1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the enabled integrations' fixed settings and the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
-2. Runs `docker compose up -d`, which starts the services without a profile and runs the migrations
-3. Creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, sets the join form's payment methods to the enabled integrations' and prints the URLs
+2. Runs `docker compose up -d`, which starts the services without a profile and those of the enabled integrations' profiles, and runs the migrations
+3. Sets up the stack with backend-cli: creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, runs the enabled integrations' setup and sets the join form's payment methods to theirs. Then it prints the URLs
 
 `--integrations` enables integrations, comma-separated, or `none`; later runs without it keep the last selection (`STACK_INTEGRATIONS` in `.env`). Each integration has its own section in `env.local`, so integrations that share a key, such as an API key, keep their own values:
 
@@ -49,16 +49,17 @@ BEABEE_MAPTILER_KEY=...
 
 A section only reaches `.env` when its integration is enabled; otherwise the stack keeps `.env.example`'s local defaults. Some integrations also get fixed settings:
 
-| Integration  | Always set                                                                                            |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| `maptiler`   |                                                                                                       |
-| `captchafox` |                                                                                                       |
-| `gocardless` | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally |
-| `sendgrid`   | SendGrid as the email provider, in test mode: emails are validated, not delivered                     |
+| Integration  | Always set                                                                                                                                                                                                                                                                                                                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maptiler`   |                                                                                                                                                                                                                                                                                                                                                                |
+| `captchafox` |                                                                                                                                                                                                                                                                                                                                                                |
+| `gocardless` | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally                                                                                                                                                                                                                                                          |
+| `sendgrid`   | SendGrid as the email provider, in test mode: emails are validated, not delivered                                                                                                                                                                                                                                                                              |
+| `stripe`     | the `stripe` profile with `stripe_cli`; setup stores the listener's webhook secret `BEABEE_STRIPE_WEBHOOKSECRET` and the membership product `BEABEE_STRIPE_MEMBERSHIPPRODUCTID` from its section, so stacks share one product; card, SEPA, BACS and PayPal in the join form. Each listener also receives the events of other stacks on the same Stripe account |
 
 `--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data.
 
-Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services such as `stripe_cli` start with their Compose profile, e.g. `COMPOSE_PROFILES=stripe` in `env.local`.
+Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services start with their Compose profile: an integration enables its own, others need it at the top of `env.local`, e.g. `COMPOSE_PROFILES=keycloak`. A service keeps running after its integration is disabled, until `stack down`.
 
 ### `generate-index`
 
