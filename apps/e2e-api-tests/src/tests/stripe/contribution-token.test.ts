@@ -455,9 +455,7 @@ describe.skipIf(!hasStripeKey)(
           billing_details: { name: 'Test Clock', email: 'test@example.com' },
         }),
         // Doesn't save the card
-        await createConfirmationToken('pm_card_visa', {
-          setup_future_usage: undefined,
-        }),
+        await createConfirmationToken('pm_card_visa', {}, false),
         // Returns to an origin that isn't trusted
         await createConfirmationToken('pm_card_visa', {
           return_url: 'https://example.com/return',

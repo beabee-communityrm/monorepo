@@ -1,5 +1,7 @@
 import Stripe from 'stripe';
 
+import type { TokenPaymentMethod } from '#types/index.ts';
+
 import { waitFor } from './wait.ts';
 
 const secretKey = process.env.BEABEE_STRIPE_SECRETKEY;
@@ -151,22 +153,28 @@ export async function confirmSepaSetupIntent(
 
 /**
  * Create a confirmation token, as Stripe Elements would do in the browser
- * for a payment that saves its payment method
  * @param paymentMethod A test payment method, or the details of one
- * @param params What to create the token with instead of the defaults
+ * @param params What to create the token with besides the defaults
+ * @param saves Whether the token is for a payment that saves its payment
+ * method
  * @returns The ID of the token
  */
 export async function createConfirmationToken(
-  paymentMethod:
-    string | Stripe.TestHelpers.ConfirmationTokenCreateParams.PaymentMethodData,
-  params: Stripe.TestHelpers.ConfirmationTokenCreateParams = {}
+  paymentMethod: string | TokenPaymentMethod,
+  params: Stripe.TestHelpers.ConfirmationTokenCreateParams = {},
+  saves = true
 ): Promise<string> {
+  const returnUrl = process.env.BEABEE_AUDIENCE;
   const token = await stripe().testHelpers.confirmationTokens.create({
     ...(typeof paymentMethod === 'string'
       ? { payment_method: paymentMethod }
-      : { payment_method_data: paymentMethod }),
-    setup_future_usage: 'off_session',
-    return_url: process.env.BEABEE_AUDIENCE,
+      : {
+          // The SDK's type leaves out the card that Stripe takes here
+          payment_method_data:
+            paymentMethod as Stripe.TestHelpers.ConfirmationTokenCreateParams.PaymentMethodData,
+        }),
+    ...(saves && { setup_future_usage: 'off_session' as const }),
+    ...(returnUrl && { return_url: returnUrl }),
     ...params,
   });
   return token.id;
