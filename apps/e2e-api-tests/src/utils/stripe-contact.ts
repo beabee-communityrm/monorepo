@@ -164,6 +164,25 @@ export async function completePayment(
 }
 
 /**
+ * Take a one-time payment with a payment object that carries a confirmation
+ * token
+ * @param token The ID of the confirmation token
+ * @param method The payment method the payment object names
+ */
+export async function createPaymentWithToken(
+  contactId: string,
+  amount: number,
+  token: string,
+  method = PaymentMethod.StripeCard
+): Promise<void> {
+  await client.contact.payment.fetch.post(`/${contactId}/payment`, {
+    amount,
+    payFee: false,
+    payment: { method, token },
+  });
+}
+
+/**
  * Start replacing the saved payment method with another card
  * @returns The setup intent's client secret
  */

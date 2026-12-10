@@ -4,6 +4,8 @@ export interface PaymentReady {
   mandateId: string | null;
   /** The subscription the provider has already started for the payment */
   subscription?: { id: string; periodEnd: Date };
+  /** The one-time payment the provider has already taken or waits to take */
+  paymentId?: string;
   /** Set while the payment waits for the member's authentication */
   clientSecret?: string;
 }

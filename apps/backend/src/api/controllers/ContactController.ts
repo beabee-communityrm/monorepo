@@ -90,6 +90,7 @@ import {
 import { PaginatedDto } from '#api/dto/PaginatedDto';
 import {
   CreatePaymentDto,
+  CreatePaymentWithTokenDto,
   GetPaymentDto,
   ListPaymentsDto,
 } from '#api/dto/PaymentDto';
@@ -607,11 +608,40 @@ export class ContactController {
     }
   }
 
+  /**
+   * Take a one-time payment. A request with a payment object takes the
+   * payment it names and answers without content, one without starts a
+   * payment flow
+   */
+  @OnUndefined(204)
   @Post('/:id/payment')
   async createOneTimePayment(
     @TargetUser() target: Contact,
-    @Body() data: CreatePaymentDto
-  ): Promise<PaymentFlowResultDto> {
+    // The request shapes have no common class, so each is validated here
+    @Body({ validate: false })
+    body: CreatePaymentDto | CreatePaymentWithTokenDto
+  ): Promise<PaymentFlowResultDto | undefined> {
+    if ('payment' in body) {
+      const withToken = plainToInstance(CreatePaymentWithTokenDto, body);
+      await validateOrReject(withToken);
+      const outcome = await PaymentService.startPayment(
+        target,
+        {
+          action: 'create-one-time-payment',
+          amount: withToken.amount,
+          payFee: withToken.payFee,
+        },
+        withToken.payment
+      );
+      if (outcome.status === 'requires-action') {
+        throw new PaymentRequiresActionError(outcome.clientSecret);
+      }
+      return;
+    }
+
+    const data = plainToInstance(CreatePaymentDto, body);
+    await validateOrReject(data);
+
     const form = {
       action: 'create-one-time-payment' as const,
       amount: data.amount,

@@ -202,6 +202,14 @@ export async function getPaymentMethodCustomer(
     : (paymentMethod.customer?.id ?? null);
 }
 
+/** The IDs of the payment methods attached to a Stripe customer */
+export async function getCustomerPaymentMethods(
+  customerId: string
+): Promise<string[]> {
+  const { data } = await stripe().customers.listPaymentMethods(customerId);
+  return data.map((paymentMethod) => paymentMethod.id);
+}
+
 /** The ID of the payment method a setup intent created */
 export async function getSetupIntentPaymentMethod(
   setupIntentId: string

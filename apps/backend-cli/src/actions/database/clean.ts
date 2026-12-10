@@ -45,6 +45,7 @@ export const cleanDatabase = async (): Promise<void> => {
     await clean(ResetSecurityFlow, { date: LessThan(subDays(now, 1)) });
     await clean(SignupFlow, { date: LessThan(subDays(now, 1)) });
     await paymentService.cancelAbandonedContributions(subDays(now, 1));
+    await paymentService.cancelAbandonedPayments(subDays(now, 1));
     await clean(PaymentFlow, { date: LessThan(subDays(now, 7)) });
 
     log.info('✅ Database cleanup completed successfully!');

@@ -5,6 +5,7 @@ import {
   PaymentType,
 } from '@beabee/beabee-common';
 
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -22,6 +23,7 @@ import {
 
 import { GetExportQuery, GetPaginatedQuery } from '#api/dto/BaseDto';
 import { GetContactDto } from '#api/dto/ContactDto';
+import { StripePaymentDto } from '#api/dto/ContributionDto';
 
 import { StartPaymentFlowDto } from './PaymentFlowDto.js';
 
@@ -36,6 +38,19 @@ export class CreatePaymentDto extends StartPaymentFlowDto {
   @IsEnum(PaymentMethod)
   @NotEquals(PaymentMethod.Manual)
   paymentMethod!: PaymentFlowParams['paymentMethod'];
+}
+
+export class CreatePaymentWithTokenDto {
+  @IsInt()
+  @Min(1)
+  amount!: number;
+
+  @IsBoolean()
+  payFee!: boolean;
+
+  @ValidateNested()
+  @Type(() => StripePaymentDto)
+  payment!: StripePaymentDto;
 }
 
 export class GetPaymentDto {

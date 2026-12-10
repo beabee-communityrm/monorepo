@@ -20,6 +20,7 @@ import {
 } from '#errors/index';
 import {
   chargeOneTimePayment,
+  chargeOneTimePaymentWithToken,
   createCustomer,
   createSubscription,
   createSubscriptionWithToken,
@@ -33,6 +34,7 @@ import {
   setupPaymentMethodWithToken,
   stripe,
   updateSubscription,
+  voidUnauthenticatedOneTimePayment,
 } from '#lib/stripe';
 import { log as mainLogger } from '#logging';
 import { Contact, ContactPaymentAccount } from '#models/index';
@@ -134,7 +136,7 @@ export class StripeProvider extends PaymentProvider {
     form: PaymentFlowForm,
     payment: PaymentInput
   ): Promise<void> {
-    if (!('token' in payment) || form.action === 'create-one-time-payment') {
+    if (!('token' in payment)) {
       throw new Error('Stripe cannot start this payment with a payment object');
     }
 
@@ -149,11 +151,12 @@ export class StripeProvider extends PaymentProvider {
       }
     }
 
-    // These payments all keep the payment method for later charges
+    // Only a one-time payment doesn't keep the payment method for later
+    // charges
     const mismatch = getConfirmationTokenMismatch(
       token,
       paymentMethodToStripeType(payment.method),
-      true,
+      form.action !== 'create-one-time-payment',
       [new URL(config.audience).origin, ...config.trustedOrigins]
     );
     if (mismatch) {
@@ -168,18 +171,20 @@ export class StripeProvider extends PaymentProvider {
    * Start a payment with the confirmation token the member's browser created.
    * A contribution gets a new subscription that the token pays for. If a
    * subscription already pays for the membership, or there is no
-   * contribution to start, the token only sets up a new payment method
+   * contribution to start, the token only sets up a new payment method. A
+   * one-time payment is taken with the token, which saves nothing
    * @param form - What the payment is for
    * @param payment - The Stripe payment object
    * @param flowId - The ID of the payment flow
-   * @returns The customer, the payment method and the new subscription
+   * @returns The customer, with the payment method and the new subscription
+   * or with the one-time payment
    */
   async startPayment(
     form: PaymentFlowForm,
     payment: PaymentInput,
     flowId: string
   ): Promise<PaymentStart> {
-    if (!('token' in payment) || form.action === 'create-one-time-payment') {
+    if (!('token' in payment)) {
       throw new Error('Stripe cannot start this payment with a payment object');
     }
 
@@ -213,6 +218,22 @@ export class StripeProvider extends PaymentProvider {
       !isIncomplete;
 
     try {
+      if (form.action === 'create-one-time-payment') {
+        const { invoiceId, intent } = await chargeOneTimePaymentWithToken(
+          customerId,
+          form,
+          payment.method,
+          payment.token
+        );
+        // The payment method is only named by the payment, never kept
+        return {
+          status: 'ready',
+          ...toPaymentReady(customerId, intent),
+          mandateId: null,
+          paymentId: invoiceId,
+        };
+      }
+
       if (form.action === 'start-contribution' && !isCollecting) {
         const { subscription, intent } = await createSubscriptionWithToken(
           customerId,
@@ -376,6 +397,16 @@ export class StripeProvider extends PaymentProvider {
       typeof setupIntent === 'string' ? setupIntent : setupIntent.id
     );
     return true;
+  }
+
+  /**
+   * Cancel a one-time payment the member never authenticated. Stripe keeps
+   * its invoice open, and a late authentication would still pay it
+   * @param paymentId - The ID of the payment's invoice
+   * @returns Whether the payment was cancelled
+   */
+  async cancelAbandonedPayment(paymentId: string): Promise<boolean> {
+    return await voidUnauthenticatedOneTimePayment(paymentId);
   }
 
   /**
