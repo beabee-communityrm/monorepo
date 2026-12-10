@@ -16,9 +16,10 @@
     "build:lib": "vite build",
     "build:styles": "vite build --mode styles",
     "format": "prettier --write .",
-    "check": "yarn check:tsc && yarn check:prettier",
+    "check": "yarn check:tsc && yarn check:prettier && yarn check:prosemirror",
     "check:tsc": "vue-tsc --noEmit",
     "check:prettier": "prettier -c .",
+    "check:prosemirror": "yarn dedupe --check 'prosemirror-*'",
     "generate:index": "yarn workspace @beabee/dev-cli start generate-index --extension ts --baseDir $(pwd) -p ./src/lib ./src/store ./src/types ./src/utils"
   },
   "dependencies": {
