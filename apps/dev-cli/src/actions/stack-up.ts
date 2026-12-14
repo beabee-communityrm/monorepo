@@ -2,6 +2,7 @@ import type { StackUpArgs } from '../types/index.ts';
 import { defaultLocalFile, readStackEnv, writeStackEnv } from '../utils/env.ts';
 import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
 import { compose } from '../utils/run.ts';
+import { applyScenario } from '../utils/seed.ts';
 import {
   findFreePorts,
   getBlockPorts,
@@ -15,6 +16,7 @@ export async function stackUp({
   fresh,
   integrations: list,
   envLocal = defaultLocalFile,
+  scenario,
 }: StackUpArgs): Promise<void> {
   const location = getStackLocation();
   const env = await readStackEnv(location.root);
@@ -65,6 +67,10 @@ export async function stackUp({
     ...integrations.flatMap((name) => INTEGRATIONS[name].paymentMethods ?? [])
   );
 
+  if (scenario) {
+    await applyScenario(stack, scenario);
+  }
+
   const host = `http://${stack.name}.localhost`;
   console.log(`
 Stack ${stack.name} is up
@@ -72,6 +78,7 @@ Stack ${stack.name} is up
   App:         ${host}:${ports.ROUTER_PORT} (new frontend: ${host}:${ports.ROUTER_PORT}/?frontend=new)
   Superadmin:  ${adminEmail} / ${ADMIN_PASSWORD}
   Integrations: ${integrations.join(', ') || 'none'}
+  Scenario:    ${scenario ?? 'none'}
   Emails:      ${host}:${ports.MAIL_PORT}/index.html
   Database:    postgres://membership_system:membership_system@localhost:${ports.DB_PORT}/membership_system
   MinIO:       ${host}:${ports.BEABEE_MINIO_PORT_CONSOLE}

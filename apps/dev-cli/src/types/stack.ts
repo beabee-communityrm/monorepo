@@ -35,6 +35,8 @@ export interface StackUpArgs {
   integrations?: string;
   /** The developer's settings, `~/.config/beabee/env.local` if not given */
   envLocal?: string;
+  /** A scenario to write to the database once the stack is up */
+  scenario?: string;
 }
 
 export interface StackUrlArgs {

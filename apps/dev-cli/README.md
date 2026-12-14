@@ -23,7 +23,7 @@ Run this checkout's stack. Each checkout, worktrees included, gets its own stack
 `stack up` is a thin layer over Docker Compose, so a change to `docker-compose.yml` needs no change here. It lists no services and works around nothing in the Compose file: an optional service gets a Compose profile there. Building stays with the developer. A setup step it runs must be safe to repeat in the command itself, as backend-cli's `user create` skips an existing email, rather than checked from here.
 
 ```bash
-yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid] [--env-local <file>]
+yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid] [--env-local <file>] [--scenario test]
 yarn dev-cli stack stop
 yarn dev-cli stack destroy
 yarn dev-cli stack url [--vite]
@@ -60,9 +60,22 @@ A section only reaches `.env` when its integration is enabled; otherwise the sta
 
 `--env-local` reads the settings from another file, such as the test stacks' `packages/test-utils/env.local`.
 
+`--scenario` writes a scenario to the database once the stack is set up, as `seed apply` does.
+
 `--fresh` removes the stack's data first. `stack stop` stops the stack and keeps its data and containers, so no other stack takes its ports in the meantime; `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations. `stack url` prints the stack's URL, or with `--vite` the `yarn dev` server's, for scripts that open it.
 
 Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services start with their Compose profile: an integration enables its own, others need it at the top of `env.local`, e.g. `COMPOSE_PROFILES=keycloak`. A service keeps running after its integration is disabled, until `stack stop`.
+
+### `seed apply`, `seed list`
+
+Write test data to this checkout's stack. A scenario is a named set of data from `@beabee/test-utils`, written through the core entities in one transaction; its personas are contacts with fixed IDs and logins.
+
+```bash
+yarn dev-cli seed apply --scenario test
+yarn dev-cli seed list [--json] [--markdown]
+```
+
+`seed apply` connects through the database port in `.env`, so the stack must be up. Applying a scenario again updates the same rows. The stack restarts afterwards, as its services read options and content only when they start. `seed list` prints the scenarios with their personas' logins.
 
 ### `generate-index`
 
