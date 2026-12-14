@@ -10,6 +10,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./database": "./src/database.ts",
+    "./personas": "./src/personas.ts",
+    "./seed": "./src/seed/index.ts",
     "./test-data": "./src/test-data.ts"
   },
   "scripts": {
