@@ -1,3 +1,9 @@
 {
-  "extends": ["@beabee/tsconfig/tsconfig.vanilla.json"]
+  "extends": ["@beabee/tsconfig/tsconfig.vanilla.json"],
+  "compilerOptions": {
+    // The core sources behind @beabee/core/entities are checked with these
+    // settings, which core itself builds with
+    "experimentalDecorators": true,
+    "verbatimModuleSyntax": false
+  }
 }

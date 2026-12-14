@@ -1,5 +1,6 @@
 import { createQueryBuilder } from '@beabee/core/database';
 import { Contact } from '@beabee/core/models';
+import { getContributionDescription } from '@beabee/core/utils/contact';
 
 import { Brackets, SelectQueryBuilder } from 'typeorm';
 
@@ -62,7 +63,7 @@ export default class ActiveMembersExport extends BaseExport<Contact> {
       ContributionType: contact.contribution.type,
       ContributionMonthlyAmount: contact.contribution.monthlyAmount,
       ContributionPeriod: contact.contribution.period,
-      ContributionDescription: contact.contribution.description,
+      ContributionDescription: getContributionDescription(contact.contribution),
     }));
   }
 }

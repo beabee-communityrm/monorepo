@@ -1093,10 +1093,13 @@ __metadata:
   dependencies:
     "@beabee/beabee-common": "workspace:^"
     "@beabee/client": "workspace:^"
+    "@beabee/core": "workspace:^"
     "@beabee/prettier-config": "workspace:^"
     "@beabee/tsconfig": "workspace:^"
     "@types/node": "npm:^26.6.6"
     prettier: "npm:^3.9.10"
+    reflect-metadata: "npm:^0.2.2"
+    typeorm: "npm:^1.1.2"
     typescript: "npm:~7.0.2"
   languageName: unknown
   linkType: soft
