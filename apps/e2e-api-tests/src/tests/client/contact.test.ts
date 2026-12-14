@@ -5,12 +5,14 @@ import {
   RoleTypeData,
 } from '@beabee/beabee-common';
 import { ApiError, BeabeeClient, ContactClient } from '@beabee/client';
+import { ContactRole } from '@beabee/test-utils/database';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { Secret, TOTP } from 'otpauth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { query } from '#utils/db.ts';
+import { db } from '#utils/database.ts';
+import { waitForLinkId } from '#utils/mail.ts';
 
 const password = 'testPassword123!';
 
@@ -202,10 +204,9 @@ describe('Contact API', () => {
     }
 
     async function grantSuperadmin(contactId: string): Promise<void> {
-      await query(
-        `INSERT INTO contact_role ("contactId", type) VALUES ($1, 'superadmin')`,
-        [contactId]
-      );
+      await db
+        .getRepository(ContactRole)
+        .save({ contactId, type: 'superadmin' });
     }
 
     beforeAll(async () => {
@@ -403,11 +404,11 @@ describe('Contact API', () => {
         email: contact.email,
         resetUrl: `${api.host}/auth/reset-password`,
       });
-      const [flow] = await query<{ id: string }>(
-        'SELECT id FROM reset_security_flow WHERE "contactId" = $1',
-        [contact.id]
+      const flowId = await waitForLinkId(
+        contact.email,
+        '/auth/reset-password/'
       );
-      const res = await sessionFetch('', 'PUT', `/reset-password/${flow.id}`, {
+      const res = await sessionFetch('', 'PUT', `/reset-password/${flowId}`, {
         password: 'changedPassword123!',
       });
       expect(res.status).toBe(204);

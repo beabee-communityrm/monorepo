@@ -52,3 +52,19 @@ export async function waitForEmailSubject(
     (await getEmails(to)).some((email) => email.subject.includes(subject))
   );
 }
+
+/**
+ * Wait for an email to a recipient with a link to a path, such as a
+ * confirmation or reset link
+ * @param to The recipient address
+ * @param path The path the link starts with, up to the ID
+ * @returns The ID that follows the path, which identifies the flow
+ */
+export async function waitForLinkId(to: string, path: string): Promise<string> {
+  const email = await waitForEmail(to, path);
+  const id = email.html?.split(path)[1]?.match(/^[\w-]+/)?.[0];
+  if (!id) {
+    throw new Error(`The email to ${to} has no ID after ${path}`);
+  }
+  return id;
+}
