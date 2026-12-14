@@ -8,16 +8,16 @@ PR push ──► check-and-unit-tests, lint ──► approval ──► merge 
 
 ## Workflows
 
-| Workflow | Runs on | Does |
-|---|---|---|
-| `check.yml` → `check-and-unit-tests` | every PR push, merge queue | `yarn check` (types, lint, formatting) and `yarn test` (unit tests) |
-| `lint-pr-title.yml` → `lint` | PR opened or edited | PR title is a conventional commit |
-| `test-api.yml` → `run-api-tests` | merge queue, manual | API tests against the `docker-compose.test.yml` stack |
-| `test-browser.yml` → `run-browser-tests` | merge queue, manual | Playwright tests against the same stack |
-| `test-stripe.yml` → `run-stripe-tests` | merge queue, manual | Stripe test clock tests against the same stack. Not a required check, so a failure doesn't block the merge |
-| `deploy.yml` | push to `main` or `dev`, tags `v*` | builds and pushes the Docker images |
-| `database-report.yml` | push to `main`, manual | SchemaSpy report of the database schema |
-| `publish-npm.yml` | GitHub release, manual | see [Release Workflow](release-workflow.md) |
+| Workflow                                 | Runs on                            | Does                                                                                                            |
+| ---------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `check.yml` → `check-and-unit-tests`     | every PR push, merge queue         | `yarn check` (types, lint, formatting) and `yarn test` (unit tests)                                             |
+| `lint-pr-title.yml` → `lint`             | PR opened or edited                | PR title is a conventional commit                                                                               |
+| `test-api.yml` → `run-api-tests`         | merge queue, manual                | API tests against a stack from `yarn dev-cli stack up`, see [Test stacks](environment-variables.md#test-stacks) |
+| `test-browser.yml` → `run-browser-tests` | merge queue, manual                | Playwright tests against the same stack                                                                         |
+| `test-stripe.yml` → `run-stripe-tests`   | merge queue, manual                | Stripe test clock tests against the same stack. Not a required check, so a failure doesn't block the merge      |
+| `deploy.yml`                             | push to `main` or `dev`, tags `v*` | builds and pushes the Docker images                                                                             |
+| `database-report.yml`                    | push to `main`, manual             | SchemaSpy report of the database schema                                                                         |
+| `publish-npm.yml`                        | GitHub release, manual             | see [Release Workflow](release-workflow.md)                                                                     |
 
 The two E2E workflows also trigger on `pull_request`, but their jobs are skipped there. A PR has to show every required check before it can join the queue, and a skipped job counts as passed. The queue then runs them for real.
 
@@ -41,12 +41,12 @@ These live in the GitHub settings, not in this repository:
 
 `deploy.yml` builds `beabee-api-app`, `beabee-webhook-app`, `beabee-legacy-app`, `beabee-cron-app`, `beabee-frontend` and `beabee-router`, and pushes each as `sha-<commit>`. Once every image exists, `publish-tags` adds the public tags, `beabee-api-app` last: the cluster rolls out when a new tag appears on that image and expects the tag on all the others.
 
-| Tag | Added on |
-|---|---|
-| `latest`, `main-<run>-<sha>` | push to `main` |
-| `dev`, `dev-<run>-<sha>` | push to `dev` |
-| `vX.Y.Z` | tag `vX.Y.Z` |
-| `release` | tag `vX.Y.Z` without a pre-release suffix |
+| Tag                          | Added on                                  |
+| ---------------------------- | ----------------------------------------- |
+| `latest`, `main-<run>-<sha>` | push to `main`                            |
+| `dev`, `dev-<run>-<sha>`     | push to `dev`                             |
+| `vX.Y.Z`                     | tag `vX.Y.Z`                              |
+| `release`                    | tag `vX.Y.Z` without a pre-release suffix |
 
 Deploy runs no tests itself: commits on `main` have passed the queue, and release tags are cut from `main`.
 
@@ -63,7 +63,7 @@ To reproduce a failure locally, start the stack the way `.github/actions/test-se
 
 ## Secrets
 
-| Secret | Used by |
-|---|---|
+| Secret                                                                                    | Used by                          |
+| ----------------------------------------------------------------------------------------- | -------------------------------- |
 | `BEABEE_STRIPE_PUBLICKEY`, `BEABEE_STRIPE_SECRETKEY`, `BEABEE_STRIPE_MEMBERSHIPPRODUCTID` | test workflows, Stripe test mode |
-| `DOCKER_USERNAME`, `DOCKER_PASSWORD`, `DOCKER_ORGANISATION` | `deploy.yml`, Docker Hub |
+| `DOCKER_USERNAME`, `DOCKER_PASSWORD`, `DOCKER_ORGANISATION`                               | `deploy.yml`, Docker Hub         |

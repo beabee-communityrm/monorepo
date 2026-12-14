@@ -7,7 +7,7 @@ import type { LocalSettings, Stack } from '../types/index.ts';
 import { INTEGRATIONS } from './integrations.ts';
 import { configDir } from './stack.ts';
 
-const localFile = join(configDir, 'env.local');
+export const defaultLocalFile = join(configDir, 'env.local');
 
 const MARKER = '# Written by `yarn dev-cli stack up`';
 
@@ -48,7 +48,7 @@ export async function readStackEnv(
   const content = await readFile(envFile, 'utf8');
   if (!content.startsWith(MARKER)) {
     throw new Error(
-      `${envFile} wasn't written by stack up. Move it away, and put the settings to keep in ${localFile}`
+      `${envFile} wasn't written by stack up. Move it away, and put the settings to keep in ${defaultLocalFile}`
     );
   }
   return parseEnv(content);
@@ -59,7 +59,7 @@ export async function readStackEnv(
  * integration, so integrations sharing a key such as an API key can each
  * keep their own value
  */
-async function readLocalFile(): Promise<LocalSettings> {
+async function readLocalFile(localFile: string): Promise<LocalSettings> {
   if (!existsSync(localFile)) return { shared: {}, sections: {} };
   const lines: Record<string, string[]> = { '': [] };
   let section = '';
@@ -95,9 +95,10 @@ async function readLocalFile(): Promise<LocalSettings> {
  */
 export async function writeStackEnv(
   stack: Stack,
-  integrations: string[]
+  integrations: string[],
+  localFile: string
 ): Promise<void> {
-  const { shared, sections } = await readLocalFile();
+  const { shared, sections } = await readLocalFile(localFile);
   const values = new Map<string, string>();
   for (const settings of [
     shared,

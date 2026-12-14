@@ -2,14 +2,11 @@ import { existsSync } from 'fs';
 import { resolve } from 'path';
 import { defineConfig } from 'vitest/config';
 
-// The Stripe key and the stack's settings come from the root env files.
-// Variables that are already set are kept, so .env.test goes first to take
-// precedence over .env
-for (const name of ['.env.test', '.env']) {
-  const file = resolve(__dirname, '../..', name);
-  if (existsSync(file)) {
-    process.loadEnvFile(file);
-  }
+// The Stripe key and the test stack's URLs and ports, from the .env that
+// stack up writes
+const envFile = resolve(__dirname, '../..', '.env');
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
 }
 
 export default defineConfig({

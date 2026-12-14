@@ -1,4 +1,12 @@
+import { existsSync } from 'fs';
+import { resolve } from 'path';
 import { configDefaults, defineConfig } from 'vitest/config';
+
+// The test stack's URLs and ports, from the .env that stack up writes
+const envFile = resolve(__dirname, '../..', '.env');
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+}
 
 export default defineConfig({
   test: {
