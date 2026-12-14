@@ -1,8 +1,9 @@
 import { ContributionPeriod, PaymentMethod } from '@beabee/beabee-common';
+import { Contact, ContactPaymentAccount } from '@beabee/test-utils/database';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { query } from '#utils/db.ts';
+import { db } from '#utils/database.ts';
 import { client, useClockCustomer } from '#utils/stripe-contact.ts';
 import {
   createTestClock,
@@ -69,20 +70,20 @@ describe.skipIf(!hasStripeKey)(
 
       // Stripe reports the deletion and the account goes. Put it back, which
       // is what a missed event leaves behind
-      await waitFor('the account to go', async () => {
-        const accounts = await query(
-          `SELECT 1 FROM contact_payment_account WHERE "contactId" = $1`,
-          [contactId]
-        );
-        return accounts.length === 0;
-      });
+      await waitFor(
+        'the account to go',
+        async () =>
+          !(await db
+            .getRepository(ContactPaymentAccount)
+            .existsBy({ contactId }))
+      );
       await useClockCustomer(contactId, customerId);
 
       await client.contact.delete(contactId);
 
-      expect(
-        await query(`SELECT 1 FROM contact WHERE id = $1`, [contactId])
-      ).toEqual([]);
+      expect(await db.getRepository(Contact).existsBy({ id: contactId })).toBe(
+        false
+      );
     });
   }
 );
