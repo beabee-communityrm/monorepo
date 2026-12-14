@@ -22,7 +22,7 @@ meta:
 
   <LoadError
     v-else-if="error"
-    :retry="reload"
+    :retry="retry"
     keypath="callout.loadError"
     class="nuxt-page py-16 text-center"
   />
@@ -35,8 +35,7 @@ import { NotFoundError } from '@beabee/client';
 
 import { queryOptions } from '@tanstack/vue-query';
 
-import { routeQuery } from '#lib/route-queries';
-import type { RouteQueries } from '#type';
+import { defineRouteQueries } from '#lib/define-route-queries';
 import { generalContent } from '#store';
 import { client } from '#utils/api';
 import {
@@ -113,31 +112,27 @@ const calloutQuery = (id: string, lang: string | undefined) =>
  * stays up until it arrives. A missing CrowdNewsroom or a failed request
  * still shows the page, with the error.
  */
-export const routeQueries: RouteQueries = (to) => {
-  if (!('id' in to.params)) return [];
-  const query = calloutQuery(to.params.id, to.query.lang?.toString());
-  return [routeQuery(query, { wait: true })];
-};
+const { routeQueries, useRouteQueries } = defineRouteQueries((route) => {
+  const id = 'id' in route.params ? route.params.id : '';
+  return {
+    callout: {
+      ...calloutQuery(id, route.query.lang?.toString()),
+      enabled: !!id,
+      wait: true,
+    },
+  };
+});
+
+export { routeQueries };
 </script>
 
 <script lang="ts" setup>
-import { useQuery } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
 
 import LoadError from '#components/LoadError.vue';
 import { currentUser, isEmbed } from '#store';
 
 const { t } = useI18n();
-const route = useRoute('/crowdnewsroom/[id]');
 
-const options = () =>
-  calloutQuery(route.params.id, route.query.lang?.toString());
-const { data: callout, error, refetch } = useQuery(options);
-
-/** Loads the CrowdNewsroom again; rejects if it still fails */
-async function reload() {
-  const result = await refetch();
-  if (result.isError) throw result.error;
-}
+const { data: callout, error, retry } = useRouteQueries().callout;
 </script>

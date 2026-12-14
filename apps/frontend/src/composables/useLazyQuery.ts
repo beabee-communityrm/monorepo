@@ -6,8 +6,7 @@ import {
 import {
   type MaybeRefOrGetter,
   computed,
-  readonly,
-  ref,
+  shallowRef,
   toValue,
   watch,
 } from 'vue';
@@ -50,10 +49,11 @@ export function useLazyQuery<
 
   // A query with no data goes back to pending when it loads again, so this
   // keeps the error up until it's done.
-  const failed = ref(query.isError.value);
-  watch(query.status, (status) => {
-    if (status !== 'pending') failed.value = status === 'error';
+  const error = shallowRef(query.error.value);
+  watch([query.status, query.error], ([status, lastError]) => {
+    if (status !== 'pending') error.value = lastError;
   });
+  const failed = computed(() => error.value !== null);
 
   const skeleton = useDelayedSkeleton(
     computed(() => query.data.value === undefined && !failed.value),
@@ -69,5 +69,11 @@ export function useLazyQuery<
     if (result.isError) throw result.error;
   }
 
-  return { data, skeleton, failed: readonly(failed), retry };
+  return {
+    data,
+    skeleton,
+    failed,
+    error: computed(() => error.value),
+    retry,
+  };
 }

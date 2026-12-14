@@ -22,11 +22,13 @@ export type RouteQueries = (to: RouteLocationNormalized) => RouteQuery[];
 
 /**
  * A query for `defineRouteQueries`, from `queryOptions()`. `enabled: false`
- * leaves it out, and a `select` picks out the part the page reads.
+ * leaves it out, `wait` is as for `routeQuery()`, and a `select` picks out the
+ * part the page reads.
  */
 export interface RouteQueryOptions {
   queryKey: QueryKey;
   enabled?: unknown;
+  wait?: boolean;
 }
 
 /** What a page reads from one of its route queries, from `queryOptions()`:

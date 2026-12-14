@@ -26,7 +26,7 @@ export function defineRouteQueries<
     routeQueries: (to) =>
       Object.values(queries(to))
         .filter((options) => options.enabled !== false)
-        .map((options) => routeQuery(options)),
+        .map((options) => routeQuery(options, { wait: options.wait })),
 
     useRouteQueries: () => {
       const route = useRoute();

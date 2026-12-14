@@ -8,6 +8,8 @@ export interface LazyQuery<TData> {
   skeleton: Ref<boolean>;
   /** Whether the last finished load failed */
   failed: Readonly<Ref<boolean>>;
+  /** The last finished load's error, if it failed */
+  error: Readonly<Ref<Error | null>>;
   /** Loads the data again; rejects if it still fails */
   retry: () => Promise<void>;
 }
