@@ -7,8 +7,8 @@ import {
 } from '@beabee/beabee-common';
 import { isLocale, config as localeConfig } from '@beabee/locale';
 
-import { queryOptions } from '@tanstack/vue-query';
-import { type Ref, computed } from 'vue';
+import { queryOptions, useMutation } from '@tanstack/vue-query';
+import { type MaybeRefOrGetter, type Ref, computed, toValue } from 'vue';
 import {
   type RouteLocationNormalizedLoaded,
   useRoute,
@@ -19,7 +19,7 @@ import { useLazyQuery } from '#composables/useLazyQuery';
 import { queryClient } from '#lib/query';
 import { routeQuery } from '#lib/route-queries';
 import { currentUser, generalContent } from '#store';
-import type { RouteQueries } from '#type';
+import type { NewCalloutResponse, RouteQueries } from '#type';
 import { client } from '#utils/api';
 
 export const HASH_PREFIX = '#response-' as const;
@@ -104,15 +104,26 @@ export const calloutResponsesRouteQueries: RouteQueries = (to) => [
 ];
 
 /**
- * Drops the current user's cached responses to a CrowdNewsroom after they
- * respond, so its pages load them again rather than showing the old ones,
- * and refreshes their responses on the home page
+ * Sends a response to a CrowdNewsroom. Once it's in, drops the current user's
+ * cached responses, both the CrowdNewsroom's and the home page's, so those
+ * pages load them again rather than showing the old ones.
  *
- * @param id The CrowdNewsroom's id, as in its URL
+ * @param callout The CrowdNewsroom being responded to
  */
-export function forgetCalloutResponses(id: string) {
-  queryClient.removeQueries({ queryKey: ['callout', id, 'responses'] });
-  queryClient.invalidateQueries({ queryKey: ['callouts', 'responses', 'me'] });
+export function useCreateCalloutResponse(
+  callout: MaybeRefOrGetter<GetCalloutData>
+) {
+  return useMutation({
+    mutationFn: ({ data, captchaToken }: NewCalloutResponse) =>
+      client.callout.createResponse(toValue(callout).slug, data, captchaToken),
+    onSuccess: () => {
+      // Its pages key the responses by the id or slug in their URL
+      const { id, slug } = toValue(callout);
+      queryClient.removeQueries({ queryKey: ['callout', id, 'responses'] });
+      queryClient.removeQueries({ queryKey: ['callout', slug, 'responses'] });
+      queryClient.removeQueries({ queryKey: ['callouts', 'responses', 'me'] });
+    },
+  });
 }
 
 /**

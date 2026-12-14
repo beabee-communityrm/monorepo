@@ -19,6 +19,7 @@ export * from './locale-prop';
 export * from './map';
 export * from './matomo';
 export * from './navigation';
+export * from './new-callout-response';
 export * from './notification';
 export * from './paginated';
 export * from './payment-flow-form-data';

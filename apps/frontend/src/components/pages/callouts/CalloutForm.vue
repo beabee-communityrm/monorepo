@@ -56,10 +56,10 @@
       />
 
       <AppNotification
-        v-if="formError"
+        v-if="isError"
         class="mb-4"
         variant="error"
-        :title="formError"
+        :title="t('callout.form.submittingResponseError')"
       />
       <AppButton
         type="submit"
@@ -68,7 +68,7 @@
         :disabled="validation.$invalid"
         disabled-focusable
         :aria-describedby="validation.$invalid ? incompleteHintId : undefined"
-        :loading="isLoading"
+        :loading="isPending"
         @click="handleSubmit"
       >
         {{ currentSlide.navigation.submitText }}
@@ -126,11 +126,11 @@ import AppNewsletterOptIn from '#components/newsletter/AppNewsletterOptIn.vue';
 import { trackMatomoEvent } from '#lib/matomo';
 import type { MatomoFormCategory, MatomoSlideAction } from '#type/matomo';
 import { currentUser } from '#store';
-import { client } from '#utils/api';
 import { getNextSlideId, getVisibleSlides } from '#utils/callouts';
 
 import CalloutFormCaptcha from './CalloutFormCaptcha.vue';
 import CalloutFormGuestFields from './CalloutFormGuestFields.vue';
+import { useCreateCalloutResponse } from './use-callout';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -156,8 +156,12 @@ const guestData = reactive({
 const nlData = reactive({ optIn: false, groups: [] as string[] });
 
 const captchaToken = ref('');
-const formError = ref('');
-const isLoading = ref(false);
+
+const {
+  mutateAsync: createResponse,
+  isPending,
+  isError,
+} = useCreateCalloutResponse(() => props.callout);
 
 const formEl = ref<HTMLFormElement>();
 
@@ -233,12 +237,9 @@ async function handleSubmit() {
     return props.onSubmit(validAnswers);
   }
 
-  formError.value = '';
-  isLoading.value = true;
   try {
-    await client.callout.createResponse(
-      props.callout.slug,
-      {
+    await createResponse({
+      data: {
         answers: validAnswers,
         ...(!currentUser.value &&
           guestData.email &&
@@ -249,15 +250,12 @@ async function handleSubmit() {
         ...(props.callout?.newsletterSchema &&
           nlData.optIn && { newsletter: nlData }),
       },
-      captchaToken.value
-    );
+      captchaToken: captchaToken.value,
+    });
     trackMatomoEvent(matomoCategory.value, 'Submit', props.callout.slug);
     emit('submitted');
   } catch (err) {
-    formError.value = t('callout.form.submittingResponseError');
     if (!(err instanceof ApiError)) throw err;
-  } finally {
-    isLoading.value = false;
   }
 }
 

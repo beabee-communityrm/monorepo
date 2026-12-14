@@ -66,7 +66,6 @@ import CalloutResponseList from '#components/callout/CalloutResponseList.vue';
 import LoadError from '#components/LoadError.vue';
 import CalloutForm from '#components/pages/callouts/CalloutForm.vue';
 import {
-  forgetCalloutResponses,
   useCallout,
   useCalloutResponse,
 } from '#components/pages/callouts/use-callout';
@@ -120,8 +119,6 @@ const prefilledAnswers = computed<CalloutResponseAnswersSlide | undefined>(
 );
 
 function handleSubmitResponse() {
-  if ('id' in route.params) forgetCalloutResponses(route.params.id);
-
   if (props.callout.thanksRedirect) {
     window.location.href = props.callout.thanksRedirect;
   } else {
