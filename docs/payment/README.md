@@ -227,6 +227,7 @@ reach the webhook app in another order, `invoice.paid` before
 - [Joining with a recurring contribution](./flows/join.md)
 - [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)
 - [Starting a recurring contribution](./flows/start-contribution.md)
+- [Starting a recurring contribution with a confirmation token](./flows/start-contribution-token.md)
 - [Changing the amount or the period](./flows/update-contribution.md)
 - [Changing the payment method](./flows/update-payment-method.md)
 - [Switching to another kind of payment method](./flows/switch-payment-method.md)
