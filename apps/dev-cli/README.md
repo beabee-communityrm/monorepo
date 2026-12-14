@@ -16,7 +16,7 @@ yarn workspace @beabee/dev-cli start <command>
 
 ## Commands
 
-### `stack up`, `stack down`, `stack destroy`
+### `stack up`, `stack down`, `stack destroy`, `stack url`
 
 Run this checkout's stack. Each checkout, worktrees included, gets its own stack named after its directory, at `http://<name>.localhost:<port>`.
 
@@ -26,6 +26,7 @@ Run this checkout's stack. Each checkout, worktrees included, gets its own stack
 yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid]
 yarn dev-cli stack down
 yarn dev-cli stack destroy
+yarn dev-cli stack url [--vite]
 ```
 
 `stack up`:
@@ -57,7 +58,7 @@ A section only reaches `.env` when its integration is enabled; otherwise the sta
 | `sendgrid`   | SendGrid as the email provider, in test mode: emails are validated, not delivered                                                                                                                                                                                                                                                                              |
 | `stripe`     | the `stripe` profile with `stripe_cli`; setup stores the listener's webhook secret `BEABEE_STRIPE_WEBHOOKSECRET` and the membership product `BEABEE_STRIPE_MEMBERSHIPPRODUCTID` from its section, so stacks share one product; card, SEPA, BACS and PayPal in the join form. Each listener also receives the events of other stacks on the same Stripe account |
 
-`--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations.
+`--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations. `stack url` prints the stack's URL, or with `--vite` the `yarn dev` server's, for scripts that open it.
 
 Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services start with their Compose profile: an integration enables its own, others need it at the top of `env.local`, e.g. `COMPOSE_PROFILES=keycloak`. A service keeps running after its integration is disabled, until `stack down`.
 

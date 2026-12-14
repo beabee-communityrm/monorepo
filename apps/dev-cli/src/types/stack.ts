@@ -28,3 +28,8 @@ export interface StackUpArgs {
   /** Integrations to enable, e.g. `maptiler,sendgrid`; the last run's if not given */
   integrations?: string;
 }
+
+export interface StackUrlArgs {
+  /** Print the `yarn dev` server's URL instead of the router's */
+  vite: boolean;
+}

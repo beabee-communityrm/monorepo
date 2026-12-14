@@ -1,7 +1,12 @@
 import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 
-import { stackDestroy, stackDown, stackUp } from '../actions/index.ts';
-import type { StackUpArgs } from '../types/index.ts';
+import {
+  stackDestroy,
+  stackDown,
+  stackUp,
+  stackUrl,
+} from '../actions/index.ts';
+import type { StackUpArgs, StackUrlArgs } from '../types/index.ts';
 import { INTEGRATIONS } from '../utils/integrations.ts';
 
 const stackUpCommand: CommandModule<object, StackUpArgs> = {
@@ -22,6 +27,18 @@ const stackUpCommand: CommandModule<object, StackUpArgs> = {
   handler: (argv: ArgumentsCamelCase<StackUpArgs>) => stackUp(argv),
 };
 
+const stackUrlCommand: CommandModule<object, StackUrlArgs> = {
+  command: 'url',
+  describe: "Print this checkout's stack URL",
+  builder: (yargs) =>
+    yargs.option('vite', {
+      type: 'boolean',
+      describe: "Print the `yarn dev` server's URL instead",
+      default: false,
+    }),
+  handler: (argv: ArgumentsCamelCase<StackUrlArgs>) => stackUrl(argv),
+};
+
 export const stackCommand: CommandModule = {
   command: 'stack',
   describe: "Manage this checkout's stack",
@@ -38,6 +55,7 @@ export const stackCommand: CommandModule = {
         describe: "Remove this checkout's stack with its data",
         handler: () => stackDestroy(),
       })
+      .command(stackUrlCommand)
       .demandCommand(1),
   handler: () => {},
 };
