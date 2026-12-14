@@ -56,7 +56,7 @@ A section only reaches `.env` when its integration is enabled; otherwise the sta
 | `gocardless` | sandbox, GoCardless direct debit in the join form. Webhooks need a public URL, so none arrive locally |
 | `sendgrid`   | SendGrid as the email provider, in test mode: emails are validated, not delivered                     |
 
-`--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data.
+`--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations.
 
 Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services such as `stripe_cli` start with their Compose profile, e.g. `COMPOSE_PROFILES=stripe` in `env.local`.
 
