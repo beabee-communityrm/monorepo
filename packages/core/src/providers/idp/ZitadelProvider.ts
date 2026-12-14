@@ -16,6 +16,7 @@ import type {
   IdpProvider,
   IdpSetupSettings,
 } from '#type/index';
+import { maskEmail } from '#utils/log';
 
 const log = mainLogger.child({ app: 'zitadel-idp-provider' });
 
@@ -151,7 +152,7 @@ export class ZitadelProvider implements IdpProvider {
   }
 
   async createContact(contact: Contact): Promise<string> {
-    log.info(`Create user for ${contact.email}`);
+    log.info(`Create user for ${maskEmail(contact.email)}`);
     const resp = await this.request<{ userId: string }>(
       'POST',
       '/v2/users/human',

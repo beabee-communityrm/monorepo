@@ -56,6 +56,7 @@ import { generatePassword, isValidPassword } from '#utils/auth';
 import { generateContactCode } from '#utils/contact';
 import { isDuplicateIndex } from '#utils/db';
 import { normalizeEmailAddress } from '#utils/email';
+import { maskEmail } from '#utils/log';
 
 export type PartialContact = Pick<Contact, 'email' | 'contributionType'> &
   Partial<Contact>;
@@ -509,7 +510,7 @@ class ContactsService {
    * @param email The email of the contact
    */
   public async resetPasswordBegin(email: string): Promise<void> {
-    log.info('Reset password begin attempt for ' + email);
+    log.info('Reset password begin attempt for ' + maskEmail(email));
 
     const contact = await this.findOneBy({ email });
 
@@ -590,9 +591,7 @@ class ContactsService {
 
     const newPassword = await generatePassword(data.password);
     await this.updateContact(rpFlow.contact, { password: newPassword });
-    log.info(
-      `Password reset to hash ${newPassword.hash.substring(0, 12)} for ${rpFlow.contact.email}`
-    );
+    log.info('Password reset for ' + maskEmail(rpFlow.contact.email));
 
     // Stop all other reset flows if they exist
     await ResetSecurityFlowService.deleteAll(rpFlow.contact);
@@ -610,7 +609,7 @@ class ContactsService {
     email: string,
     type: RESET_SECURITY_FLOW_TYPE
   ): Promise<void> {
-    log.info('Reset device begin attempt for ' + email);
+    log.info('Reset device begin attempt for ' + maskEmail(email));
     const contact = await this.findOneBy({ email });
 
     // We don't want to leak if the email exists or not
