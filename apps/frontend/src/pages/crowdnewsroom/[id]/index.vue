@@ -69,8 +69,8 @@ meta:
     />
 
     <LoadError
-      v-else-if="responsesError"
-      :retry="retryResponses"
+      v-else-if="responsesFailed"
+      :retry="retryAndFocusResponses"
       keypath="callout.loadResponsesError"
       class="py-8 text-center"
     />
@@ -173,8 +173,8 @@ const daysLeft = computed(() => getDaysLeft(props.callout.expires));
 const {
   responses,
   responsesPaginated,
-  responsesError,
-  loadResponses,
+  responsesFailed,
+  retryResponses,
   respondAction,
   respondTo,
 } = useCalloutResponse(calloutRef);
@@ -182,8 +182,8 @@ const {
 const responseList = useTemplateRef('responseList');
 
 /** Loads the responses again, moving focus to them if there are any */
-async function retryResponses() {
-  await loadResponses();
+async function retryAndFocusResponses() {
+  await retryResponses();
   await nextTick();
   await responseList.value?.focusHeading();
 }

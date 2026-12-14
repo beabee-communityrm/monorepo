@@ -16,15 +16,15 @@ meta:
     <CalloutThankYouBanner :callout="callout" :level="2" size="lg" />
 
     <CalloutResponseList
-      v-if="responsesSkeleton || responsesError || responses?.length"
+      v-if="responsesSkeleton || responsesFailed || responses?.length"
       :form-schema="callout.formSchema"
       :responses="latestResponse"
       hide-date
       :add-to="respondAction === 'add' ? respondTo : undefined"
       :edit-to="respondAction === 'edit' ? respondTo : undefined"
-      :loading="responsesSkeleton"
-      :error="responsesError"
-      :retry="loadResponses"
+      :skeleton="responsesSkeleton"
+      :failed="responsesFailed"
+      :retry="retryResponses"
     />
 
     <UCard
@@ -98,9 +98,9 @@ addBreadcrumb(
 
 const {
   responses,
-  responsesError,
+  responsesFailed,
   responsesSkeleton,
-  loadResponses,
+  retryResponses,
   respondAction,
   respondTo,
 } = useCalloutResponse(toRef(props, 'callout'));

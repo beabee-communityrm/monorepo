@@ -83,13 +83,13 @@
       </template>
 
       <LoadError
-        v-if="!responses && error && retry"
+        v-if="!responses && failed && retry"
         :retry="retryAndFocus"
         keypath="callout.loadResponseError"
         class="p-4 sm:p-6"
       />
 
-      <div v-else-if="loading" class="divide-y divide-muted/50">
+      <div v-else-if="skeleton" class="divide-y divide-muted/50">
         <div
           v-for="n in 3"
           :key="n"
@@ -185,9 +185,9 @@ export interface CalloutResponseListProps {
   /** Leaves out the submission date */
   hideDate?: boolean;
   /** Shows skeleton rows while the responses load */
-  loading?: boolean;
+  skeleton?: boolean;
   /** Whether the responses failed to load */
-  error?: boolean;
+  failed?: boolean;
   /** Loads the responses again; rejects if they still can't be loaded */
   retry?: () => Promise<unknown>;
 }

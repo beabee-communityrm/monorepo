@@ -127,8 +127,8 @@ export function useCalloutResponse(callout: Ref<GetCalloutData>) {
   const {
     data: responsesPaginated,
     skeleton: responsesSkeleton,
-    failed: responsesError,
-    retry: loadResponses,
+    failed: responsesFailed,
+    retry: retryResponses,
   } = useLazyQuery(() => calloutResponsesQuery(route));
 
   /** The current user's responses, newest first; undefined until they've
@@ -168,9 +168,9 @@ export function useCalloutResponse(callout: Ref<GetCalloutData>) {
   return {
     responses,
     responsesPaginated,
-    responsesError,
+    responsesFailed,
     responsesSkeleton,
-    loadResponses,
+    retryResponses,
     canRespond,
     respondAction,
     respondTo,

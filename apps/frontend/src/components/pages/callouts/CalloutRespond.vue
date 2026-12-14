@@ -8,7 +8,11 @@
 
     <h1 v-if="!isEmbed" class="text-xl">{{ callout.title }}</h1>
 
-    <template v-if="responses /* Avoids layout thrashing */">
+    <UCard v-if="responsesFailed">
+      <LoadError :retry="retryAndFocusResponses" keypath="callout.loadError" />
+    </UCard>
+
+    <template v-else-if="responses /* Avoids layout thrashing */">
       <CalloutClosedNotice
         v-if="
           callout.status === ItemStatus.Ended && callout.expires && !isPreview
@@ -39,10 +43,6 @@
         :responses="responsesPaginated"
       />
     </template>
-
-    <UCard v-else-if="responsesError">
-      <LoadError :retry="retryResponses" keypath="callout.loadError" />
-    </UCard>
   </div>
 </template>
 <script lang="ts" setup>
@@ -88,8 +88,8 @@ const { isOpen, isPreview, showLoginPrompt, showMemberOnlyPrompt } =
 const {
   responses,
   responsesPaginated,
-  responsesError,
-  loadResponses,
+  responsesFailed,
+  retryResponses,
   canRespond,
   respondAction,
 } = useCalloutResponse(calloutRef);
@@ -97,8 +97,8 @@ const {
 const responseList = useTemplateRef('responseList');
 
 /** Loads the responses again, moving focus to them if there are any */
-async function retryResponses() {
-  await loadResponses();
+async function retryAndFocusResponses() {
+  await retryResponses();
   await nextTick();
   await responseList.value?.focusHeading();
 }
