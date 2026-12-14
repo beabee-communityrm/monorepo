@@ -227,7 +227,9 @@ class NewsletterService {
     contact: Contact,
     fields: Record<string, string>
   ): Promise<void> {
-    log.info(`Update contact fields for ${contact.id}`, fields);
+    log.info(`Update contact fields for ${contact.id}`, {
+      fields: Object.keys(fields),
+    });
     const nlUpdate = await contactToNlUpdate(contact);
     if (nlUpdate) {
       await this.provider.updateContactFields(
