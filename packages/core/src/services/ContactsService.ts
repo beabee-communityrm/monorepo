@@ -591,7 +591,9 @@ class ContactsService {
 
     const newPassword = await generatePassword(data.password);
     await this.updateContact(rpFlow.contact, { password: newPassword });
-    log.info('Password reset for ' + maskEmail(rpFlow.contact.email));
+    log.info(
+      `Password reset to hash ${newPassword.hash.substring(0, 12)} for ${maskEmail(rpFlow.contact.email)}`
+    );
 
     // Stop all other reset flows if they exist
     await ResetSecurityFlowService.deleteAll(rpFlow.contact);
