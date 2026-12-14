@@ -23,7 +23,7 @@ needed.
 2. **Start the stack** and wait for the realm import:
 
    ```sh
-   docker compose up -d
+   docker compose --profile keycloak up -d
    docker compose logs -f auth   # wait for "Realm 'beabee' imported"
    ```
 

@@ -38,58 +38,36 @@ You need the following tools installed on your machine:
 
 ### Initial Setup
 
-1. Install dependencies and build the project:
+1. Install the dependencies and build the project. The backend containers run this build:
 
    ```bash
    yarn install
-   ```
-
-2. Run the bootstrap script to copy the example environment files:
-
-   ```bash
-   yarn bootstrap
-   ```
-3. Complete the `.env` file in your root by setting the required environment variables.
-   
-   See the [Environment Variables Documentation](docs/environment-variables.md) for detailed configuration instructions.
-
-4. Build the project locally:
-
-   ```bash
    yarn build
    ```
 
-5. Start the Docker Compose stack, which also runs the database migrations:
+2. Put the settings all your checkouts share, such as your test keys, in `~/.config/beabee/env.local`. Anything it doesn't set comes from `.env.example`, see the [Environment Variables Documentation](docs/environment-variables.md).
+
+3. Start the checkout's stack:
 
    ```bash
-   docker compose up -d
+   yarn dev-cli stack up
    ```
 
-6. Run the setup script to configure the email domain and payment methods and to create an admin user:
+   It writes `.env`, starts the services, which runs the migrations, and creates a superadmin. It then prints the URLs and the superadmin's login. Each checkout, worktrees included, gets its own stack at `http://<checkout>.localhost:<port>`, so stacks side by side keep separate sessions in one browser.
 
-   ```bash
-   yarn setup
-   ```
-
-   It prompts for what it needs. To run it without prompts, pass every value as an option:
-
-   ```bash
-   yarn setup --emailDomain example.com --paymentMethods s_card \
-     --firstname Ada --lastname Admin \
-     --admin-email admin@example.com --admin-password <password> --yes
-   ```
+   Running it again keeps the data; `--fresh` starts from an empty database. Compose builds the images it doesn't have yet; after changing the frontends or the router, rebuild them with `docker compose up -d --build`. `yarn dev-cli stack down` stops the stack, `yarn dev-cli stack destroy` also removes its data.
 
    Integrations are set up separately, for Stripe see [Stripe setup (development)](docs/environment-variables.md#stripe-setup-development).
 
-7. Run the development mode to watch for changes on all packages:
+4. In the checkout you're working in, run the development mode to watch for changes on all packages:
 
    ```bash
    yarn dev
    ```
 
-   Open your browser and navigate to http://localhost:3000 to access the frontend.
+   The frontend's dev server runs at the `yarn dev` URL that `stack up` prints.
 
-8. Happy coding!
+5. Happy coding!
 
 ### Visual Studio Code Workspace
 
@@ -101,13 +79,13 @@ code .vscode/beabee.code-workspace
 
 #### Access Points:
 
-The Beabee project uses several ports for different services in development mode:
+`yarn dev-cli stack up` prints the stack's URLs, all on `http://<checkout>.localhost` with the checkout's own ports:
 
-- **Frontend development**: http://localhost:3000 (Vite dev server with HMR)
-- **Router (production-like)**: http://localhost:3002 (Docker Compose)
-- **MailDev interface**: http://localhost:3025 (Email testing)
+- **Frontend development**: the Vite dev server with HMR, while `yarn dev` runs
+- **App**: the router, serving the frontends' images and the backend (production-like)
+- **Emails**: MailDev, which catches every email the stack sends
 
-> **Recommended**: Use the Vite development server (port 3000) for frontend development to get hot module replacement and modern development features.
+> **Recommended**: Use the Vite development server for frontend development to get hot module replacement and modern development features.
 
 For detailed port configuration and environment variable setup, see the [Environment Variables Documentation](docs/environment-variables.md).
 
@@ -124,8 +102,10 @@ The `docker-compose.yml` file defines several services, including:
 - `frontend`: Frontend application
 - `app_router`: Router for the frontend and backend
 - `migration`: Runs the database migrations on startup
-- `stripe_cli`: Stripe CLI forwarding webhooks to `webhook_app`
-- `auth`: Keycloak identity provider for testing OIDC login
+- `stripe_cli`: Stripe CLI forwarding webhooks to `webhook_app` (profile `stripe`)
+- `auth`: Keycloak identity provider for testing OIDC login (profile `keycloak`)
+
+Services with a profile only start when it is enabled, e.g. `COMPOSE_PROFILES=stripe` in `~/.config/beabee/env.local`, or `docker compose --profile stripe up -d`.
 
 The frontend service is configured to use the `BEABEE_AUDIENCE` environment variable for API requests.
 
@@ -146,6 +126,7 @@ yarn workspaces foreach -v -W -p -i run dev
 #### Backend
 
 For the backend, `yarn dev` is an alias for `yarn dev:api`, which does the following:
+
 1. Builds the project
 2. Restarts the Docker Compose services
 3. Runs three concurrent processes:
@@ -184,6 +165,7 @@ By running `yarn dev` in the root of the project, you start development processe
 The Beabee Monorepo uses a sophisticated TypeScript configuration system with shared configurations provided by the [`@beabee/tsconfig`](packages/tsconfig/README.md) package. This ensures proper type checking and module resolution across all packages in the monorepo.
 
 For detailed information about TypeScript configurations, including:
+
 - Available configurations (server, frontend, vanilla)
 - Dual tsconfig structure
 - TypeScript references
