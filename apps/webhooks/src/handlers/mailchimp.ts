@@ -1,4 +1,4 @@
-import { ContributionType, NewsletterStatus } from '@beabee/beabee-common';
+import { NewsletterStatus } from '@beabee/beabee-common';
 import config from '@beabee/core/config';
 import { log as mainLogger } from '@beabee/core/logging';
 import { KNOWN_WEBHOOK_EVENTS } from '@beabee/core/providers/newsletter/MailchimpProvider';
@@ -220,7 +220,6 @@ async function handleSubscribe(data: MCProfileData) {
     await ContactsService.createContact(
       {
         email,
-        contributionType: ContributionType.None,
         firstname: data.merges.FNAME || '',
         lastname: data.merges.LNAME || '',
       },

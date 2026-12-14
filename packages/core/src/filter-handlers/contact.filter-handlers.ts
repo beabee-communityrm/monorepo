@@ -11,6 +11,7 @@ import {
   CalloutResponse,
   ContactContribution,
   ContactNewsletter,
+  ContactPaymentAccount,
   ContactProfile,
   ContactRole,
   Payment,
@@ -104,16 +105,53 @@ function deliveryAddressField(field: keyof Address): FilterHandler {
  * @returns A filter handler function for the specified contribution field
  */
 function contributionField(field: keyof ContactContribution): FilterHandler {
+  return contributionExpression(`cc.${field}`);
+}
+
+/**
+ * Creates a filter handler for a value computed from the contribution
+ * @param expression - An SQL expression over the contribution, aliased cc
+ * @returns A filter handler function for the expression
+ */
+function contributionExpression(expression: string): FilterHandler {
   return (qb, { fieldPrefix, convertToWhereClause }) => {
     const subQb = createQueryBuilder()
       .subQuery()
       .select(`cc.contactId`)
       .from(ContactContribution, 'cc')
-      .where(convertToWhereClause(`cc.${field}`));
+      .where(convertToWhereClause(expression));
 
     qb.where(`${fieldPrefix}id IN ${subQb.getQuery()}`);
   };
 }
+
+/** The contribution type is derived from who collects the contribution */
+const contributionType = contributionExpression(
+  `(CASE WHEN cc.provider IS NULL THEN 'None' WHEN cc.provider = 'manual' THEN 'Manual' ELSE 'Automatic' END)`
+);
+
+/**
+ * Filters manual contributors by their payment source, which their manual
+ * account holds in mandateId
+ */
+const manualPaymentSource: FilterHandler = (
+  qb,
+  { fieldPrefix, convertToWhereClause }
+) => {
+  const subQb = createQueryBuilder()
+    .subQuery()
+    .select(`cc.contactId`)
+    .from(ContactContribution, 'cc')
+    .leftJoin(
+      ContactPaymentAccount,
+      'cpa',
+      `cpa.contactId = cc.contactId AND cpa.provider = 'manual'`
+    )
+    .where(`cc.provider = 'manual'`)
+    .andWhere(convertToWhereClause(`cpa.mandateId`));
+
+  qb.where(`${fieldPrefix}id IN ${subQb.getQuery()}`);
+};
 
 /**
  * Creates a filter handler for one-time payment-related fields
@@ -333,6 +371,9 @@ const calloutsFilterHandler: FilterHandler = (qb, args) => {
  * - membershipStarts: Filters by membership start date
  * - membershipExpires: Filters by membership expiration date
  * - contributionCancelled: Filters by cancelled contributions
+ * - contributionType: Filters by who collects the contribution
+ * - contributionMonthlyAmount: Filters by the monthly contribution amount
+ * - contributionPeriod: Filters by the contribution period
  * - manualPaymentSource: Filters by manual payment contributions
  * - callouts: Filters by callout responses and participation
  * - tags: Filters by contact tags
@@ -367,10 +408,10 @@ export const contactFilterHandlers: FilterHandlers<string> = {
   membershipStarts: membershipField('dateAdded'),
   membershipExpires: membershipField('dateExpires'),
   contributionCancelled: contributionField('cancelledAt'),
-  manualPaymentSource: (qb, args) => {
-    contributionField('mandateId')(qb, args);
-    qb.andWhere(`${args.fieldPrefix}contributionType = 'Manual'`);
-  },
+  contributionType,
+  contributionMonthlyAmount: contributionField('monthlyAmount'),
+  contributionPeriod: contributionField('period'),
+  manualPaymentSource,
   'callouts.': calloutsFilterHandler,
   tags: contactTagFilterHandler,
   hasDonated: oneTimePaymentField(),

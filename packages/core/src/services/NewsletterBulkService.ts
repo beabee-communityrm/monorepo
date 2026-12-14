@@ -25,7 +25,7 @@ const log = mainLogger.child({ app: 'newsletter-bulk-service' });
  */
 function getValidNlUpdates(contacts: Contact[]): UpdateNewsletterContact[] {
   return contacts
-    .map((c) => convertContactToNlUpdate(c))
+    .map((c) => convertContactToNlUpdate(c, c.contribution))
     .filter((c) => c !== undefined);
 }
 

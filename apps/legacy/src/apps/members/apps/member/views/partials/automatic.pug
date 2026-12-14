@@ -1,12 +1,12 @@
 dt Paying fee?
 dd= contribution.payFee ? 'Yes' : 'No'
 dt Method
-dd= paymentMethod
+dd= account && account.method
 if access('superadmin')
 	dt Customer ID
-	dd= contribution.customerId
+	dd= account && account.customerId
 	dt Mandate ID
-	dd= contribution.mandateId
+	dd= account && account.mandateId
 	dt Subscription ID
 	dd= contribution.subscriptionId
 if contribution.cancelledAt

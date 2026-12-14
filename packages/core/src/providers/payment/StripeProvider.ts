@@ -66,10 +66,14 @@ export class StripeProvider extends PaymentProvider {
   /**
    * Checks if a contribution can be changed. With Stripe this is always
    * possible as it handles all the necessary steps internally.
+   * @param form - New contribution details
    * @returns Whether the contribution can be changed
    */
-  async canUpdateContribution(): Promise<boolean> {
-    return !!(this.contribution.customerId && this.contribution.mandateId);
+  async canUpdateContribution(form: UpdateContributionForm): Promise<boolean> {
+    return (
+      !!(this.account.customerId && this.account.mandateId) &&
+      !this.changesAnnualToMonthly(form)
+    );
   }
 
   /**
@@ -82,7 +86,7 @@ export class StripeProvider extends PaymentProvider {
   async processUpdateContribution(
     form: UpdateContributionForm
   ): Promise<UpdateContributionResult> {
-    if (!this.contribution.customerId || !this.contribution.mandateId) {
+    if (!this.account.customerId || !this.account.mandateId) {
       throw new NoPaymentMethodError();
     }
 
@@ -90,17 +94,17 @@ export class StripeProvider extends PaymentProvider {
     // their previous amount so Stripe can automatically handle any proration
     if (
       this.contact.membership?.isActive &&
-      this.contact.contributionType === ContributionType.Manual
+      this.contribution.type === ContributionType.Manual
     ) {
       log.info('Creating new subscription for manual contributor');
       const newSubscription = await createSubscription(
-        this.contribution.customerId,
+        this.account.customerId,
         {
           ...form,
-          monthlyAmount: this.contact.contributionMonthlyAmount || 0,
+          monthlyAmount: this.contribution.monthlyAmount || 0,
         },
         this.method,
-        calcRenewalDate(this.contact)
+        calcRenewalDate(this.contact, this.contribution)
       );
       // Set this for the updateOrCreateSubscription call below
       this.contribution.subscriptionId = newSubscription.id;
@@ -147,8 +151,8 @@ export class StripeProvider extends PaymentProvider {
   async getContributionInfo(): Promise<Partial<ContactContributionData>> {
     let paymentSource: PaymentSource | undefined;
     try {
-      paymentSource = this.contribution.mandateId
-        ? await manadateToSource(this.contribution.mandateId)
+      paymentSource = this.account.mandateId
+        ? await manadateToSource(this.account.mandateId)
         : undefined;
     } catch (err) {
       // 404s can happen on dev as we don't use real mandate IDs
@@ -171,9 +175,9 @@ export class StripeProvider extends PaymentProvider {
    * @param keepMandate  Whether to keep payment mandate for future use
    */
   async cancelContribution(keepMandate: boolean): Promise<void> {
-    if (this.contribution.mandateId && !keepMandate) {
-      await stripe.paymentMethods.detach(this.contribution.mandateId);
-      this.contribution.mandateId = null;
+    if (this.account.mandateId && !keepMandate) {
+      await stripe.paymentMethods.detach(this.account.mandateId);
+      this.account.mandateId = null;
     }
     if (this.contribution.subscriptionId) {
       await deleteSubscription(this.contribution.subscriptionId);
@@ -192,7 +196,7 @@ export class StripeProvider extends PaymentProvider {
   async updateContact(updates: Partial<Contact>): Promise<void> {
     if (
       (updates.email || updates.firstname || updates.lastname) &&
-      this.contribution.customerId
+      this.account.customerId
     ) {
       log.info('Update contact');
       const updateData = {
@@ -201,13 +205,13 @@ export class StripeProvider extends PaymentProvider {
           name: `${updates.firstname} ${updates.lastname}`,
         }),
       };
-      await stripe.customers.update(this.contribution.customerId, updateData);
+      await stripe.customers.update(this.account.customerId, updateData);
 
       // Some contact information is also stored on PaymentMethod.billing_details
       // Keep the name and email in sync
       log.info('Update billing details on payment methods');
       const paymentMethods = await stripe.customers.listPaymentMethods(
-        this.contribution.customerId
+        this.account.customerId
       );
       for (const paymentMethod of paymentMethods.data) {
         // Stripe rejects any update to PayPal payment methods
@@ -231,8 +235,8 @@ export class StripeProvider extends PaymentProvider {
    * cancelling any active subscriptions when the customer is deleted.
    */
   async permanentlyDeleteContact(): Promise<void> {
-    if (this.contribution.customerId) {
-      await stripe.customers.del(this.contribution.customerId);
+    if (this.account.customerId) {
+      await stripe.customers.del(this.account.customerId);
     }
   }
 
@@ -250,15 +254,15 @@ export class StripeProvider extends PaymentProvider {
     const paymentMethod = await stripe.paymentMethods.retrieve(flow.mandateId);
     const address = paymentMethod.billing_details.address;
 
-    this.contribution.customerId = await ensureCustomerAndAttachPayment(
+    this.account.customerId = await ensureCustomerAndAttachPayment(
       this.contact,
-      this.contribution.customerId,
+      this.account.customerId,
       flow.mandateId,
       flow.params.vatNumber
     );
 
-    log.info('Update customer details for ' + this.contribution.customerId);
-    await stripe.customers.update(this.contribution.customerId, {
+    log.info('Update customer details for ' + this.account.customerId);
+    await stripe.customers.update(this.account.customerId, {
       invoice_settings: {
         default_payment_method: flow.mandateId,
       },
@@ -274,12 +278,12 @@ export class StripeProvider extends PaymentProvider {
         : null,
     });
 
-    if (this.contribution.mandateId) {
-      log.info('Detach old payment method ' + this.contribution.mandateId);
-      await stripe.paymentMethods.detach(this.contribution.mandateId);
+    if (this.account.mandateId) {
+      log.info('Detach old payment method ' + this.account.mandateId);
+      await stripe.paymentMethods.detach(this.account.mandateId);
     }
 
-    this.contribution.mandateId = flow.mandateId;
+    this.account.mandateId = flow.mandateId;
 
     await this.save();
   }
@@ -298,9 +302,9 @@ export class StripeProvider extends PaymentProvider {
   ): Promise<void> {
     log.info('Create one-time payment of amount ' + flow.form.amount);
 
-    this.contribution.customerId = await ensureCustomerAndAttachPayment(
+    this.account.customerId = await ensureCustomerAndAttachPayment(
       this.contact,
-      this.contribution.customerId,
+      this.account.customerId,
       flow.mandateId,
       flow.params.vatNumber
     );
@@ -308,7 +312,7 @@ export class StripeProvider extends PaymentProvider {
 
     try {
       await chargeOneTimePayment(
-        this.contribution.customerId,
+        this.account.customerId,
         flow.mandateId,
         flow.form,
         flow.params.paymentMethod
@@ -366,12 +370,14 @@ export class StripeProvider extends PaymentProvider {
 
       log.info('Create subscription');
       const subscription = await createSubscription(
-        this.contribution.customerId!, // customerId is asserted in updateContribution
+        this.account.customerId!, // customerId is asserted in updateContribution
         form,
         this.method,
         // The membership an incomplete subscription granted was never paid
         // for, so its replacement charges straight away
-        isIncomplete ? undefined : calcRenewalDate(this.contact)
+        isIncomplete
+          ? undefined
+          : calcRenewalDate(this.contact, this.contribution)
       );
 
       // A declined first payment would leave an incomplete subscription that

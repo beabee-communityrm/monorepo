@@ -13,7 +13,7 @@
 -->
 <template>
   <div
-    v-if="source.method"
+    v-if="source.method !== PaymentMethod.Manual"
     role="group"
     :aria-label="`Payment method: ${description}`"
   >

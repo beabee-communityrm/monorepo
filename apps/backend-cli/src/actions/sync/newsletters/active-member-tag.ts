@@ -27,7 +27,7 @@ export const syncActiveMemberTag = async (
         type: 'member',
         dateExpires: Between(args.since, args.until),
       },
-      relations: { contact: { newsletter: true } },
+      relations: { contact: { newsletter: true, contribution: true } },
     });
 
     log.info(`📊 Got ${memberships.length} memberships`);

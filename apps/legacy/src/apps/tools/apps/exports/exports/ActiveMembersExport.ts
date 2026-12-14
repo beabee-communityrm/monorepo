@@ -1,5 +1,5 @@
 import { createQueryBuilder } from '@beabee/core/database';
-import { Contact, ContactContribution } from '@beabee/core/models';
+import { Contact } from '@beabee/core/models';
 
 import { Brackets, SelectQueryBuilder } from 'typeorm';
 
@@ -24,10 +24,12 @@ export default class ActiveMembersExport extends BaseExport<Contact> {
   }
 
   protected get query(): SelectQueryBuilder<Contact> {
-    return createQueryBuilder(Contact, 'm').orderBy({
-      firstname: 'ASC',
-      lastname: 'ASC',
-    });
+    return createQueryBuilder(Contact, 'm')
+      .innerJoinAndSelect('m.contribution', 'cc')
+      .orderBy({
+        firstname: 'ASC',
+        lastname: 'ASC',
+      });
   }
 
   protected getNewItemsQuery(): SelectQueryBuilder<Contact> {
@@ -43,9 +45,7 @@ export default class ActiveMembersExport extends BaseExport<Contact> {
       .setParameters({ now: new Date() });
 
     if (this.ex!.params?.hasActiveSubscription) {
-      query
-        .innerJoin(ContactContribution, 'cc', 'cc.contactId = m.id')
-        .andWhere('cc.subscriptionId IS NOT NULL');
+      query.andWhere('cc.subscriptionId IS NOT NULL');
     }
 
     return query;
@@ -59,10 +59,10 @@ export default class ActiveMembersExport extends BaseExport<Contact> {
       LastName: contact.lastname,
       ReferralCode: contact.referralCode,
       PollsCode: contact.pollsCode,
-      ContributionType: contact.contributionType,
-      ContributionMonthlyAmount: contact.contributionMonthlyAmount,
-      ContributionPeriod: contact.contributionPeriod,
-      ContributionDescription: contact.contributionDescription,
+      ContributionType: contact.contribution.type,
+      ContributionMonthlyAmount: contact.contribution.monthlyAmount,
+      ContributionPeriod: contact.contribution.period,
+      ContributionDescription: contact.contribution.description,
     }));
   }
 }

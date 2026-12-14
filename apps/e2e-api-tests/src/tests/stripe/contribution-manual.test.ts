@@ -1,20 +1,24 @@
 import {
+  ApiErrorCode,
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
+  PaymentMethod,
   PaymentStatus,
+  type StartManualContributionData,
 } from '@beabee/beabee-common';
 
 import { describe, expect, it } from 'vitest';
 
+import { query } from '#utils/db.ts';
 import { waitForEmailSubject } from '#utils/mail.ts';
 import {
   client,
   completeContribution,
   createClockContact,
+  createContributor,
   getContributionRow,
   startContribution,
-  useClockCustomer,
   waitForPayments,
 } from '#utils/stripe-contact.ts';
 import {
@@ -32,17 +36,15 @@ async function createManualContributor(daysLeft: number) {
   const contact = await createClockContact();
   const dateExpires = new Date(Date.now() + daysLeft * DAY * 1000);
 
-  await client.contact.contribution.forceUpdate(contact.contactId, {
-    type: ContributionType.Manual,
+  await client.contact.contribution.startManual(contact.contactId, {
     amount: 5,
     period: ContributionPeriod.Monthly,
+    payment: { method: PaymentMethod.Manual },
   });
   await client.contact.role.update(contact.contactId, 'member', {
     dateAdded: new Date(),
     dateExpires,
   });
-  // Setting a manual contribution replaces the customer with its reference
-  await useClockCustomer(contact.contactId, contact.customerId);
 
   return { ...contact, dateExpires };
 }
@@ -80,6 +82,13 @@ describe.skipIf(!hasStripeKey)(
         Math.abs(+contribution.membershipExpiryDate! - +dateExpires)
       ).toBeLessThan(1000);
       expect((await getContributionRow(contactId)).nextAmount).toBeNull();
+      // Only a manual contributor has a manual account
+      expect(
+        await query(
+          `SELECT 1 FROM contact_payment_account WHERE "contactId" = $1 AND provider = 'manual'`,
+          [contactId]
+        )
+      ).toEqual([]);
       await waitForEmailSubject(email, 'Your payment was updated');
 
       // Nothing is charged yet, Stripe only issues an empty invoice
@@ -114,6 +123,40 @@ describe.skipIf(!hasStripeKey)(
       ]);
       // The change to the new amount adds an empty invoice
       expect(payments.map((payment) => payment.amount).sort()).toEqual([0, 5]);
+    });
+
+    it('refuses a manual contribution while a subscription runs, and allows it after cancelling', async () => {
+      const { contactId } = await createContributor(
+        5,
+        ContributionPeriod.Monthly
+      );
+      const manual: StartManualContributionData = {
+        amount: 7,
+        period: ContributionPeriod.Monthly,
+        payment: { method: PaymentMethod.Manual, reference: 'REF-2' },
+      };
+
+      await expect(
+        client.contact.contribution.startManual(contactId, manual)
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION,
+      });
+
+      await client.contact.contribution.cancel(contactId);
+
+      expect(
+        await client.contact.contribution.startManual(contactId, manual)
+      ).toMatchObject({
+        type: ContributionType.Manual,
+        amount: 7,
+        paymentSource: { method: PaymentMethod.Manual, reference: 'REF-2' },
+      });
+      // Nothing of the cancelled contribution is left
+      expect(await getContributionRow(contactId)).toMatchObject({
+        provider: 'manual',
+        cancelledAt: null,
+        subscriptionId: null,
+      });
     });
   }
 );

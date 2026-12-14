@@ -1,6 +1,10 @@
-import { PaymentFlowResult, PaymentMethod } from '@beabee/beabee-common';
+import {
+  PaymentFlowParams,
+  PaymentFlowResult,
+  PaymentMethod,
+} from '@beabee/beabee-common';
 
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString, NotEquals } from 'class-validator';
 
 import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 
@@ -19,8 +23,9 @@ export class StartPaymentFlowDto {
   completeUrl!: string;
 
   @IsEnum(PaymentMethod)
+  @NotEquals(PaymentMethod.Manual)
   @IsOptional()
-  paymentMethod?: PaymentMethod;
+  paymentMethod?: PaymentFlowParams['paymentMethod'];
 }
 
 export class CompletePaymentFlowDto {

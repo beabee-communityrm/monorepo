@@ -1,6 +1,6 @@
 import type {
   ContactRoleData,
-  ForceUpdateContributionData,
+  StartManualContributionData,
   UpdateContactData,
 } from './index.js';
 
@@ -9,5 +9,5 @@ export interface CreateContactData extends UpdateContactData {
   firstname: string;
   lastname: string;
   roles?: ContactRoleData[];
-  contribution?: ForceUpdateContributionData;
+  contribution?: StartManualContributionData;
 }

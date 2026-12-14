@@ -41,7 +41,7 @@ import {
   GetContactRoleDto,
 } from '#api/dto/ContactRoleDto';
 import { GetContactTagDto } from '#api/dto/ContactTagDto';
-import { ForceUpdateContributionDto } from '#api/dto/ContributionDto';
+import { StartManualContributionDto } from '#api/dto/ContributionDto';
 import IsPassword from '#api/validators/IsPassword';
 
 const contactSortFields = [
@@ -209,8 +209,8 @@ export class UpdateContactDto extends BaseContactDto {
 export class CreateContactDto extends UpdateContactDto {
   @IsOptional()
   @ValidateNested()
-  @Type(() => ForceUpdateContributionDto)
-  contribution?: ForceUpdateContributionDto;
+  @Type(() => StartManualContributionDto)
+  contribution?: StartManualContributionDto;
 
   @IsOptional()
   @ValidateNested({ each: true })

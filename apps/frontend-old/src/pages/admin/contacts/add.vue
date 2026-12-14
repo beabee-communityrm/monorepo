@@ -59,6 +59,7 @@ import {
   type ContactRoleData,
   ContributionType,
   NewsletterStatus,
+  PaymentMethod,
   type RoleType,
 } from '@beabee/beabee-common';
 import {
@@ -127,23 +128,26 @@ async function handleDeleteRole(roleName: RoleType) {
 }
 
 async function saveContact() {
-  const contribution =
-    data.contribution.type === ContributionType.None
-      ? {
-          type: ContributionType.None as const,
-          amount: undefined,
-          period: undefined,
-        }
-      : data.contribution.type === ContributionType.Manual
-        ? { ...data.contribution, type: ContributionType.Manual as const }
-        : undefined;
+  const { type, amount, period, source, reference } = data.contribution;
 
   return await client.contact.create({
     email: data.email,
     firstname: data.firstname,
     lastname: data.lastname,
     roles: data.roles,
-    contribution,
+    ...(type === ContributionType.Manual &&
+      amount &&
+      period && {
+        contribution: {
+          amount,
+          period,
+          payment: {
+            method: PaymentMethod.Manual,
+            ...(source && { source }),
+            ...(reference && { reference }),
+          },
+        },
+      }),
     ...(data.subscribeToNewsletter && {
       newsletter: {
         status: NewsletterStatus.Subscribed,

@@ -14,8 +14,8 @@ meta:
       <template v-if="contributionData && contributionInfo">
         <AppApiForm
           v-if="
-            contributionInfo.type === ContributionType.Manual ||
-            contributionInfo.type === ContributionType.None
+            contributionInfo.type !== ContributionType.Automatic ||
+            contributionInfo.cancellationDate
           "
           :button-text="t('contribution.updateContribution')"
           :success-text="t('form.saved')"
@@ -61,6 +61,7 @@ import {
   ContributionType,
   type GetContactData,
   GetContactWith,
+  PaymentMethod,
 } from '@beabee/beabee-common';
 import {
   App2ColGrid,
@@ -101,7 +102,7 @@ onBeforeMount(async () => {
     type: contact.contribution.type,
     amount: contact.contribution.amount,
     period: contact.contribution.period,
-    ...(contact.paymentSource?.method === null
+    ...(contact.paymentSource?.method === PaymentMethod.Manual
       ? {
           source: contact.paymentSource.source,
           reference: contact.paymentSource.reference,
@@ -116,17 +117,18 @@ onBeforeMount(async () => {
 async function handleUpdateContribution() {
   if (!contributionData.value) return; // Can't submit without contribution laoded
 
-  if (contributionData.value.type === ContributionType.None) {
-    // Save empty values, not what is currently in the form
-    await client.contact.contribution.forceUpdate(props.contact.id, {
-      type: ContributionType.None,
-      amount: undefined,
-      period: undefined,
-    });
-  } else if (contributionData.value.type === ContributionType.Manual) {
-    await client.contact.contribution.forceUpdate(props.contact.id, {
-      ...contributionData.value,
-      type: ContributionType.Manual, // Why doesn't TS narrow this type?
+  const { type, amount, period, source, reference } = contributionData.value;
+  if (type === ContributionType.None) {
+    await client.contact.contribution.remove(props.contact.id);
+  } else if (type === ContributionType.Manual && amount && period) {
+    await client.contact.contribution.startManual(props.contact.id, {
+      amount,
+      period,
+      payment: {
+        method: PaymentMethod.Manual,
+        ...(source && { source }),
+        ...(reference && { reference }),
+      },
     });
   }
 }

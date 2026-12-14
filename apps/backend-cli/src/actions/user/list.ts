@@ -76,14 +76,14 @@ function printContact(contact: Contact): void {
     });
   }
 
-  console.log(`Contribution Type: ${contact.contributionType}`);
-  if (contact.contributionMonthlyAmount) {
+  console.log(`Contribution Type: ${contact.contribution.type}`);
+  if (contact.contribution.monthlyAmount) {
     console.log(
-      `Monthly Amount: €${contact.contributionMonthlyAmount.toFixed(2)}`
+      `Monthly Amount: €${contact.contribution.monthlyAmount.toFixed(2)}`
     );
   }
-  if (contact.contributionPeriod) {
-    console.log(`Contribution Period: ${contact.contributionPeriod}`);
+  if (contact.contribution.period) {
+    console.log(`Contribution Period: ${contact.contribution.period}`);
   }
 
   if (contact.profile) {

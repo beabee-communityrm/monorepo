@@ -13,7 +13,7 @@
   ```
 -->
 <template>
-  <component :is="icons[method]" />
+  <component :is="icons[method]" v-if="method !== PaymentMethod.Manual" />
 </template>
 
 <script lang="ts" setup>

@@ -1,7 +1,5 @@
 import {
   ContactContributionData,
-  ContributionPeriod,
-  ContributionType,
   PaymentSource,
   RoleType,
 } from '@beabee/beabee-common';
@@ -16,10 +14,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import config from '#config/config';
 import type { TaggableEntity } from '#type';
-import { getContributionDescription } from '#utils/contact';
-import { getActualAmount } from '#utils/payment';
 
 import { ContactTagAssignment } from './ContactTagAssignment.js';
 import { Password } from './Password.js';
@@ -56,15 +51,6 @@ export class Contact implements TaggableEntity<TagData> {
   /** Subject identifier of the linked account at the identity provider */
   @Column({ type: String, unique: true, nullable: true })
   idpSubject!: string | null;
-
-  @Column()
-  contributionType!: ContributionType;
-
-  @Column({ type: String, nullable: true })
-  contributionPeriod!: ContributionPeriod | null;
-
-  @Column({ type: 'real', nullable: true })
-  contributionMonthlyAmount!: number | null;
 
   @Column({ type: String, unique: true, nullable: true })
   referralCode!: string | null;
@@ -112,26 +98,6 @@ export class Contact implements TaggableEntity<TagData> {
     return this.firstname || this.lastname
       ? this.firstname + ' ' + this.lastname
       : '';
-  }
-
-  get contributionAmount(): number | null {
-    return this.contributionMonthlyAmount === null
-      ? null
-      : getActualAmount(
-          this.contributionMonthlyAmount,
-          this.contributionPeriod!
-        );
-  }
-
-  /**
-   * @deprecated Remove once legacy app no longer uses it
-   */
-  get contributionDescription(): string {
-    return getContributionDescription(
-      this.contributionType,
-      this.contributionMonthlyAmount,
-      this.contributionPeriod
-    );
   }
 
   get membership(): ContactRole | undefined {

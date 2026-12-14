@@ -1,6 +1,10 @@
-import { PaymentMethod } from '@beabee/beabee-common';
+import { ContributionPeriod, ContributionType } from '@beabee/beabee-common';
 
 import { Column, Entity, JoinColumn, OneToOne, PrimaryColumn } from 'typeorm';
+
+import { PaymentProviderName } from '#type/payment-provider-name';
+import { getContributionDescription } from '#utils/contact';
+import { getActualAmount } from '#utils/payment';
 
 import { type Contact } from './index.js';
 
@@ -12,14 +16,15 @@ export class ContactContribution {
   @JoinColumn()
   contact!: Contact;
 
+  /** The provider that collects the contribution, null without one */
   @Column({ type: String, nullable: true })
-  method!: PaymentMethod | null;
+  provider!: PaymentProviderName | null;
 
   @Column({ type: String, nullable: true })
-  customerId!: string | null;
+  period!: ContributionPeriod | null;
 
-  @Column({ type: String, nullable: true })
-  mandateId!: string | null;
+  @Column({ type: 'real', nullable: true })
+  monthlyAmount!: number | null;
 
   @Column({ type: String, nullable: true })
   subscriptionId!: string | null;
@@ -34,15 +39,31 @@ export class ContactContribution {
   @Column({ type: Date, nullable: true })
   cancelledAt!: Date | null;
 
-  static get empty(): Omit<ContactContribution, 'contact' | 'contactId'> {
-    return {
-      method: null,
-      customerId: null,
-      mandateId: null,
-      subscriptionId: null,
-      payFee: null,
-      nextAmount: null,
-      cancelledAt: null,
-    };
+  get type(): ContributionType {
+    switch (this.provider) {
+      case null:
+        return ContributionType.None;
+      case PaymentProviderName.Manual:
+        return ContributionType.Manual;
+      default:
+        return ContributionType.Automatic;
+    }
+  }
+
+  get amount(): number | null {
+    return this.monthlyAmount === null
+      ? null
+      : getActualAmount(this.monthlyAmount, this.period!);
+  }
+
+  /**
+   * @deprecated Remove once legacy app no longer uses it
+   */
+  get description(): string {
+    return getContributionDescription(
+      this.type,
+      this.monthlyAmount,
+      this.period
+    );
   }
 }

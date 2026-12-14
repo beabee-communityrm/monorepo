@@ -142,6 +142,7 @@ import { AddSignupFlowConfirmedAt1794578934541 } from './migrations/179457893454
 import { RenameActivityEventTypes1794824922619 } from './migrations/1794824922619-RenameActivityEventTypes.js';
 import { AddSignupFlowName1795015781454 } from './migrations/1795015781454-AddSignupFlowName.js';
 import { AddSignupFlowLoginOnConfirm1796035733857 } from './migrations/1796035733857-AddSignupFlowLoginOnConfirm.js';
+import { SplitPaymentAccounts1796042538775 } from './migrations/1796042538775-SplitPaymentAccounts.js';
 import { AddSignupFlowPasswordDefaults1796058095140 } from './migrations/1796058095140-AddSignupFlowPasswordDefaults.js';
 import { DropSignupFlowPassword1796059491965 } from './migrations/1796059491965-DropSignupFlowPassword.js';
 
@@ -289,6 +290,7 @@ export const migrations = [
   RenameActivityEventTypes1794824922619,
   AddSignupFlowName1795015781454,
   AddSignupFlowLoginOnConfirm1796035733857,
+  SplitPaymentAccounts1796042538775,
   AddSignupFlowPasswordDefaults1796058095140,
   DropSignupFlowPassword1796059491965,
 ];

@@ -12,7 +12,6 @@ import {
   gcFlowProvider,
   stripeFlowProvider,
 } from '#providers/payment-flow/index';
-import ContactsService from '#services/ContactsService';
 import PaymentService from '#services/PaymentService';
 import {
   CompletedPaymentFlow,
@@ -130,19 +129,16 @@ class PaymentFlowService {
   ): Promise<UpdateContributionResult | undefined> {
     const form = completedFlow.form;
 
-    const canChange = await PaymentService.canProcessPaymentFlow(contact, form);
+    const canChange = await PaymentService.canProcessPaymentFlow(
+      contact,
+      form,
+      completedFlow.params.paymentMethod
+    );
     if (!canChange) {
       throw new CantUpdateContributionError();
     }
 
-    const result = await PaymentService.processPaymentFlow(
-      contact,
-      completedFlow
-    );
-    if (result) {
-      await ContactsService.handleUpdateContributionResult(contact, result);
-    }
-    return result;
+    return await PaymentService.processPaymentFlow(contact, completedFlow);
   }
 
   /**

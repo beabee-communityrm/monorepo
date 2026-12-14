@@ -5,8 +5,8 @@ import gocardless, { convertStatus } from '@beabee/core/lib/gocardless';
 import { log as mainLogger } from '@beabee/core/logging';
 import { Payment } from '@beabee/core/models';
 import ContactRoleService from '@beabee/core/services/ContactRoleService';
-import ContactsService from '@beabee/core/services/ContactsService';
 import PaymentService from '@beabee/core/services/PaymentService';
+import { PaymentProviderName } from '@beabee/core/type';
 
 import type {
   Payment as GCPayment,
@@ -106,10 +106,10 @@ async function confirmPayment(payment: Payment): Promise<void> {
 
   const contribution = await PaymentService.getContribution(payment.contact);
   if (payment.amount === contribution.nextAmount?.chargeable) {
-    await ContactsService.updateContact(payment.contact, {
-      contributionMonthlyAmount: contribution.nextAmount?.monthly,
+    await PaymentService.updateContribution(payment.contact, contribution, {
+      monthlyAmount: contribution.nextAmount.monthly,
+      nextAmount: null,
     });
-    await PaymentService.updateData(payment.contact, { nextAmount: null });
   }
   // TODO: resubscribe to newsletter
 }
@@ -202,10 +202,7 @@ export async function cancelSubscription(
 
   const contact = await PaymentService.getContactBySubscription(subscriptionId);
   if (contact) {
-    await ContactsService.cancelContactContribution(
-      contact,
-      'cancelled-contribution'
-    );
+    await PaymentService.cancelContribution(contact, 'cancelled-contribution');
   } else {
     log.info('Unlink subscription ' + subscriptionId);
   }
@@ -213,6 +210,7 @@ export async function cancelSubscription(
 
 export async function cancelMandate(mandateId: string): Promise<void> {
   const contact = await PaymentService.getContactByAccount(
+    PaymentProviderName.GoCardless,
     'mandateId',
     mandateId
   );
@@ -222,7 +220,11 @@ export async function cancelMandate(mandateId: string): Promise<void> {
       mandateId,
     });
 
-    await PaymentService.updateData(contact, { mandateId: null });
+    await PaymentService.updateAccount(
+      contact,
+      PaymentProviderName.GoCardless,
+      { mandateId: null }
+    );
   } else {
     log.info('Unlinked mandate ' + mandateId);
   }
@@ -240,6 +242,7 @@ async function findOrCreatePayment(
   }
 
   const contact = await PaymentService.getContactByAccount(
+    PaymentProviderName.GoCardless,
     'mandateId',
     gcPayment.links!.mandate!
   );

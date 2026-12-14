@@ -87,7 +87,10 @@ meta:
             :value="contact.contribution.type"
           />
           <AppInfoListItem
-            v-if="contact.paymentSource?.method"
+            v-if="
+              contact.paymentSource &&
+              contact.paymentSource.method !== PaymentMethodValue.Manual
+            "
             :name="t('contribution.paymentMethod')"
           >
             <PaymentMethod :source="contact.paymentSource" />
@@ -323,6 +326,7 @@ import {
   type GetContactDataWith,
   GetContactWith,
   type GetPaymentAggregationData,
+  PaymentMethod as PaymentMethodValue,
   PaymentStatus,
   type RoleType,
 } from '@beabee/beabee-common';

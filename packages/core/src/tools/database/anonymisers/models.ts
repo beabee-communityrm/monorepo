@@ -23,6 +23,7 @@ import {
   Contact,
   ContactContribution,
   ContactNewsletter,
+  ContactPaymentAccount,
   ContactProfile,
   ContactRole,
   ContactTag,
@@ -370,9 +371,16 @@ export const contactContributionAnonymiser = createModelAnonymiser(
   ContactContribution,
   {
     contactId: () => uuidv4(),
+    subscriptionId: randomId(12, 'SB'),
+  }
+);
+
+export const contactPaymentAccountAnonymiser = createModelAnonymiser(
+  ContactPaymentAccount,
+  {
+    contactId: () => uuidv4(),
     customerId: randomId(12, 'CU'),
     mandateId: randomId(12, 'MD'),
-    subscriptionId: randomId(12, 'SB'),
   }
 );
 
