@@ -7,6 +7,12 @@ export const INTEGRATIONS: Record<string, Integration> = {
     set: { BEABEE_GOCARDLESS_SANDBOX: 'true' },
     paymentMethods: ['gc_direct-debit'],
   },
+  // Each stack's listener also receives the events of other stacks on the
+  // same Stripe account
+  stripe: {
+    profile: 'stripe',
+    paymentMethods: ['s_card', 's_sepa', 's_bacs', 's_paypal'],
+  },
   sendgrid: {
     // Test mode validates every email without delivering it
     set: {

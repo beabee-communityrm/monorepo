@@ -49,6 +49,10 @@ All environment files are excluded from version control (`.gitignore`) to preven
 `env.local` holds the settings all your checkouts share, such as your keys:
 
 ```bash
+# Settings for every stack
+BEABEE_DEFAULT_FRONTEND=new
+
+[stripe]
 BEABEE_STRIPE_PUBLICKEY=pk_test_...
 BEABEE_STRIPE_SECRETKEY=sk_test_...
 
@@ -70,41 +74,35 @@ Follow these exact steps to obtain the Stripe values and make the local webhook 
 
      ![Stripe API keys](./assets/stripe-keys.png)
 
-2. Set the keys in your `env.local` before starting the stack:
-
-   ```bash
-   BEABEE_STRIPE_PUBLICKEY=pk_test_...
-   BEABEE_STRIPE_SECRETKEY=sk_test_...
-   ```
-
-3. Get the Membership Product ID:
-   - Go to Product catalogue → open your “Membership” product → copy the Product ID (`prod_…`).
+2. Get the Membership Product ID:
+   - Go to Product catalogue → open your “Membership” product → copy the Product ID (`prod_…`). All your stacks share this product.
    - Screenshot for reference:
 
      ![Stripe product ID](./assets/stripe-membership.png)
 
-   - Set it as the value for the option `stripe-membership-product-id`
-
-4. Start Docker and retrieve the Webhook Signing Secret via Stripe CLI:
-   - Start the stack with the Stripe CLI, which uses your `BEABEE_STRIPE_SECRETKEY`:
+3. Get the webhook signing secret of the Stripe CLI. Stripe only accepts public URLs for webhook endpoints, so the stack's Stripe CLI forwards your account's test events instead. Its secret stays the same for your account:
 
    ```bash
-   docker compose --profile stripe up -d
+   docker run --rm stripe/stripe-cli listen --api-key sk_test_... --print-secret
    ```
 
-   - Read the webhook secret from the Stripe CLI logs:
+4. Put them in the `[stripe]` section of your `env.local`:
 
    ```bash
-   docker compose logs -f stripe_cli | grep -i "webhook signing secret"
+   [stripe]
+   BEABEE_STRIPE_PUBLICKEY=pk_test_...
+   BEABEE_STRIPE_SECRETKEY=sk_test_...
+   BEABEE_STRIPE_MEMBERSHIPPRODUCTID=prod_...
+   BEABEE_STRIPE_WEBHOOKSECRET=whsec_...
    ```
 
-   - Store it, together with the membership product, with the setup command. Stripe only accepts public URLs for webhook endpoints, so the secret of the local listener replaces creating one:
+5. Start the stack with Stripe:
 
    ```bash
-   docker compose run --rm api_app yarn backend-cli setup integrations stripe --webhook-secret whsec_... --danger
+   yarn dev-cli stack up --integrations stripe
    ```
 
-Once all four variables are set, restart the stack if needed.
+   This starts the Stripe CLI and stores the webhook secret and the membership product. If the webhook service answers Stripe events with 400 "No signatures found matching the expected signature for payload", the secret has changed: get it again with step 3.
 
 ## Environment File Details
 

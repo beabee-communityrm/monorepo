@@ -29,14 +29,12 @@ export async function stackUp({
   }
   await compose(stack, 'up', '--detach');
 
+  // Options set here reach the running services, which reload them
+  const backendCli = (...args: string[]) =>
+    compose(stack, 'run', '--rm', 'api_app', 'yarn', 'backend-cli', ...args);
+
   const adminEmail = `${stack.name}+admin@test.beabee.io`;
-  await compose(
-    stack,
-    'run',
-    '--rm',
-    'api_app',
-    'yarn',
-    'backend-cli',
+  await backendCli(
     'setup',
     'admin',
     '--firstname=Admin',
@@ -45,14 +43,21 @@ export async function stackUp({
     `--password=${ADMIN_PASSWORD}`,
     '--yes'
   );
+
+  if (integrations.includes('stripe')) {
+    const env = await readStackEnv(stack.root);
+    await backendCli(
+      'setup',
+      'integrations',
+      'stripe',
+      '--danger',
+      `--webhook-secret=${env?.BEABEE_STRIPE_WEBHOOKSECRET ?? ''}`,
+      `--membership-product-id=${env?.BEABEE_STRIPE_MEMBERSHIPPRODUCTID ?? ''}`
+    );
+  }
+
   // Sets the join form's payment methods to the enabled integrations' only
-  await compose(
-    stack,
-    'run',
-    '--rm',
-    'api_app',
-    'yarn',
-    'backend-cli',
+  await backendCli(
     'setup',
     'payment-methods',
     '--paymentMethods',
