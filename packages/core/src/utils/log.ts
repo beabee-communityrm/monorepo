@@ -60,3 +60,66 @@ export const axiosErrorFormat = winston.format((info) => {
   }
   return out;
 });
+
+const REDACTED_KEYS = new Set([
+  'password',
+  'firstname',
+  'lastname',
+  'fname',
+  'lname',
+  'telephone',
+  'deliveryaddress',
+  'recipients',
+]);
+
+const EMAIL_KEYS = new Set(['email', 'email_address']);
+
+/**
+ * Mask an email address for logging, keeping the first and last letter of the
+ * local part and the domain: jane.doe@gmail.com → j******e@gmail.com
+ *
+ * @param email The email address
+ * @returns The masked email address
+ */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return '[redacted]';
+  const local = email.slice(0, at);
+  const masked =
+    local.length <= 2
+      ? local[0] + '*'
+      : local[0] + '*'.repeat(local.length - 2) + local.slice(-1);
+  return masked + email.slice(at);
+}
+
+function redact(value: unknown, depth = 0): unknown {
+  if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
+  // Only plain objects, leave errors, dates and class instances alone. The
+  // depth limit guards against circular objects
+  if (typeof value !== 'object' || value?.constructor !== Object || depth > 10)
+    return value;
+
+  // Spread keeps the symbol keys winston reads the level from
+  const out: Record<string, unknown> = { ...value };
+  for (const [key, v] of Object.entries(out)) {
+    const lowerKey = key.toLowerCase();
+    out[key] = EMAIL_KEYS.has(lowerKey)
+      ? typeof v === 'string'
+        ? maskEmail(v)
+        : '[redacted]'
+      : REDACTED_KEYS.has(lowerKey)
+        ? '[redacted]'
+        : redact(v, depth + 1);
+  }
+  return out;
+}
+
+/**
+ * Winston format that masks the values of keys that hold credentials or
+ * personal details, at any depth of the log metadata. It can't see values
+ * interpolated into the message string: log ids there instead.
+ */
+export const redactFormat = winston.format(
+  // redact returns a copy of the same plain object, so it is still an entry
+  (info) => redact(info) as winston.Logform.TransformableInfo
+);
