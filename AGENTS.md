@@ -70,7 +70,7 @@ When user explicitly asks ("add error handling", "refactor", "add tests"), do it
 | `yarn test` | All test suites |
 | `yarn format` | Format all packages |
 | `yarn workspace @beabee/[pkg] run [script]` | Package-specific |
-| `yarn dev-cli stack up [--fresh]` | This checkout's stack at `http://<checkout>.localhost:<port>`: writes `.env` (from `.env.example` + `~/.config/beabee/env.local`, never edit `.env`), `docker compose up -d`, superadmin; prints URLs + login. Needs `yarn build` first. `stack down` keeps data, `stack destroy` removes it |
+| `yarn dev-cli stack up [--fresh] [--integrations a,b]` | This checkout's stack at `http://<checkout>.localhost:<port>`: writes `.env` (from `.env.example` + `~/.config/beabee/env.local`, integration settings only with `--integrations`, never edit `.env`), `docker compose up -d`, superadmin; prints URLs + login. Needs `yarn build` first. `stack down` keeps data, `stack destroy` removes it |
 | `yarn clear` | Clean build artifacts |
 | `yarn generate:index` | Generate index files |
 | `yarn publish:latest` | Publish packages to NPM (latest) |
