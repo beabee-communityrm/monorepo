@@ -104,9 +104,10 @@ export const calloutResponsesRouteQueries: RouteQueries = (to) => [
 ];
 
 /**
- * Sends a response to a CrowdNewsroom. Once it's in, drops the current user's
- * cached responses, both the CrowdNewsroom's and the home page's, so those
- * pages load them again rather than showing the old ones.
+ * Sends a response to a CrowdNewsroom. Once it's in, drops everything cached
+ * that it changes: the CrowdNewsroom's responses, and the CrowdNewsroom and
+ * response lists. Their pages then load them again rather than showing the
+ * old ones.
  *
  * @param callout The CrowdNewsroom being responded to
  */
@@ -121,7 +122,7 @@ export function useCreateCalloutResponse(
       const { id, slug } = toValue(callout);
       queryClient.removeQueries({ queryKey: ['callout', id, 'responses'] });
       queryClient.removeQueries({ queryKey: ['callout', slug, 'responses'] });
-      queryClient.removeQueries({ queryKey: ['callouts', 'responses', 'me'] });
+      queryClient.removeQueries({ queryKey: ['callouts'] });
     },
   });
 }
