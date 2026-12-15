@@ -60,7 +60,7 @@ A section only reaches `.env` when its integration is enabled; otherwise the sta
 
 `--env-local` reads the settings from another file, such as the test stacks' `packages/test-utils/env.local`.
 
-`--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data, `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations. `stack url` prints the stack's URL, or with `--vite` the `yarn dev` server's, for scripts that open it.
+`--fresh` removes the stack's data first. `stack down` stops the stack and keeps its data and containers, so no other stack takes its ports in the meantime; `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations. `stack url` prints the stack's URL, or with `--vite` the `yarn dev` server's, for scripts that open it.
 
 Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services start with their Compose profile: an integration enables its own, others need it at the top of `env.local`, e.g. `COMPOSE_PROFILES=keycloak`. A service keeps running after its integration is disabled, until `stack down`.
 

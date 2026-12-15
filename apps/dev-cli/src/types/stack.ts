@@ -18,6 +18,12 @@ export interface StackPorts {
   KEYCLOAK_PORT: number;
 }
 
+/** A container's `HostConfig.PortBindings`, as `docker inspect` prints it */
+export type DockerPortBindings = Record<
+  string,
+  { HostPort: string }[] | null
+> | null;
+
 export interface Stack extends StackLocation {
   ports: StackPorts;
 }
