@@ -22,9 +22,9 @@ import {
  * Implemented by specific providers (Stripe, GoCardless) to manage contributions.
  */
 export abstract class PaymentProvider {
-  protected readonly contribution: ContactContribution;
-  protected readonly account: ContactPaymentAccount;
-  protected readonly contact: Contact;
+  readonly contribution: ContactContribution;
+  readonly account: ContactPaymentAccount;
+  readonly contact: Contact;
   protected readonly method: PaymentMethod;
 
   /**
@@ -47,7 +47,7 @@ export abstract class PaymentProvider {
    * Updates the contribution and account data in the database. The account is
    * only updated, never created, so one removed in the meantime stays removed
    */
-  protected async save(): Promise<void> {
+  async save(): Promise<void> {
     await getRepository(ContactContribution).update(this.contact.id, {
       subscriptionId: this.contribution.subscriptionId,
       payFee: this.contribution.payFee,
