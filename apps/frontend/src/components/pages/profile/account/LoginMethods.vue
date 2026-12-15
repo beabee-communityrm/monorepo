@@ -150,10 +150,16 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import LoadError from '#components/LoadError.vue';
-import { authMethodsQuery } from '#components/pages/profile/account/use-account-data';
-import { useLazyQuery } from '#composables/useLazyQuery';
-import { queryClient } from '#lib/query';
+import type { LazyQuery } from '#type';
 import { client } from '#utils/api';
+
+/** Props for LoginMethods */
+export interface LoginMethodsProps {
+  /** The member's login methods */
+  query: LazyQuery<GetContactAuthMethodData[]>;
+}
+
+const props = defineProps<LoginMethodsProps>();
 
 const METHOD_ICONS: Record<ContactAuthMethodType, string> = {
   password: 'i-lucide-key-round',
@@ -178,11 +184,9 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
-const { data: methods, failed, retry } = useLazyQuery(authMethodsQuery);
+const { data: methods, failed, retry, refresh } = props.query;
 const methodToRemove = ref<GetContactAuthMethodData>();
 const removing = ref(false);
-
-const load = () => queryClient.refetchQueries(authMethodsQuery);
 
 async function remove(id: string, loginAgain = true) {
   removing.value = true;
@@ -193,7 +197,7 @@ async function remove(id: string, loginAgain = true) {
       variant: 'success',
       title: t('accountPage.selfService.methods.removed'),
     });
-    await load();
+    await refresh();
   } catch (err) {
     if (
       loginAgain &&

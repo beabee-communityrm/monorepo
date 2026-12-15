@@ -130,7 +130,12 @@
 </template>
 
 <script lang="ts" setup>
-import { toPhoneNumber } from '@beabee/beabee-common';
+import {
+  type ContentData,
+  type GetContactDataWith,
+  GetContactWith,
+  toPhoneNumber,
+} from '@beabee/beabee-common';
 import {
   AppFormSkeleton,
   AppSectionCard,
@@ -144,39 +149,47 @@ import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 
 import LoadError from '#components/LoadError.vue';
-import {
-  contactProfileQuery,
-  joinContentQuery,
-  joinSetupContentQuery,
-} from '#components/pages/profile/account/use-account-data';
 import { useApiSubmit } from '#composables/useApiSubmit';
-import { useLazyQuery } from '#composables/useLazyQuery';
-import { queryClient } from '#lib/query';
+import type { LazyQuery } from '#type';
 import { client } from '#utils/api';
+
+/** Props for AccountForm */
+export interface AccountFormProps {
+  /** The join setup content, for the delivery address opt-in */
+  setupContentQuery: LazyQuery<ContentData<'join/setup'>>;
+  /** The join content, for whether to show the VAT number */
+  joinContentQuery: LazyQuery<ContentData<'join'>>;
+  /** The member with their profile */
+  profileQuery: LazyQuery<GetContactDataWith<GetContactWith.Profile>>;
+}
+
+const props = defineProps<AccountFormProps>();
 
 const { t, locale } = useI18n();
 
-const setupContent = useLazyQuery(joinSetupContentQuery);
-const join = useLazyQuery(joinContentQuery);
-const contact = useLazyQuery(contactProfileQuery('me'));
-
-const accountContent = setupContent.data;
-const joinContent = join.data;
+const accountContent = props.setupContentQuery.data;
+const joinContent = props.joinContentQuery.data;
 
 /** Whether anything the form needs failed to load */
 const failed = computed(
-  () => setupContent.failed.value || join.failed.value || contact.failed.value
+  () =>
+    props.setupContentQuery.failed.value ||
+    props.joinContentQuery.failed.value ||
+    props.profileQuery.failed.value
 );
 
 /** Whether everything the form needs has loaded */
 const loaded = computed(
-  () => !!accountContent.value && !!joinContent.value && !!contact.data.value
+  () =>
+    !!accountContent.value &&
+    !!joinContent.value &&
+    !!props.profileQuery.data.value
 );
 
 /** Loads what failed again; rejects if it still fails */
 const retry = () =>
   Promise.all(
-    [setupContent, join, contact]
+    [props.setupContentQuery, props.joinContentQuery, props.profileQuery]
       .filter((q) => q.failed.value)
       .map((q) => q.retry())
   );
@@ -206,7 +219,7 @@ const savedData = reactive({ ...data });
 let filled = false;
 
 watch(
-  contact.data,
+  props.profileQuery.data,
   (loadedContact) => {
     if (!loadedContact || filled) return;
     filled = true;
@@ -321,7 +334,7 @@ const { submit: handleSave } = useApiSubmit(
       },
     });
     Object.assign(savedData, data);
-    queryClient.invalidateQueries(contactProfileQuery('me'));
+    props.profileQuery.refresh();
   },
   { successMessage: () => t('form.saved') }
 );

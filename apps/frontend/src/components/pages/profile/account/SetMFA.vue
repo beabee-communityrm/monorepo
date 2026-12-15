@@ -1,11 +1,12 @@
 <!--
   # SetMFA
-  This component is used to set up MFA for a contact, via a two-step
+  This component is used to set up MFA for the member, via a two-step
   enable-MFA modal (scan QR code, then verify the code) and a separate
   disable-MFA modal.
 
   ## Props
-  - `contactId` (string): The id of the contact to set up MFA for.
+  - `profileQuery` (LazyQuery): The member with their profile.
+  - `mfaQuery` (LazyQuery): The member's multi-factor authentication.
 
   ## Possible improvements
   - Add support for other MFA types (e.g. SMS)
@@ -207,7 +208,13 @@
 </template>
 
 <script lang="ts" setup>
-import { CONTACT_MFA_TYPE, LOGIN_CODES } from '@beabee/beabee-common';
+import {
+  CONTACT_MFA_TYPE,
+  type GetContactDataWith,
+  type GetContactMfaData,
+  GetContactWith,
+  LOGIN_CODES,
+} from '@beabee/beabee-common';
 import { UnauthorizedError } from '@beabee/client';
 import {
   AppCodeInput,
@@ -225,13 +232,8 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import LoadError from '#components/LoadError.vue';
-import {
-  contactMfaQuery,
-  contactProfileQuery,
-} from '#components/pages/profile/account/use-account-data';
-import { useLazyQuery } from '#composables/useLazyQuery';
-import { queryClient } from '#lib/query';
 import { generalContent } from '#store/index';
+import type { LazyQuery } from '#type';
 import type { SetMfaTotpIdentity } from '#type/set-mfa-totp-identity';
 import { client } from '#utils/api';
 
@@ -278,9 +280,15 @@ const enabling = ref(false);
 /** Shown when the server rejects the entered enable token */
 const enableError = ref(false);
 
-const props = defineProps<{
-  contactId: string;
-}>();
+/** Props for SetMFA */
+export interface SetMFAProps {
+  /** The member with their profile, for the authenticator app's label */
+  profileQuery: LazyQuery<GetContactDataWith<GetContactWith.Profile>>;
+  /** The member's multi-factor authentication, or null without it */
+  mfaQuery: LazyQuery<GetContactMfaData | null>;
+}
+
+const props = defineProps<SetMFAProps>();
 
 /** Authenticator app url to scan (otpauth://totp/...) */
 const totpUrl = ref<string | undefined>(undefined);
@@ -345,7 +353,7 @@ const onDisableModalAfterLeave = () => {
  */
 const enableMfa = async () => {
   try {
-    await client.contact.mfa.create(props.contactId, {
+    await client.contact.mfa.create('me', {
       secret: totpSecret.value.base32,
       token: enableToken.value.join(''),
       type: CONTACT_MFA_TYPE.TOTP,
@@ -363,7 +371,7 @@ const enableMfa = async () => {
  */
 const disableMfa = async () => {
   try {
-    await client.contact.mfa.delete(props.contactId, {
+    await client.contact.mfa.delete('me', {
       type: CONTACT_MFA_TYPE.TOTP,
       token: disableToken.value.join(''),
     });
@@ -372,7 +380,7 @@ const disableMfa = async () => {
     return false;
   }
   isEnabled.value = false;
-  queryClient.invalidateQueries(contactMfaQuery(props.contactId));
+  props.mfaQuery.refresh();
   return true;
 };
 
@@ -384,7 +392,7 @@ const enableMfaAndNotify = async () => {
   }
 
   isEnabled.value = true;
-  queryClient.invalidateQueries(contactMfaQuery(props.contactId));
+  props.mfaQuery.refresh();
   closeEnableModal();
   addNotification({
     title: t('accountPage.mfa.enabledNotification'),
@@ -511,26 +519,29 @@ const onTotpIdentityChanged = (newValue: SetMfaTotpIdentity) => {
   totpUrl.value = totp.toString();
 };
 
-const contact = useLazyQuery(() => contactProfileQuery(props.contactId));
-const contactMfa = useLazyQuery(() => contactMfaQuery(props.contactId));
-
 /** Whether the contact or their MFA failed to load */
-const failed = computed(() => contact.failed.value || contactMfa.failed.value);
+const failed = computed(
+  () => props.profileQuery.failed.value || props.mfaQuery.failed.value
+);
 
 /** Whether both have loaded */
 const loaded = computed(
-  () => contact.data.value !== undefined && contactMfa.data.value !== undefined
+  () =>
+    props.profileQuery.data.value !== undefined &&
+    props.mfaQuery.data.value !== undefined
 );
 
 /** Loads what failed again; rejects if it still fails */
 const retry = () =>
   Promise.all(
-    [contact, contactMfa].filter((q) => q.failed.value).map((q) => q.retry())
+    [props.profileQuery, props.mfaQuery]
+      .filter((q) => q.failed.value)
+      .map((q) => q.retry())
   );
 
 /** Set the TOTP identity from the contact */
 watch(
-  contact.data,
+  props.profileQuery.data,
   (data) => {
     if (!data) return;
     totpIdentity.value.issuer =
@@ -542,7 +553,7 @@ watch(
 
 /** Whether MFA is on, from the loaded MFA */
 watch(
-  contactMfa.data,
+  props.mfaQuery.data,
   (data) => {
     if (data !== undefined) {
       isEnabled.value = data?.type === CONTACT_MFA_TYPE.TOTP;

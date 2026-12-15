@@ -12,4 +12,6 @@ export interface LazyQuery<TData> {
   error: Readonly<Ref<Error | null>>;
   /** Loads the data again; rejects if it still fails */
   retry: () => Promise<void>;
+  /** Loads the data again in the background. A failure keeps what's shown. */
+  refresh: () => Promise<void>;
 }

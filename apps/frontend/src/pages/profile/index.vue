@@ -48,6 +48,7 @@ import { queryOptions } from '@tanstack/vue-query';
 
 import { defineRouteQueries } from '#lib/define-route-queries';
 import { openCalloutsQuery } from '#shared-queries/callouts';
+import { newsletterGroupsQuery } from '#shared-queries/contact';
 import { generalContent } from '#store';
 import type { HomeContributionData } from '#type';
 import { client, fetchMyResponses } from '#utils/api';
@@ -55,12 +56,6 @@ import { client, fetchMyResponses } from '#utils/api';
 const latestResponsesQuery = queryOptions({
   queryKey: ['callouts', 'responses', 'me', 'latest'],
   queryFn: () => fetchMyResponses(3),
-});
-
-/** The newsletter groups the member can join or leave */
-const newsletterGroupsQuery = queryOptions({
-  queryKey: ['contact', 'me', 'newsletter-groups'],
-  queryFn: () => client.contact.newsletter.getGroups('me'),
 });
 
 const fetchLastPayment = async () => {

@@ -71,11 +71,16 @@ export function useLazyQuery<
     if (result.isError) throw result.error;
   }
 
+  async function refresh() {
+    await query.refetch();
+  }
+
   return {
     data,
     skeleton,
     failed,
     error: computed(() => error.value),
     retry,
+    refresh,
   };
 }

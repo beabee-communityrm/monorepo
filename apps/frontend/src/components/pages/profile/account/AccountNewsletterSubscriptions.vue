@@ -51,16 +51,24 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import LoadError from '#components/LoadError.vue';
-import { newsletterGroupsQuery } from '#components/pages/profile/account/use-account-data';
 import { useApiSubmit } from '#composables/useApiSubmit';
-import { useLazyQuery } from '#composables/useLazyQuery';
 import { queryClient } from '#lib/query';
+import { newsletterGroupsQuery } from '#shared-queries/contact';
+import type { LazyQuery } from '#type';
 import { client } from '#utils/api';
+
+/** Props for AccountNewsletterSubscriptions */
+export interface AccountNewsletterSubscriptionsProps {
+  /** The newsletter groups the member is subscribed to */
+  query: LazyQuery<BaseNewsletterGroupData[]>;
+}
+
+const props = defineProps<AccountNewsletterSubscriptionsProps>();
 
 const { t } = useI18n();
 
 const removingId = ref<string | null>(null);
-const { data: groups, failed, retry } = useLazyQuery(newsletterGroupsQuery);
+const { data: groups, failed, retry } = props.query;
 
 async function handleUnsubscribe(group: BaseNewsletterGroupData) {
   removingId.value = group.id;
