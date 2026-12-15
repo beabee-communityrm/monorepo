@@ -98,7 +98,7 @@ For all TypeScript, JavaScript, and Vue files:
 - Document in code (not separate docs) | Reference existing docs, don't rewrite
 - Local-run docs: verify the README steps from an empty state and fix/extend those; new pages, scripts or feature recipes only when asked
 - English for comments/docs/code
-- Common, understandable naming
+- Common, understandable naming | variables say what they hold (`completedFlow`, not `completed`): no generic one-word names (`next`, `current`), unless the word is a known term in its context (`next` in a middleware)
 - Use latest source versions (don't overwrite manual changes)
 - Exported functions declare their return type explicitly | named types follow the types rule above
 - NEVER use `as any` | `as <T>` casts = warning sign of wrong types: double-check necessity, justify with comment
