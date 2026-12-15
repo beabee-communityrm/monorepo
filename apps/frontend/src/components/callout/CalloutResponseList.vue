@@ -82,25 +82,7 @@
         </div>
       </template>
 
-      <LoadError
-        v-if="!responses && failed && retry"
-        :retry="retryAndFocus"
-        keypath="callout.loadResponseError"
-        class="p-4 sm:p-6"
-      />
-
-      <div v-else-if="skeleton" class="divide-y divide-muted/50">
-        <div
-          v-for="n in 3"
-          :key="n"
-          class="flex flex-col gap-1 px-4 py-4 sm:px-6"
-        >
-          <USkeleton class="h-5 w-1/3" />
-          <USkeleton class="h-5 w-1/2" />
-        </div>
-      </div>
-
-      <dl v-else-if="responses" class="divide-y divide-muted/50">
+      <dl v-if="responses" class="divide-y divide-muted/50">
         <div
           v-for="row in rows"
           :key="row.key"
@@ -146,6 +128,24 @@
           </dd>
         </div>
       </dl>
+
+      <LoadError
+        v-else-if="failed && retry"
+        :retry="retryAndFocus"
+        keypath="callout.loadResponseError"
+        class="p-4 sm:p-6"
+      />
+
+      <div v-else class="divide-y divide-muted/50">
+        <div
+          v-for="n in 3"
+          :key="n"
+          class="flex flex-col gap-1 px-4 py-4 sm:px-6"
+        >
+          <USkeleton class="h-5 w-1/3" />
+          <USkeleton class="h-5 w-1/2" />
+        </div>
+      </div>
     </UCard>
   </div>
 </template>
@@ -184,8 +184,6 @@ export interface CalloutResponseListProps {
   editTo?: RouteLocationRaw;
   /** Leaves out the submission date */
   hideDate?: boolean;
-  /** Shows skeleton rows while the responses load */
-  skeleton?: boolean;
   /** Whether the responses failed to load */
   failed?: boolean;
   /** Loads the responses again; rejects if they still can't be loaded */

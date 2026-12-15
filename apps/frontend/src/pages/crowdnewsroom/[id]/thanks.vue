@@ -22,7 +22,6 @@ meta:
       hide-date
       :add-to="respondAction === 'add' ? respondTo : undefined"
       :edit-to="respondAction === 'edit' ? respondTo : undefined"
-      :skeleton="responsesSkeleton"
       :failed="responsesFailed"
       :retry="retryResponses"
     />
