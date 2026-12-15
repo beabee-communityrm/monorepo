@@ -14,6 +14,19 @@ export interface PaymentFlowParamsV2Manual {
   reference?: string;
 }
 
+/** The member has set the payment up in the browser with Stripe */
+export interface PaymentFlowParamsV2Stripe {
+  method:
+    | PaymentMethod.StripeCard
+    | PaymentMethod.StripeSEPA
+    | PaymentMethod.StripePayPal;
+  /** The ID of the confirmation token Stripe created for the payment */
+  token: string;
+  vatNumber?: string;
+}
+
 /** How a contribution or a payment is paid, as a request names it */
 export type PaymentFlowParamsV2 =
-  PaymentFlowParamsV2GoCardless | PaymentFlowParamsV2Manual;
+  | PaymentFlowParamsV2GoCardless
+  | PaymentFlowParamsV2Manual
+  | PaymentFlowParamsV2Stripe;

@@ -82,7 +82,7 @@ export class GCFlowProviderV2 extends PaymentFlowProviderV2 {
     }
 
     const { contribution, account } = this.provider;
-    log.info('Update payment source for ' + account.contactId);
+    log.info('Update payment source for ' + this.contact.id);
 
     const hadSubscription = !!contribution.subscriptionId;
     const mandateId = account.mandateId;

@@ -1,6 +1,8 @@
 import { PaymentFlowParamsV2 } from '@beabee/beabee-common';
 
-import { PaymentFlow } from '#models/index';
+import { randomUUID } from 'node:crypto';
+
+import { Contact, PaymentFlow } from '#models/index';
 import {
   CompletedPaymentFlowV2,
   PaymentFlowForm,
@@ -19,13 +21,41 @@ export abstract class PaymentFlowProviderV2 {
   /** Whether only an admin may start a payment flow with this provider */
   static readonly needsAdmin: boolean = false;
 
-  /** @param provider The contact's payment provider */
-  constructor(protected readonly provider: PaymentProvider) {}
+  /**
+   * @param contact The contact
+   * @param provider The contact's payment provider
+   */
+  constructor(
+    protected readonly contact: Contact,
+    protected readonly provider: PaymentProvider
+  ) {}
 
   /**
-   * Set up a payment flow, without changing anything the contact has. A
+   * Check that a payment flow can be started as its params say. Nothing is
+   * stored for a flow before it has passed
+   * @param form - What the payment is for
+   * @param params - How it is paid
+   */
+  async checkPaymentFlow(
+    form: PaymentFlowForm,
+    params: PaymentFlowParamsV2
+  ): Promise<void> {}
+
+  /**
+   * Get the ID of the flow that params start. Params that may start one
+   * flow only always give the same ID, so a second flow can't be stored
+   * @param params - How the payment is paid
+   * @returns The ID, in the form of a UUID
+   */
+  getPaymentFlowId(params: PaymentFlowParamsV2): string {
+    return randomUUID();
+  }
+
+  /**
+   * Set up a payment flow, without changing what the contact pays with. A
    * provider that sends the member away answers with the redirect, any other
-   * with what the flow runs on
+   * with what the flow runs on. A payment that is declined throws and leaves
+   * nothing behind but the contact's customer at the provider
    * @param form - What the payment is for
    * @param params - How it is paid
    * @param flowId - The ID a flow is recognised by when the member returns
@@ -69,4 +99,13 @@ export abstract class PaymentFlowProviderV2 {
   async discardPaymentFlow(
     completedFlow: CompletedPaymentFlowV2
   ): Promise<void> {}
+
+  /**
+   * Cancel a contribution that still waits for the authentication it was
+   * started with, if the provider doesn't expire it itself
+   * @returns Whether the contribution was cancelled
+   */
+  async cancelAbandonedContribution(): Promise<boolean> {
+    return false;
+  }
 }

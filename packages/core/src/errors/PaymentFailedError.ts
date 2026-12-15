@@ -2,6 +2,9 @@ import { ApiErrorCode, PaymentFailedErrorData } from '@beabee/beabee-common';
 
 import { BadRequestError } from 'routing-controllers';
 
+/** The subCode of a payment whose confirmation token has started one before */
+export const TOKEN_USED_SUBCODE = 'confirmation_token_used';
+
 export class PaymentFailedError
   extends BadRequestError
   implements PaymentFailedErrorData

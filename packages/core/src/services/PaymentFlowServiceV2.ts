@@ -1,17 +1,27 @@
-import { PaymentFlowParamsV2, PaymentMethod } from '@beabee/beabee-common';
+import {
+  PaymentFlowParams,
+  PaymentFlowParamsV2,
+  PaymentMethod,
+} from '@beabee/beabee-common';
 
-import { randomUUID } from 'node:crypto';
+import { LessThan } from 'typeorm';
 
 import { getRepository } from '#database';
-import { CantUpdateContributionError, NotFoundError } from '#errors/index';
+import {
+  CantUpdateContributionError,
+  NotFoundError,
+  PaymentFailedError,
+  TOKEN_USED_SUBCODE,
+} from '#errors/index';
 import { log as mainLogger } from '#logging';
 import { Contact, ContactPaymentAccount, PaymentFlow } from '#models/index';
 import {
   GCFlowProviderV2,
   ManualFlowProviderV2,
   PaymentFlowProviderV2,
+  StripeFlowProviderV2,
 } from '#providers/payment-flow/index';
-import { PaymentProvider } from '#providers/payment/index';
+import EmailService from '#services/EmailService';
 import PaymentService from '#services/PaymentService';
 import {
   CompletedPaymentFlowV2,
@@ -20,6 +30,7 @@ import {
   UpdateContributionResult,
 } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
+import { isDuplicateIndex } from '#utils/db';
 import { getPaymentProviderName, isPaymentFlowParamsV2 } from '#utils/payment';
 
 const log = mainLogger.child({ app: 'payment-flow-service-v2' });
@@ -27,6 +38,7 @@ const log = mainLogger.child({ app: 'payment-flow-service-v2' });
 const PaymentFlowProvidersV2 = {
   [PaymentProviderName.GoCardless]: GCFlowProviderV2,
   [PaymentProviderName.Manual]: ManualFlowProviderV2,
+  [PaymentProviderName.Stripe]: StripeFlowProviderV2,
 };
 
 /**
@@ -39,13 +51,18 @@ class PaymentFlowServiceV2 {
    * @param method The payment method the request names
    */
   needsAdmin(method: PaymentMethod | undefined): boolean {
-    return !!method && !!this.flowProviderClass(method)?.needsAdmin;
+    return (
+      !!method &&
+      PaymentFlowProvidersV2[getPaymentProviderName(method)].needsAdmin
+    );
   }
 
   /**
    * Start a payment flow for a contact. A provider that sends the member
-   * away first has the flow completed when they return, any other flow is
-   * carried out straight away
+   * away first has the flow completed when they return, and a payment method
+   * that waits for the member's authentication replaces nothing until
+   * completeAuthenticatedPaymentFlow hears of it. Any other flow is carried
+   * out straight away
    *
    * @param contact The contact
    * @param form What the payment is for
@@ -70,26 +87,69 @@ class PaymentFlowServiceV2 {
       throw new CantUpdateContributionError();
     }
 
-    const flowId = randomUUID();
     const flowProvider = await this.getFlowProvider(contact, params.method);
+    await flowProvider.checkPaymentFlow(form, params);
+
+    // The flow is stored before it is set up, and taken, as this request
+    // carries it out. Params that may start one flow only give the same ID
+    // again, so a second flow with them ends here
+    const flowRepository =
+      getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow);
+    const flowId = flowProvider.getPaymentFlowId(params);
+    try {
+      await flowRepository.insert({
+        id: flowId,
+        paymentFlowId: '',
+        form,
+        params,
+        processing: true,
+      });
+    } catch (err) {
+      throw isDuplicateIndex(err, 'id')
+        ? new PaymentFailedError(TOKEN_USED_SUBCODE)
+        : err;
+    }
+
     const flowSetup = await flowProvider.setupPaymentFlow(form, params, flowId);
 
     if (flowSetup.status === 'redirect') {
-      await getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow).save({
-        id: flowId,
+      // The flow is let go, for completePaymentFlow to take
+      await flowRepository.update(flowId, {
         paymentFlowId: flowSetup.id,
-        form,
-        params,
+        processing: false,
       });
       return { status: 'redirect', redirectUrl: flowSetup.redirectUrl };
+    }
+
+    // A new payment method that waits for the member replaces nothing yet.
+    // The flow is let go, for completeAuthenticatedPaymentFlow to take
+    if (flowSetup.clientSecret && !flowSetup.subscription) {
+      await flowRepository.update(flowId, { processing: false });
+      return {
+        status: 'requires-action',
+        clientSecret: flowSetup.clientSecret,
+      };
     }
 
     const result = await this.processPaymentFlow(
       contact,
       form,
       params.method,
+      flowProvider,
       flowSetup
     );
+
+    if (flowSetup.clientSecret && flowSetup.subscription) {
+      // cancelAbandonedContributions finds the flow by the subscription it
+      // started, which waits for the member
+      await flowRepository.update(flowId, {
+        paymentFlowId: flowSetup.subscription.id,
+      });
+      return {
+        status: 'requires-action',
+        clientSecret: flowSetup.clientSecret,
+      };
+    }
     return { status: 'done', ...(result && { result }) };
   }
 
@@ -107,7 +167,9 @@ class PaymentFlowServiceV2 {
   ): Promise<PaymentFlowResultV2> {
     const flowRepository =
       getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow);
-    const flow = await flowRepository.findOneBy({ paymentFlowId });
+    // A flow that didn't send the member away has no ID to return with
+    const flow =
+      !!paymentFlowId && (await flowRepository.findOneBy({ paymentFlowId }));
     // The table also holds the flows of PaymentFlowService
     if (!flow || !isPaymentFlowParamsV2(flow.params)) {
       throw new NotFoundError();
@@ -133,25 +195,13 @@ class PaymentFlowServiceV2 {
     const flowProvider = await this.getFlowProvider(contact, params.method);
     const completedFlow = await flowProvider.completePaymentFlow(flow);
 
-    try {
-      if (
-        !(await PaymentService.canProcessPaymentFlow(
-          contact,
-          form,
-          params.method
-        ))
-      ) {
-        throw new CantUpdateContributionError();
-      }
-
-      const result = await this.processPaymentFlow(
+    if (
+      !(await PaymentService.canProcessPaymentFlow(
         contact,
         form,
-        params.method,
-        completedFlow
-      );
-      return { status: 'done', ...(result && { result }) };
-    } catch (err) {
+        params.method
+      ))
+    ) {
       await this.discardUnusedPaymentFlow(
         contact,
         form,
@@ -159,7 +209,132 @@ class PaymentFlowServiceV2 {
         flowProvider,
         completedFlow
       );
-      throw err;
+      throw new CantUpdateContributionError();
+    }
+
+    const result = await this.processPaymentFlow(
+      contact,
+      form,
+      params.method,
+      flowProvider,
+      completedFlow
+    );
+    return { status: 'done', ...(result && { result }) };
+  }
+
+  /**
+   * Carry out a payment flow whose new payment method the member
+   * authenticated after the request that started it was answered. It is
+   * carried out as that request would have done, once: the first call takes
+   * the flow. A contribution that a subscription no longer pays for keeps its
+   * amount and only gets the payment method
+   *
+   * @param contact The contact
+   * @param flowId The ID of the payment flow
+   * @param completedFlow The customer and the payment method the provider has
+   * set up
+   * @returns Whether the flow is a V2 flow. If not, nothing was done
+   */
+  async completeAuthenticatedPaymentFlow(
+    contact: Contact,
+    flowId: string,
+    completedFlow: CompletedPaymentFlowV2
+  ): Promise<boolean> {
+    const flowRepository =
+      getRepository<PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>>(
+        PaymentFlow
+      );
+    const flow = await flowRepository.findOneBy({ id: flowId });
+    if (!flow || !isPaymentFlowParamsV2(flow.params)) {
+      return false;
+    }
+    const { method } = flow.params;
+
+    // The request that started the flow holds it unless it left the payment
+    // method waiting, so a flow it carried out is not carried out again
+    const lock = await flowRepository.update(
+      { id: flow.id, processing: false },
+      { processing: true }
+    );
+    if (lock.affected === 0) {
+      return true;
+    }
+
+    log.info('Complete authenticated payment flow for contact ' + contact.id, {
+      form: flow.form,
+    });
+
+    // The contribution can have changed while the member was away
+    let form = flow.form;
+    if (
+      form.action === 'start-contribution' &&
+      !(
+        PaymentService.isCollecting(
+          contact,
+          await PaymentService.getContribution(contact)
+        ) && (await PaymentService.canProcessPaymentFlow(contact, form, method))
+      )
+    ) {
+      log.info(
+        `No subscription pays for contact ${contact.id} any more, dropping the change to their contribution`,
+        { form }
+      );
+      form = { action: 'update-payment-method' };
+    }
+
+    const flowProvider = await this.getFlowProvider(contact, method);
+    if (
+      !(await this.canReplacePaymentMethod(contact, form, method)) ||
+      !(await PaymentService.canProcessPaymentFlow(contact, form, method))
+    ) {
+      log.info(
+        `Contact ${contact.id} can no longer replace their payment method, discarding the new one`
+      );
+      await flowProvider.discardPaymentFlow(completedFlow);
+      return true;
+    }
+
+    await this.processPaymentFlow(
+      contact,
+      form,
+      method,
+      flowProvider,
+      completedFlow
+    );
+    return true;
+  }
+
+  /**
+   * Cancel the contributions whose start a member never authenticated and
+   * that their provider doesn't expire itself, and tell the contacts. The
+   * membership a contact already had is left as it is
+   *
+   * @param before When a start must have been made to count as abandoned
+   */
+  async cancelAbandonedContributions(before: Date): Promise<void> {
+    const flows = await getRepository<
+      PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>
+    >(PaymentFlow).findBy({ date: LessThan(before) });
+
+    for (const flow of flows) {
+      // Only a flow that waits for authentication points at a subscription
+      if (!isPaymentFlowParamsV2(flow.params) || !flow.paymentFlowId) continue;
+      const contact = await PaymentService.getContactBySubscription(
+        flow.paymentFlowId
+      );
+      if (!contact) continue;
+
+      const flowProvider = await this.getFlowProvider(
+        contact,
+        flow.params.method
+      );
+      if (await flowProvider.cancelAbandonedContribution()) {
+        log.info('Cancelled abandoned contribution for contact ' + contact.id);
+        await EmailService.sendTemplateToContact(
+          'contribution-didnt-start',
+          contact
+        );
+      }
     }
   }
 
@@ -181,62 +356,58 @@ class PaymentFlowServiceV2 {
     );
   }
 
-  /** The flow provider of a payment method, if its provider has one */
-  private flowProviderClass(method: PaymentMethod) {
-    const providerName = getPaymentProviderName(method);
-    return providerName in PaymentFlowProvidersV2
-      ? PaymentFlowProvidersV2[
-          providerName as keyof typeof PaymentFlowProvidersV2
-        ]
-      : undefined;
-  }
-
-  /**
-   * Get the flow provider of a payment method for a contact's provider
-   * @param method The payment method
-   * @param provider The contact's payment provider
-   */
-  private flowProvider(
-    method: PaymentMethod,
-    provider: PaymentProvider
-  ): PaymentFlowProviderV2 {
-    const FlowProvider = this.flowProviderClass(method);
-    if (!FlowProvider) {
-      throw new Error(`${method} has no payment flow provider`);
-    }
-    return new FlowProvider(provider);
-  }
-
   private async getFlowProvider(
     contact: Contact,
     method: PaymentMethod
   ): Promise<PaymentFlowProviderV2> {
-    return this.flowProvider(
-      method,
-      await PaymentService.getProvider(contact, getPaymentProviderName(method))
+    const providerName = getPaymentProviderName(method);
+    return new PaymentFlowProvidersV2[providerName](
+      contact,
+      await PaymentService.getProvider(contact, providerName)
     );
   }
 
   /**
    * Have the contact's provider carry out a payment flow, once what the
-   * contact had before is released
+   * contact had before is released. What was set up for the flow is removed
+   * again if that fails
+   *
+   * @param contact The contact
+   * @param form What the payment is for
+   * @param method The payment method it is paid with
+   * @param flowProvider The provider the flow was set up with
+   * @param completedFlow What the flow runs on
+   * @returns The contribution the flow started, if it is for one
    */
   private async processPaymentFlow(
     contact: Contact,
     form: PaymentFlowForm,
     method: PaymentMethod,
+    flowProvider: PaymentFlowProviderV2,
     completedFlow: CompletedPaymentFlowV2
   ): Promise<UpdateContributionResult | undefined> {
-    return await PaymentService.applyPaymentFlow(
-      contact,
-      form,
-      method,
-      (provider) =>
-        this.flowProvider(method, provider).processPaymentFlow(
-          form,
-          completedFlow
-        )
-    );
+    const FlowProvider = PaymentFlowProvidersV2[getPaymentProviderName(method)];
+    try {
+      return await PaymentService.applyPaymentFlow(
+        contact,
+        form,
+        method,
+        (provider) =>
+          new FlowProvider(contact, provider).processPaymentFlow(
+            form,
+            completedFlow
+          )
+      );
+    } catch (err) {
+      await this.discardUnusedPaymentFlow(
+        contact,
+        form,
+        method,
+        flowProvider,
+        completedFlow
+      );
+      throw err;
+    }
   }
 
   /**

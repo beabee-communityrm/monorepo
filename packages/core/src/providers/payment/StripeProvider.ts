@@ -99,6 +99,7 @@ export class StripeProvider extends PaymentProvider {
       log.info('Creating new subscription for manual contributor');
       const newSubscription = await createSubscription(
         this.account.customerId,
+        this.account.mandateId,
         {
           ...form,
           monthlyAmount: this.contribution.monthlyAmount || 0,
@@ -283,6 +284,13 @@ export class StripeProvider extends PaymentProvider {
         : null,
     });
 
+    // A subscription with a payment method of its own would keep charging it
+    if (this.contribution.subscriptionId) {
+      await stripe.subscriptions.update(this.contribution.subscriptionId, {
+        default_payment_method: flow.mandateId,
+      });
+    }
+
     if (this.account.mandateId) {
       log.info('Detach old payment method ' + this.account.mandateId);
       await stripe.paymentMethods.detach(this.account.mandateId);
@@ -375,7 +383,9 @@ export class StripeProvider extends PaymentProvider {
 
       log.info('Create subscription');
       const subscription = await createSubscription(
-        this.account.customerId!, // customerId is asserted in updateContribution
+        // The customer and mandate are asserted in processUpdateContribution
+        this.account.customerId!,
+        this.account.mandateId!,
         form,
         this.method,
         // The membership an incomplete subscription granted was never paid

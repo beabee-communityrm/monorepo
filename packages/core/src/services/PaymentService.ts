@@ -280,10 +280,7 @@ class PaymentService {
    * Whether a subscription pays for the contact's membership. With a
    * membership that has run out the subscription is failing
    */
-  private isCollecting(
-    contact: Contact,
-    contribution: ContactContribution
-  ): boolean {
+  isCollecting(contact: Contact, contribution: ContactContribution): boolean {
     return !!contribution.subscriptionId && !!contact.membership?.isActive;
   }
 
