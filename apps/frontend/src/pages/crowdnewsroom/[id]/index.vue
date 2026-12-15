@@ -68,12 +68,12 @@ meta:
       v-else-if="showMemberOnlyPrompt && isOpen && !isPreview"
     />
 
-    <LoadError
-      v-else-if="responsesFailed"
-      :retry="retryAndFocusResponses"
-      keypath="callout.loadResponsesError"
-      class="py-8 text-center"
-    />
+    <UCard v-else-if="responsesFailed">
+      <LoadError
+        :retry="retryAndFocusResponses"
+        keypath="callout.loadResponsesError"
+      />
+    </UCard>
 
     <UButton
       v-else-if="respondAction === 'start'"
