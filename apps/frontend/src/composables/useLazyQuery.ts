@@ -18,9 +18,9 @@ import type { LazyQuery } from '#type/lazy-query';
 
 /**
  * A block's view of a route query, for a block that loads on its own. What
- * the last load gave, data or an error, stays up while a new load runs.
- * Without either, a skeleton shows until the load finishes. A retry rejects
- * if it fails again.
+ * the last load gave, data or an error, stays up while a new load runs, and
+ * data stays up if the new load fails. Without either, a skeleton shows until
+ * the load finishes. A retry rejects if it fails again.
  *
  * @param options The query, from `queryOptions()`, or a getter for one whose
  *   key changes. A `select` picks out the part the block reads.
@@ -48,10 +48,12 @@ export function useLazyQuery<
   const query = useQuery(options);
 
   // A query with no data goes back to pending when it loads again, so this
-  // keeps the error up until it's done.
-  const error = shallowRef(query.error.value);
-  watch([query.status, query.error], ([status, lastError]) => {
-    if (status !== 'pending') error.value = lastError;
+  // keeps the error up until it's done. A failed refresh keeps the data up.
+  const shownError = (queryError: Error | null) =>
+    query.data.value === undefined ? queryError : null;
+  const error = shallowRef(shownError(query.error.value));
+  watch([query.status, query.error], ([status, queryError]) => {
+    if (status !== 'pending') error.value = shownError(queryError);
   });
   const failed = computed(() => error.value !== null);
 
