@@ -20,7 +20,7 @@ import {
   UpdateContributionResult,
 } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
-import { getPaymentProviderName } from '#utils/payment';
+import { getPaymentProviderName, isPaymentFlowParamsV2 } from '#utils/payment';
 
 const log = mainLogger.child({ app: 'payment-flow-service-v2' });
 
@@ -108,7 +108,7 @@ class PaymentFlowServiceV2 {
     const flows = getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow);
     const flow = await flows.findOneBy({ paymentFlowId });
     // The table also holds the flows of PaymentFlowService
-    if (!flow || !('method' in flow.params)) {
+    if (!flow || !isPaymentFlowParamsV2(flow.params)) {
       throw new NotFoundError();
     }
     const { form, params } = flow;

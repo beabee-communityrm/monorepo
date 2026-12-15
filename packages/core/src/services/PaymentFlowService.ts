@@ -20,6 +20,7 @@ import {
   PaymentFlowSetup,
   UpdateContributionResult,
 } from '#type/index';
+import { isPaymentFlowParamsV2 } from '#utils/payment';
 
 const log = mainLogger.child({ app: 'payment-flow-service' });
 
@@ -70,7 +71,7 @@ class PaymentFlowService {
       paymentFlowId,
     });
     // The table also holds the flows of PaymentFlowServiceV2
-    if (!flow || !('paymentMethod' in flow.params)) {
+    if (!flow || isPaymentFlowParamsV2(flow.params)) {
       throw new NotFoundError();
     }
 

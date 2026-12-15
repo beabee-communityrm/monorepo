@@ -2,6 +2,8 @@ import {
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
+  PaymentFlowParams,
+  PaymentFlowParamsV2,
   PaymentMethod,
   calcPaymentFee,
   getActualAmount,
@@ -20,6 +22,19 @@ import {
 } from '#models/index';
 import { PaymentFlowForm, UpdateContributionForm } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
+
+/**
+ * Whether the params of a stored payment flow are PaymentFlowServiceV2's.
+ * Both services keep their flows in the same table: V2 params name a method,
+ * PaymentFlowService's a paymentMethod
+ *
+ * @param params The params of a stored payment flow
+ */
+export function isPaymentFlowParamsV2(
+  params: PaymentFlowParams | PaymentFlowParamsV2
+): params is PaymentFlowParamsV2 {
+  return 'method' in params;
+}
 
 /**
  * Get the provider that handles a payment method

@@ -112,6 +112,7 @@ import {
   assertOidcAuthEnabled,
   assertPasswordAuthEnabled,
 } from '#api/utils/auth';
+import { isPaymentFlowV2Request } from '#api/utils/payment-flow';
 import { validateOrReject } from '#api/utils/validation';
 import { endSessions } from '#core/lib/sessions';
 
@@ -362,7 +363,7 @@ export class ContactController {
     @Body({ validate: false })
     body: StartContributionDto | StartContributionV2Dto
   ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
-    if ('payment' in body) {
+    if (isPaymentFlowV2Request(body)) {
       const data = await this.toV2Request(auth, body, StartContributionV2Dto);
       const result = await PaymentFlowServiceV2.startPaymentFlow(
         target,
@@ -521,7 +522,7 @@ export class ContactController {
     @Body({ validate: false })
     body: CompletePaymentFlowDto | CompletePaymentFlowV2Dto
   ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
-    if ('payment' in body) {
+    if (isPaymentFlowV2Request(body)) {
       return await this.completeV2(target, body);
     }
 
@@ -692,7 +693,7 @@ export class ContactController {
     @Body({ validate: false })
     body: StartPaymentFlowDto | UpdatePaymentMethodV2Dto
   ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
-    if ('payment' in body) {
+    if (isPaymentFlowV2Request(body)) {
       const { payment } = await this.toV2Request(
         auth,
         body,
@@ -745,7 +746,7 @@ export class ContactController {
     @Body({ validate: false })
     body: CompletePaymentFlowDto | CompletePaymentFlowV2Dto
   ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
-    if ('payment' in body) {
+    if (isPaymentFlowV2Request(body)) {
       return await this.completeV2(target, body);
     }
 
