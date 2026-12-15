@@ -85,7 +85,7 @@ function getContainerPorts(): Set<number> {
 
 /**
  * The first block of ports that no container binds and nothing listens on.
- * `stack down` keeps a stack's stopped containers, so its block stays taken
+ * `stack stop` keeps a stack's stopped containers, so its block stays taken
  * while it is down
  */
 export async function findFreePorts(): Promise<StackPorts> {

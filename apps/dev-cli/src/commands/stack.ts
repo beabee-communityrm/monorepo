@@ -2,7 +2,7 @@ import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 
 import {
   stackDestroy,
-  stackDown,
+  stackStop,
   stackUp,
   stackUrl,
 } from '../actions/index.ts';
@@ -52,9 +52,9 @@ export const stackCommand: CommandModule = {
     yargs
       .command(stackUpCommand)
       .command({
-        command: 'down',
+        command: 'stop',
         describe: "Stop this checkout's stack and keep its data",
-        handler: () => stackDown(),
+        handler: () => stackStop(),
       })
       .command({
         command: 'destroy',
