@@ -13,7 +13,7 @@ import type { PaymentProvider } from '../payment/PaymentProvider.js';
 /**
  * Takes a contact through a payment flow at one provider: sets the flow up,
  * picks it up when the member returns and carries it out. It works on the
- * contact, contribution and account of the contact's payment provider
+ * contribution and account of the contact's payment provider
  */
 export abstract class PaymentFlowProviderV2 {
   /** Whether only an admin may start a payment flow with this provider */

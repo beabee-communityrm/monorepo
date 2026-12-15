@@ -81,8 +81,8 @@ export class GCFlowProviderV2 extends PaymentFlowProviderV2 {
       throw new Error('One-time payments are not supported with GoCardless');
     }
 
-    const { contact, contribution, account } = this.provider;
-    log.info('Update payment source for ' + contact.id);
+    const { contribution, account } = this.provider;
+    log.info('Update payment source for ' + account.contactId);
 
     const hadSubscription = !!contribution.subscriptionId;
     const mandateId = account.mandateId;

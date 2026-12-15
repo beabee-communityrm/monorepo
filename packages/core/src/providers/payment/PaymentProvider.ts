@@ -24,7 +24,7 @@ import {
 export abstract class PaymentProvider {
   readonly contribution: ContactContribution;
   readonly account: ContactPaymentAccount;
-  readonly contact: Contact;
+  protected readonly contact: Contact;
   protected readonly method: PaymentMethod;
 
   /**
