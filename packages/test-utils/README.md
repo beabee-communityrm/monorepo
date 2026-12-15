@@ -8,7 +8,7 @@ Shared data and helpers for the API tests (`apps/e2e-api-tests`) and the browser
 | `@beabee/test-utils/database`  | `createDataSource`, `stackDatabaseUrl` and the core entities |
 | `@beabee/test-utils/seed`      | `createSeeder` with the factories, and the scenarios         |
 | `@beabee/test-utils/personas`  | the seeded contacts with their logins                        |
-| `@beabee/test-utils/test-data` | API path and fixed test values                               |
+| `@beabee/test-utils/test-data` | the test stack's API and fixed input values                  |
 
 ## Test data
 

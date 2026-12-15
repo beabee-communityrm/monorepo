@@ -5,23 +5,21 @@ description: Start the checkout's test stack with dev-cli stack up and run tests
 
 # Test stack
 
-`apps/e2e-api-tests` (vitest) and `apps/browser-tests` (Playwright) run against the checkout's stack, seeded from `packages/test-utils/fixtures/*.sql`; they read its URL and ports from `.env`. `.github/actions/test-setup/action.yml` is authoritative.
+`apps/e2e-api-tests` (vitest) and `apps/browser-tests` (Playwright) run against the checkout's stack, seeded with the `test` scenario (`packages/test-utils/src/seed`); they read its URL and ports from `.env`. `.github/actions/test-setup/action.yml` is authoritative.
 
 ## Start
 
 1. `yarn build` first: backend services run the local `dist`.
-2. `yarn dev-cli stack up --env-local packages/test-utils/env.local`. Stripe tests: a copy of that file with the `[stripe]` section from `~/.config/beabee/env.local` appended, plus `--integrations stripe`.
-3. Seed: pipe `test-db-default.sql`, then `test-db-custom.sql` into `docker compose exec -T api_app yarn backend-cli database import --danger`. For Stripe, replace `__stripeWebhookSecret__` / `__stripeProductId__` in `test-db-custom.sql` with the `[stripe]` values first (same `sed` as the CI action).
-4. `docker compose restart`: options imported as SQL skip the reload.
+2. `yarn dev-cli stack up --env-local packages/test-utils/env.local --scenario test`. Stripe tests: a copy of that file with the `[stripe]` section from `~/.config/beabee/env.local` appended, plus `--integrations stripe`.
 
-Done when the `App:` URL that `stack up` printed answers. A stack with your own data is overwritten by the seed: `stack destroy` it first or use another checkout.
+Done when the `App:` URL that `stack up` printed answers. The scenario writes its rows on top of the stack's data, and the tests expect nothing else: `stack destroy` a stack with your own data first or use another checkout.
 
 ## Run
 
 - `yarn workspace @beabee/e2e-api-tests test` | `test:stripe` | `yarn workspace @beabee/browser-tests test`
 - `frontend` and `app_router` run what is baked into their image: after a change, `docker compose build <service>` + `up -d <service>`.
 - `curl` drops the `Domain=<checkout>.localhost` session cookie: pass it with `-H 'Cookie: …'`.
-- `webhook_app` answers Stripe events with 400 "No signatures found matching the expected signature for payload" → `BEABEE_STRIPE_WEBHOOKSECRET` in `[stripe]` isn't the listener's: get it with `docker run --rm stripe/stripe-cli listen --api-key <secret key> --print-secret`, then seed again.
+- `webhook_app` answers Stripe events with 400 "No signatures found matching the expected signature for payload" → `BEABEE_STRIPE_WEBHOOKSECRET` in `[stripe]` isn't the listener's: get it with `docker run --rm stripe/stripe-cli listen --api-key <secret key> --print-secret`, then `stack up` again.
 
 ## Memory measurements
 
