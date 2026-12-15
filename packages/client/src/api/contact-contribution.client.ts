@@ -38,22 +38,26 @@ export class ContactContributionClient extends BaseClient {
   }
 
   /**
-   * Get the current user's contribution information
+   * Get a contact's contribution information
+   * @param id - The contact ID, or `me` for the current user
    */
-  async get(): Promise<ContactContributionData> {
-    const { data } =
-      await this.fetch.get<Serial<ContactContributionData>>('/me/contribution');
+  async get(id: string): Promise<ContactContributionData> {
+    const { data } = await this.fetch.get<Serial<ContactContributionData>>(
+      `/${id}/contribution`
+    );
     return ContactContributionClient.deserialize(data);
   }
 
   /**
-   * Update the current user's contribution
+   * Update a contact's contribution
+   * @param id - The contact ID, or `me` for the current user
    */
   async update(
+    id: string,
     updateData: SetContributionData
   ): Promise<ContactContributionData> {
     const { data } = await this.fetch.patch<Serial<ContactContributionData>>(
-      '/me/contribution',
+      `/${id}/contribution`,
       {
         amount: updateData.amount,
         period: updateData.period,
@@ -91,10 +95,14 @@ export class ContactContributionClient extends BaseClient {
 
   /**
    * Start a new contribution
+   * @param id - The contact ID, or `me` for the current user
    */
-  async start(startData: StartContributionData): Promise<PaymentFlowResult> {
+  async start(
+    id: string,
+    startData: StartContributionData
+  ): Promise<PaymentFlowResult> {
     const { data } = await this.fetch.post<Serial<PaymentFlowResult>>(
-      '/me/contribution',
+      `/${id}/contribution`,
       startData
     );
     return data;
@@ -102,10 +110,14 @@ export class ContactContributionClient extends BaseClient {
 
   /**
    * Complete starting a contribution
+   * @param id - The contact ID, or `me` for the current user
    */
-  async completeStart(paymentFlowId: string): Promise<ContactContributionData> {
+  async completeStart(
+    id: string,
+    paymentFlowId: string
+  ): Promise<ContactContributionData> {
     const { data } = await this.fetch.post<Serial<ContactContributionData>>(
-      '/me/contribution/complete',
+      `/${id}/contribution/complete`,
       {
         paymentFlowId,
       }

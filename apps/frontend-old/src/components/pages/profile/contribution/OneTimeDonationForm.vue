@@ -63,7 +63,7 @@ const paymentFlowData = computed(() => ({
 }));
 
 async function startDonationFlow(completeUrl: string) {
-  return await client.contact.payment.create({
+  return await client.contact.payment.create('me', {
     amount: formData.amount,
     payFee: formData.payFee,
     paymentMethod: formData.paymentMethod,
@@ -72,7 +72,7 @@ async function startDonationFlow(completeUrl: string) {
 }
 
 async function completeDonationFlow(paymentFlowId: string) {
-  await client.contact.payment.complete(paymentFlowId);
+  await client.contact.payment.complete('me', paymentFlowId);
 
   addNotification({
     variant: 'success',

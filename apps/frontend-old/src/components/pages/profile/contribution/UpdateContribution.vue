@@ -182,7 +182,7 @@ async function applyContributionChange(
         props.paymentContent.stripePublicKey
       );
     } finally {
-      contribution.value = await client.contact.contribution.get();
+      contribution.value = await client.contact.contribution.get('me');
     }
   }
 }
@@ -190,7 +190,7 @@ async function applyContributionChange(
 async function handleStartFlow(completeUrl: string) {
   if (isAutoActiveMember.value) {
     await applyContributionChange(() =>
-      client.contact.contribution.update({
+      client.contact.contribution.update('me', {
         amount: newContribution.amount,
         period: newContribution.period,
         payFee: newContribution.payFee,
@@ -204,7 +204,7 @@ async function handleStartFlow(completeUrl: string) {
     });
     return {};
   } else {
-    return await client.contact.contribution.start({
+    return await client.contact.contribution.start('me', {
       amount: newContribution.amount,
       period: newContribution.period,
       payFee:
@@ -221,7 +221,7 @@ async function handleStartFlow(completeUrl: string) {
 
 async function handleCompleteFlow(paymentFlowId: string) {
   await applyContributionChange(() =>
-    client.contact.contribution.completeStart(paymentFlowId)
+    client.contact.contribution.completeStart('me', paymentFlowId)
   );
 
   addNotification({

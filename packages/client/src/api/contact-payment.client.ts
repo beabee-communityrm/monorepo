@@ -27,9 +27,16 @@ export class ContactPaymentClient extends BaseClient {
     });
   }
 
-  async create(dataIn: CreatePaymentData): Promise<PaymentFlowResult> {
+  /**
+   * Start a one-time payment
+   * @param id - The contact ID, or `me` for the current user
+   */
+  async create(
+    id: string,
+    dataIn: CreatePaymentData
+  ): Promise<PaymentFlowResult> {
     const { data } = await this.fetch.post<Serial<PaymentFlowResult>>(
-      '/me/payment',
+      `/${id}/payment`,
       {
         amount: dataIn.amount,
         payFee: dataIn.payFee,
@@ -40,8 +47,12 @@ export class ContactPaymentClient extends BaseClient {
     return data;
   }
 
-  async complete(paymentFlowId: string): Promise<void> {
-    await this.fetch.post('/me/payment/complete', {
+  /**
+   * Complete a one-time payment
+   * @param id - The contact ID, or `me` for the current user
+   */
+  async complete(id: string, paymentFlowId: string): Promise<void> {
+    await this.fetch.post(`/${id}/payment/complete`, {
       paymentFlowId,
     });
   }

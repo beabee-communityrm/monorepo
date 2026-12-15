@@ -165,7 +165,7 @@ onBeforeMount(async () => {
   content.value = await client.content.get('join');
   paymentContent.value = await client.content.get('payment');
 
-  contribution.value = await client.contact.contribution.get();
+  contribution.value = await client.contact.contribution.get('me');
   isIniting.value = false;
 });
 </script>

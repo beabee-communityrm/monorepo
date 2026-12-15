@@ -50,12 +50,14 @@ const changeLabel = computed(() =>
 async function handleStartPaymentUpdate(
   completeUrl: string
 ): Promise<PaymentFlowResult> {
-  return await client.contact.paymentMethod.update(completeUrl);
+  return await client.contact.paymentMethod.update('me', completeUrl);
 }
 
 async function handleCompletePaymentUpdate(paymentFlowId: string) {
-  contribution.value =
-    await client.contact.paymentMethod.completeUpdate(paymentFlowId);
+  contribution.value = await client.contact.paymentMethod.completeUpdate(
+    'me',
+    paymentFlowId
+  );
 
   addNotification({
     title: t('contribution.updatedPaymentSource'),
