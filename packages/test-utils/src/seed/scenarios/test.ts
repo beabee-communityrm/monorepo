@@ -1,9 +1,10 @@
 import {
   CalloutAccess,
   CalloutComponentType,
+  ContributionPeriod,
   NewsletterStatus,
 } from '@beabee/beabee-common';
-import { Content, Email, Option } from '@beabee/core/models';
+import { Email } from '@beabee/core/models';
 
 import { member, superadmin } from '../../personas.ts';
 import type { Scenario, Seeder } from '../../types/seed.ts';
@@ -101,30 +102,22 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
     body: '<p>Hi *|FNAME|*,</p><p>Why not setup an account alongside your donation?</p><p><a href="*|CONFIRMLINK|*"><strong>Setup account</strong></a></p>',
   });
 
-  await seed.db.getRepository(Option).save([
-    {
-      key: 'newsletter-groups',
-      value: JSON.stringify(Object.values(newsletterGroups)),
-    },
-    { key: 'show-one-time-donation', value: 'true' },
-    { key: 'switch-feature-one-time-donation', value: 'true' },
-  ]);
+  await seed.options({
+    'newsletter-groups': JSON.stringify(Object.values(newsletterGroups)),
+    'show-one-time-donation': true,
+    'switch-feature-one-time-donation': true,
+  });
 
   // Keeps the payment methods stack up set for the enabled integrations
-  const join = await seed.db.getRepository(Content).findOneBy({ id: 'join' });
-  await seed.db.getRepository(Content).save({
-    id: 'join',
-    data: {
-      ...join?.data,
-      title: 'Join now!',
-      initialAmount: 5,
-      initialPeriod: 'monthly',
-      periods: [
-        { name: 'monthly', presetAmounts: [3, 5, 10] },
-        { name: 'annually', presetAmounts: [36, 60, 120] },
-        { name: 'one-time', presetAmounts: [3, 5, 10] },
-      ],
-    },
+  await seed.content('join', {
+    title: 'Join now!',
+    initialAmount: 5,
+    initialPeriod: ContributionPeriod.Monthly,
+    periods: [
+      { name: ContributionPeriod.Monthly, presetAmounts: [3, 5, 10] },
+      { name: ContributionPeriod.Annually, presetAmounts: [36, 60, 120] },
+      { name: 'one-time', presetAmounts: [3, 5, 10] },
+    ],
   });
 }
 

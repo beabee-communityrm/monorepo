@@ -1,6 +1,8 @@
 import type {
   CalloutResponseAnswersSlide,
   CalloutVariantData,
+  ContentData,
+  ContentId,
   NewsletterStatus,
   PaymentStatus,
   PaymentType,
@@ -13,8 +15,11 @@ import type {
   Contact,
   ContactContribution,
   ContactPaymentAccount,
+  Content,
+  Notice,
   Payment,
 } from '@beabee/core/models';
+import type { OptionKey } from '@beabee/core/services/OptionsService';
 
 import type { EntityManager } from 'typeorm';
 
@@ -37,7 +42,7 @@ export interface ContactFactoryOptions extends Partial<Persona> {
   contribution?: Partial<
     Pick<
       ContactContribution,
-      'provider' | 'period' | 'monthlyAmount' | 'payFee'
+      'provider' | 'period' | 'monthlyAmount' | 'payFee' | 'cancelledAt'
     >
   >;
   /** E.g. a Stripe customer, or a manual account with method `manual` */
@@ -96,6 +101,18 @@ export interface CalloutResponseFactoryOptions {
   contactId?: string | null;
 }
 
+export type NoticeFactoryOptions = Partial<
+  Pick<
+    Notice,
+    'id' | 'name' | 'text' | 'buttonText' | 'url' | 'starts' | 'expires'
+  >
+>;
+
+/** Option values as the app stores them: as text */
+export type OptionsFactoryOptions = Partial<
+  Record<OptionKey, string | number | boolean>
+>;
+
 /** The factories bound to one connection, see `createSeeder` */
 export interface Seeder {
   /** The connection the factories write through, for rows without a factory */
@@ -106,6 +123,12 @@ export interface Seeder {
     options: CalloutResponseFactoryOptions
   ): Promise<CalloutResponse>;
   payment(options: PaymentFactoryOptions): Promise<Payment>;
+  notice(options: NoticeFactoryOptions): Promise<Notice>;
+  content<Id extends ContentId>(
+    id: Id,
+    data: Partial<ContentData<Id>>
+  ): Promise<Content>;
+  options(options: OptionsFactoryOptions): Promise<void>;
 }
 
 /** A named set of data that `seed apply` writes to a stack's database */
