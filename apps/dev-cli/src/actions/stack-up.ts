@@ -68,7 +68,7 @@ export async function stackUp({
     ...integrations.flatMap((name) => INTEGRATIONS[name].paymentMethods ?? [])
   );
 
-  if (scenario) {
+  if (scenario !== 'none') {
     await applyScenario(stack, scenario);
   }
 
@@ -79,7 +79,7 @@ Stack ${stack.name} is up
   App:         ${host}:${ports.ROUTER_PORT} (new frontend: ${host}:${ports.ROUTER_PORT}/?frontend=new)
   Superadmin:  ${adminEmail} / ${ADMIN_PASSWORD}
   Integrations: ${integrations.join(', ') || 'none'}
-  Scenario:    ${scenario ?? 'none'}
+  Scenario:    ${scenario}
   Emails:      ${host}:${ports.MAIL_PORT}/index.html
   Database:    postgres://membership_system:membership_system@localhost:${ports.DB_PORT}/membership_system
   MinIO:       ${host}:${ports.BEABEE_MINIO_PORT_CONSOLE}

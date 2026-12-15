@@ -94,6 +94,7 @@ export interface CalloutFactoryOptions extends Partial<
 }
 
 export interface CalloutResponseFactoryOptions {
+  id?: string;
   calloutId: string;
   /** The response's number within its callout, unique per callout */
   number: number;
@@ -129,6 +130,24 @@ export interface Seeder {
     data: Partial<ContentData<Id>>
   ): Promise<Content>;
   options(options: OptionsFactoryOptions): Promise<void>;
+}
+
+/** A contact's contribution state in the dev scenario, with its payments */
+export interface ContributorState {
+  options: ContactFactoryOptions;
+  payments: { amount: number; monthsAgo: number; type?: PaymentType }[];
+}
+
+/** A callout of the dev scenario, with the answers of its nth response */
+export interface DevCallout extends Required<
+  Pick<
+    CalloutFactoryOptions,
+    'id' | 'slug' | 'access' | 'responseMode' | 'starts' | 'expires' | 'slides'
+  >
+> {
+  title: string;
+  excerpt: string;
+  answer: (n: number) => CalloutResponseAnswersSlide;
 }
 
 /** A named set of data that `seed apply` writes to a stack's database */

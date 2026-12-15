@@ -32,7 +32,8 @@ const stackUpCommand: CommandModule<object, StackUpArgs> = {
       })
       .option('scenario', {
         type: 'string',
-        describe: 'Write this scenario to the database, see seed list',
+        describe: 'Write this scenario to the database, see seed list, or none',
+        default: 'dev',
       }),
   handler: (argv: ArgumentsCamelCase<StackUpArgs>) => stackUp(argv),
 };
