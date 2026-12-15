@@ -30,7 +30,19 @@ export async function applyScenario(
   const db = createDataSource(stackDatabaseUrl(env));
   await db.initialize();
   try {
-    await db.transaction((manager) => scenario.apply(createSeeder(manager)));
+    const seedStack = {
+      name: stack.name,
+      storage: {
+        endpoint: `http://localhost:${env.BEABEE_MINIO_PORT_ADMIN}`,
+        region: env.BEABEE_MINIO_REGION ?? 'us-east-1',
+        bucket: env.BEABEE_MINIO_BUCKET ?? 'uploads',
+        accessKeyId: env.BEABEE_MINIO_ROOT_USER ?? '',
+        secretAccessKey: env.BEABEE_MINIO_ROOT_PASSWORD ?? '',
+      },
+    };
+    await db.transaction((manager) =>
+      scenario.apply(createSeeder(manager, seedStack))
+    );
   } finally {
     await db.destroy();
   }

@@ -1,6 +1,8 @@
 import type {
   CalloutResponseAnswersSlide,
   CalloutVariantData,
+  ContentData,
+  ContentId,
   NewsletterStatus,
   PaymentStatus,
   PaymentType,
@@ -13,8 +15,11 @@ import type {
   Contact,
   ContactContribution,
   ContactPaymentAccount,
+  Email,
+  Notice,
   Payment,
 } from '@beabee/core/models';
+import type { OptionKey } from '@beabee/core/services/OptionsService';
 
 import type { EntityManager } from 'typeorm';
 
@@ -37,7 +42,7 @@ export interface ContactFactoryOptions extends Partial<Persona> {
   contribution?: Partial<
     Pick<
       ContactContribution,
-      'provider' | 'period' | 'monthlyAmount' | 'payFee'
+      'provider' | 'period' | 'monthlyAmount' | 'payFee' | 'cancelledAt'
     >
   >;
   /** E.g. a Stripe customer, or a manual account with method `manual` */
@@ -89,6 +94,7 @@ export interface CalloutFactoryOptions extends Partial<
 }
 
 export interface CalloutResponseFactoryOptions {
+  id?: string;
   calloutId: string;
   /** The response's number within its callout, unique per callout */
   number: number;
@@ -96,16 +102,82 @@ export interface CalloutResponseFactoryOptions {
   contactId?: string | null;
 }
 
+export type NoticeFactoryOptions = Partial<
+  Pick<
+    Notice,
+    'id' | 'name' | 'text' | 'buttonText' | 'url' | 'starts' | 'expires'
+  >
+>;
+
+/** Option values as the app stores them: as text */
+export type OptionsFactoryOptions = Partial<
+  Record<OptionKey, string | number | boolean>
+>;
+
+/** An SVG image; its dimensions are what the app reports for it */
+export interface ImageFactoryOptions {
+  /** A UUID, which the image's ID takes with its `.svg` extension */
+  id: string;
+  svg: string;
+  width: number;
+  height: number;
+}
+
+export type EmailFactoryOptions = Pick<Email, 'subject' | 'body'> &
+  Partial<Pick<Email, 'id' | 'templateId' | 'name' | 'fromName' | 'fromEmail'>>;
+
+/** The stack a scenario is written to, for what lives outside its database */
+export interface SeedStack {
+  name: string;
+  /** The stack's MinIO, where it keeps its images, as reached from the host */
+  storage: {
+    endpoint: string;
+    region: string;
+    bucket: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+  };
+}
+
 /** The factories bound to one connection, see `createSeeder` */
 export interface Seeder {
   /** The connection the factories write through, for rows without a factory */
   db: EntityManager;
+  /** The stack, when the seed is written to one rather than from a test */
+  stack: SeedStack | undefined;
   contact(options: ContactFactoryOptions): Promise<Contact>;
   callout(options: CalloutFactoryOptions): Promise<Callout>;
   calloutResponse(
     options: CalloutResponseFactoryOptions
   ): Promise<CalloutResponse>;
   payment(options: PaymentFactoryOptions): Promise<Payment>;
+  notice(options: NoticeFactoryOptions): Promise<Notice>;
+  content<Id extends ContentId>(
+    id: Id,
+    data: Partial<ContentData<Id>>
+  ): Promise<void>;
+  options(options: OptionsFactoryOptions): Promise<void>;
+  email(options: EmailFactoryOptions): Promise<Email>;
+  /** Writes to the stack's storage, so needs `stack`; returns the image's path */
+  image(options: ImageFactoryOptions): Promise<string>;
+}
+
+/** A contact's contribution state in the dev scenario, with its payments */
+export interface ContributorState {
+  options: ContactFactoryOptions;
+  payments: { amount: number; monthsAgo: number; type?: PaymentType }[];
+}
+
+/** A callout of the dev scenario, with the answers of its nth response */
+export interface DevCallout extends Required<
+  Pick<
+    CalloutFactoryOptions,
+    'id' | 'slug' | 'access' | 'responseMode' | 'starts' | 'expires' | 'slides'
+  >
+> {
+  title: string;
+  excerpt: string;
+  answer: (n: number) => CalloutResponseAnswersSlide;
 }
 
 /** A named set of data that `seed apply` writes to a stack's database */

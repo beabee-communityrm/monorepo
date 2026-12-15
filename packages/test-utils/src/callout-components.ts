@@ -1,5 +1,6 @@
 import {
   type CalloutComponentInputSelectableRadioSchema,
+  type CalloutComponentInputTextAreaSchema,
   type CalloutComponentInputTextFieldSchema,
   CalloutComponentType,
 } from '@beabee/beabee-common';
@@ -16,6 +17,18 @@ export const textfield = (
   input: true,
   validate: { required: false },
   ...extra,
+});
+
+export const textarea = (
+  key: string,
+  label: string
+): CalloutComponentInputTextAreaSchema => ({
+  id: key,
+  key,
+  type: CalloutComponentType.INPUT_TEXT_AREA,
+  label,
+  input: true,
+  validate: { required: false },
 });
 
 export const radio = (
