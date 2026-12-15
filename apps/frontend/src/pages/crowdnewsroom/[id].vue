@@ -8,6 +8,7 @@ meta:
     v-if="error instanceof NotFoundError"
     class="nuxt-page flex flex-col items-center gap-3 py-16 text-center"
   >
+    <h1 class="text-xl">{{ t('callout.notFoundTitle') }}</h1>
     <p class="text-muted">{{ t('callout.notFound') }}</p>
     <UButton
       v-if="currentUser && !isEmbed"
@@ -20,12 +21,13 @@ meta:
     </UButton>
   </div>
 
-  <LoadError
+  <div
     v-else-if="error"
-    :retry="retry"
-    keypath="callout.loadError"
-    class="nuxt-page py-16 text-center"
-  />
+    class="nuxt-page flex flex-col items-center gap-3 py-16 text-center"
+  >
+    <h1 class="text-xl">{{ t('callout.loadErrorTitle') }}</h1>
+    <LoadError :retry="retry" />
+  </div>
 
   <router-view v-else-if="callout" :callout="callout" />
 </template>
