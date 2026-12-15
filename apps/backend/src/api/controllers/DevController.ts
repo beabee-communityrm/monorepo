@@ -9,6 +9,7 @@ import { NotFoundError } from '@beabee/core/errors';
 import { Contact, ContactRole, SignupFlow } from '@beabee/core/models';
 import { TestProvider } from '@beabee/core/providers/newsletter/TestProvider';
 import ContactsService from '@beabee/core/services/ContactsService';
+import NewsletterService from '@beabee/core/services/NewsletterService';
 
 import { isUUID } from 'class-validator';
 import { Request } from 'express';
@@ -17,11 +18,13 @@ import {
   Get,
   JsonController,
   Param,
+  Params,
   Post,
   Redirect,
   Req,
 } from 'routing-controllers';
 
+import { UUIDParams } from '#api/params/UUIDParams';
 import { login } from '#api/utils/auth';
 
 import { clearRateLimiterCache } from '../decorators/RateLimit.js';
@@ -61,6 +64,33 @@ export class DevController {
 
     TestProvider.testGroups = groups;
     return { message: 'Test newsletter groups updated' };
+  }
+
+  /**
+   * Send a contact's newsletter status and groups from the database to the
+   * test newsletter provider, which holds its contacts in memory, so tests
+   * can write subscriptions to the database.
+   * Only available in development mode.
+   */
+  @Post('/newsletter-contact/:id')
+  async syncNewsletterContact(
+    @Params() { id }: UUIDParams
+  ): Promise<{ message: string }> {
+    if (!config.dev) {
+      throw new NotFoundError();
+    }
+    const contact = await ContactsService.findOne({
+      where: { id },
+      relations: { newsletter: true },
+    });
+    if (!contact) {
+      throw new NotFoundError();
+    }
+
+    await NewsletterService.upsertContact(contact, {
+      groups: contact.newsletter.groups,
+    });
+    return { message: 'Newsletter contact sent to the test provider' };
   }
 
   /**
