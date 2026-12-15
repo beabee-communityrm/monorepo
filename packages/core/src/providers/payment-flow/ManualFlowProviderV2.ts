@@ -1,5 +1,6 @@
 import { PaymentFlowParamsV2, PaymentMethod } from '@beabee/beabee-common';
 
+import { BadRequestError } from '#errors/index';
 import {
   CompletedPaymentFlowV2,
   PaymentFlowForm,
@@ -20,6 +21,18 @@ export class ManualFlowProviderV2 extends PaymentFlowProviderV2 {
    * @param params - The manual params
    * @returns Where the contribution is paid from
    */
+  /**
+   * Check that the flow is one a manual payment can pay for
+   * @param form - What the payment is for
+   */
+  async checkPaymentFlow(form: PaymentFlowForm): Promise<void> {
+    if (form.action === 'create-one-time-payment') {
+      throw new BadRequestError(
+        'One-time payments are not supported for manual payments'
+      );
+    }
+  }
+
   async setupPaymentFlow(
     form: PaymentFlowForm,
     params: PaymentFlowParamsV2

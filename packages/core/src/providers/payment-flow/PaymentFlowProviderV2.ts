@@ -99,4 +99,14 @@ export abstract class PaymentFlowProviderV2 {
   async discardPaymentFlow(
     completedFlow: CompletedPaymentFlowV2
   ): Promise<void> {}
+
+  /**
+   * Cancel a one-time payment that still waits for the authentication it was
+   * started with
+   * @param paymentId - The provider's ID for the payment
+   * @returns Whether the payment was cancelled
+   */
+  async cancelAbandonedPayment(paymentId: string): Promise<boolean> {
+    return false;
+  }
 }

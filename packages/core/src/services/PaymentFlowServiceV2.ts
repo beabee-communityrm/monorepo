@@ -4,6 +4,8 @@ import {
   PaymentMethod,
 } from '@beabee/beabee-common';
 
+import { LessThan } from 'typeorm';
+
 import { getRepository } from '#database';
 import {
   CantUpdateContributionError,
@@ -12,13 +14,19 @@ import {
   TOKEN_USED_SUBCODE,
 } from '#errors/index';
 import { log as mainLogger } from '#logging';
-import { Contact, ContactPaymentAccount, PaymentFlow } from '#models/index';
+import {
+  Contact,
+  ContactPaymentAccount,
+  Payment,
+  PaymentFlow,
+} from '#models/index';
 import {
   GCFlowProviderV2,
   ManualFlowProviderV2,
   PaymentFlowProviderV2,
   StripeFlowProviderV2,
 } from '#providers/payment-flow/index';
+import EmailService from '#services/EmailService';
 import PaymentService from '#services/PaymentService';
 import {
   CompletedPaymentFlowV2,
@@ -62,8 +70,8 @@ class PaymentFlowServiceV2 {
    * Start a payment flow for a contact. A provider that sends the member
    * away first has the flow completed when they return, and a payment method
    * that waits for the member's authentication replaces nothing until
-   * completeAuthenticatedPaymentFlow hears of it. Any other flow is carried
-   * out straight away
+   * completeAuthenticatedPaymentFlow hears of it. A one-time payment is taken
+   * while the flow is set up. Any other flow is carried out straight away
    *
    * @param contact The contact
    * @param form What the payment is for
@@ -120,6 +128,22 @@ class PaymentFlowServiceV2 {
         processing: false,
       });
       return { status: 'redirect', redirectUrl: flowSetup.redirectUrl };
+    }
+
+    // A one-time payment changes nothing the contact has
+    if (flowSetup.paymentId) {
+      if (flowSetup.clientSecret) {
+        // cancelAbandonedPayments finds the flow by the payment that waits
+        // for the member
+        await flowRepository.update(flowId, {
+          paymentFlowId: flowSetup.paymentId,
+        });
+        return {
+          status: 'requires-action',
+          clientSecret: flowSetup.clientSecret,
+        };
+      }
+      return { status: 'done' };
     }
 
     // A new payment method that waits for the member replaces nothing yet.
@@ -302,6 +326,53 @@ class PaymentFlowServiceV2 {
       completedFlow
     );
     return true;
+  }
+
+  /**
+   * Cancel the one-time payments a member never authenticated, and tell the
+   * contacts. A payment that was authenticated or has failed is left as it is
+   *
+   * @param before When a payment must have been started to count as abandoned
+   */
+  async cancelAbandonedPayments(before: Date): Promise<void> {
+    const flowRepository =
+      getRepository<PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>>(
+        PaymentFlow
+      );
+
+    for (const flow of await flowRepository.findBy({
+      date: LessThan(before),
+    })) {
+      // Only a flow that waits for authentication points at a payment
+      if (
+        !isPaymentFlowParamsV2(flow.params) ||
+        flow.form.action !== 'create-one-time-payment' ||
+        !flow.paymentFlowId
+      ) {
+        continue;
+      }
+
+      const payment = await getRepository(Payment).findOne({
+        where: { id: flow.paymentFlowId },
+        relations: { contact: true },
+      });
+      const contact = payment?.contact;
+      if (!payment?.isPending || !contact) continue;
+
+      const flowProvider = await this.getFlowProvider(
+        contact,
+        flow.params.method
+      );
+      if (await flowProvider.cancelAbandonedPayment(payment.id)) {
+        log.info('Cancelled abandoned payment for contact ' + contact.id);
+        await EmailService.sendTemplateToContact(
+          'one-time-donation-failed',
+          contact,
+          { amount: payment.amount }
+        );
+        await flowRepository.delete(flow.id);
+      }
+    }
   }
 
   /**

@@ -2,6 +2,7 @@ import {
   ActivityEventType,
   ContributionPeriod,
   PaymentMethod,
+  PaymentStatus,
 } from '@beabee/beabee-common';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,16 +12,25 @@ import {
   ContactContribution,
   ContactPaymentAccount,
   ContactRole,
+  Payment,
 } from '#models/index';
 import { StripeFlowProviderV2 } from '#providers/payment-flow/index';
 import ActivityService from '#services/ActivityService';
+import EmailService from '#services/EmailService';
 import PaymentService from '#services/PaymentService';
 import { PaymentFlowForm } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
 
 import PaymentFlowServiceV2 from './PaymentFlowServiceV2.js';
 
-const flows = vi.hoisted(() => ({ findOneBy: vi.fn(), update: vi.fn() }));
+// Stands in for the repository of every model
+const flows = vi.hoisted(() => ({
+  findOneBy: vi.fn(),
+  findBy: vi.fn(),
+  findOne: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+}));
 
 vi.mock('#database', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#database')>()),
@@ -214,5 +224,103 @@ describe('PaymentFlowServiceV2.completeAuthenticatedPaymentFlow', () => {
 
     expect(discardPaymentFlow).toHaveBeenCalledWith(completedFlow);
     expect(processPaymentFlow).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaymentFlowServiceV2.cancelAbandonedPayments', () => {
+  const contact = createContact(false);
+  const oneTimeForm: PaymentFlowForm = {
+    action: 'create-one-time-payment',
+    amount: 20,
+    payFee: false,
+  };
+  const params = { method: PaymentMethod.StripeCard, token: 'ctoken_1' };
+
+  const cancelAbandonedPayment = vi.spyOn(
+    StripeFlowProviderV2.prototype,
+    'cancelAbandonedPayment'
+  );
+  const sendTemplateToContact = vi
+    .spyOn(EmailService, 'sendTemplateToContact')
+    .mockResolvedValue();
+
+  function storePayment(status: PaymentStatus) {
+    flows.findOne.mockResolvedValue(
+      Object.assign(new Payment(), { id: 'in_1', status, amount: 20, contact })
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(PaymentService, 'getContribution').mockResolvedValue(
+      createContribution()
+    );
+    vi.spyOn(PaymentService, 'getAccounts').mockResolvedValue([
+      Object.assign(new ContactPaymentAccount(), {
+        provider: PaymentProviderName.Stripe,
+        customerId: 'cus_1',
+      }),
+    ]);
+    flows.findBy.mockResolvedValue([
+      { id: 'flow-1', paymentFlowId: 'in_1', form: oneTimeForm, params },
+    ]);
+  });
+
+  it('cancels a payment that waits for authentication and tells the contact', async () => {
+    storePayment(PaymentStatus.Pending);
+    cancelAbandonedPayment.mockResolvedValue(true);
+
+    await PaymentFlowServiceV2.cancelAbandonedPayments(new Date());
+
+    expect(flows.findOne).toHaveBeenCalledWith({
+      where: { id: 'in_1' },
+      relations: { contact: true },
+    });
+    expect(cancelAbandonedPayment).toHaveBeenCalledWith('in_1');
+    expect(sendTemplateToContact).toHaveBeenCalledWith(
+      'one-time-donation-failed',
+      contact,
+      { amount: 20 }
+    );
+    expect(flows.delete).toHaveBeenCalledWith('flow-1');
+  });
+
+  it('only looks at the V2 flows of one-time payments that wait', async () => {
+    flows.findBy.mockResolvedValue([
+      {
+        id: 'flow-1',
+        paymentFlowId: 'seti_1',
+        form: oneTimeForm,
+        params: { paymentMethod: PaymentMethod.StripeCard },
+      },
+      { id: 'flow-2', paymentFlowId: 'sub_1', form: startForm, params },
+      { id: 'flow-3', paymentFlowId: '', form: oneTimeForm, params },
+    ]);
+
+    await PaymentFlowServiceV2.cancelAbandonedPayments(new Date());
+
+    expect(flows.findOne).not.toHaveBeenCalled();
+    expect(cancelAbandonedPayment).not.toHaveBeenCalled();
+  });
+
+  it('leaves a flow without a pending payment alone', async () => {
+    flows.findOne.mockResolvedValue(null);
+    await PaymentFlowServiceV2.cancelAbandonedPayments(new Date());
+
+    storePayment(PaymentStatus.Failed);
+    await PaymentFlowServiceV2.cancelAbandonedPayments(new Date());
+
+    expect(cancelAbandonedPayment).not.toHaveBeenCalled();
+    expect(flows.delete).not.toHaveBeenCalled();
+  });
+
+  it('keeps the flow of a payment its provider does not cancel', async () => {
+    storePayment(PaymentStatus.Pending);
+    cancelAbandonedPayment.mockResolvedValue(false);
+
+    await PaymentFlowServiceV2.cancelAbandonedPayments(new Date());
+
+    expect(sendTemplateToContact).not.toHaveBeenCalled();
+    expect(flows.delete).not.toHaveBeenCalled();
   });
 });

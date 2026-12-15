@@ -24,6 +24,7 @@ import {
   getSalesTaxRateObject,
   isOneTimePaymentInvoice,
   isPaymentMethodReplacement,
+  isTokenOneTimePaymentInvoice,
   stripe,
 } from './stripe.js';
 
@@ -381,10 +382,12 @@ export class StripeWebhookEventHandler {
 
     // The payment hasn't failed while the member can still authenticate it,
     // Stripe sends the event again if they don't. Nobody is offered the
-    // authentication of a one-time payment, so that one has failed
+    // authentication of a one-time payment that charges a saved payment
+    // method, so that one has failed
     if (
       intent?.status === 'requires_action' &&
-      !isOneTimePaymentInvoice(invoice)
+      (!isOneTimePaymentInvoice(invoice) ||
+        isTokenOneTimePaymentInvoice(invoice))
     ) {
       return;
     }
@@ -416,11 +419,15 @@ export class StripeWebhookEventHandler {
       log.info(`Marking invoice ${invoice.id} as uncollectible `);
       await stripe.invoices.markUncollectible(invoice.id);
 
-      await EmailService.sendTemplateToContact(
-        'one-time-donation-failed',
-        contact,
-        { amount: invoice.total / 100 }
-      );
+      // A member who pays with a confirmation token sees the payment fail in
+      // the browser
+      if (!isTokenOneTimePaymentInvoice(invoice)) {
+        await EmailService.sendTemplateToContact(
+          'one-time-donation-failed',
+          contact,
+          { amount: invoice.total / 100 }
+        );
+      }
     }
   }
 

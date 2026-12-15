@@ -11,6 +11,7 @@ import {
   TOKEN_USED_SUBCODE,
 } from '#errors/index';
 import {
+  chargeOneTimePaymentWithToken,
   createCustomer,
   createSubscriptionWithToken,
   deleteSubscription,
@@ -18,6 +19,7 @@ import {
   paymentMethodToStripeType,
   setupPaymentMethodWithToken,
   stripe,
+  voidUnauthenticatedOneTimePayment,
 } from '#lib/stripe';
 import { log as mainLogger } from '#logging';
 import { ContactPaymentAccount } from '#models/index';
@@ -84,8 +86,8 @@ function toCompletedFlow(
 }
 
 /**
- * Starts contributions and replaces payment methods at Stripe with the
- * confirmation token the member's browser created
+ * Starts contributions, takes one-time payments and replaces payment methods
+ * at Stripe with the confirmation token the member's browser created
  */
 export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
   /**
@@ -98,10 +100,7 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
     form: PaymentFlowForm,
     params: PaymentFlowParamsV2
   ): Promise<void> {
-    if (
-      !isPaymentFlowParamsV2Stripe(params) ||
-      form.action === 'create-one-time-payment'
-    ) {
+    if (!isPaymentFlowParamsV2Stripe(params)) {
       throw new Error('Stripe cannot start this payment flow');
     }
 
@@ -116,11 +115,12 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
       }
     }
 
-    // These flows all keep the payment method for later charges
+    // Only a one-time payment doesn't keep the payment method for later
+    // charges
     const mismatch = getConfirmationTokenMismatch(
       token,
       paymentMethodToStripeType(params.method),
-      true,
+      form.action !== 'create-one-time-payment',
       [new URL(config.audience).origin, ...config.trustedOrigins]
     );
     if (mismatch) {
@@ -147,21 +147,20 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
    * created. A contribution gets a new subscription that the token pays for.
    * If the membership is already paid for, by a subscription or up to a later
    * date, or there is no contribution to start, the token only sets up a new
-   * payment method
+   * payment method. A one-time payment is taken with the token, which saves
+   * nothing
    * @param form - What the payment is for
    * @param params - The Stripe params
    * @param flowId - The ID of the payment flow
-   * @returns The customer, the payment method and the new subscription
+   * @returns The customer, with the payment method and the new subscription
+   * or with the one-time payment
    */
   async setupPaymentFlow(
     form: PaymentFlowForm,
     params: PaymentFlowParamsV2,
     flowId: string
   ): Promise<PaymentFlowSetupV2> {
-    if (
-      !isPaymentFlowParamsV2Stripe(params) ||
-      form.action === 'create-one-time-payment'
-    ) {
+    if (!isPaymentFlowParamsV2Stripe(params)) {
       throw new Error('Stripe cannot start this payment flow');
     }
 
@@ -189,6 +188,22 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
       (isCollecting || (!!renewalDate && renewalDate > new Date()));
 
     try {
+      if (form.action === 'create-one-time-payment') {
+        const { invoiceId, intent } = await chargeOneTimePaymentWithToken(
+          customerId,
+          form,
+          params.method,
+          params.token
+        );
+        // The payment method is only named by the payment, never kept
+        return {
+          status: 'complete',
+          ...toCompletedFlow(customerId, intent),
+          mandateId: null,
+          paymentId: invoiceId,
+        };
+      }
+
       if (form.action === 'start-contribution' && !isPaidFor) {
         const { subscription, intent } = await createSubscriptionWithToken(
           customerId,
@@ -332,6 +347,16 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
     if (previousMethodId) {
       await detachPaymentMethod(previousMethodId);
     }
+  }
+
+  /**
+   * Cancel a one-time payment the member never authenticated. Stripe keeps
+   * its invoice open, and a late authentication would still pay it
+   * @param paymentId - The ID of the payment's invoice
+   * @returns Whether the payment was cancelled
+   */
+  async cancelAbandonedPayment(paymentId: string): Promise<boolean> {
+    return await voidUnauthenticatedOneTimePayment(paymentId);
   }
 
   /**
