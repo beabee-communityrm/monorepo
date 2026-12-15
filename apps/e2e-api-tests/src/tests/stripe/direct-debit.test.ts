@@ -105,9 +105,14 @@ describe.skipIf(!hasStripeKey)(
 
       await waitForFailedPayment(contactId);
       await waitForRevokedMembership(contactId);
+      // The membership is revoked before the subscription is cancelled
+      await waitFor(
+        'the subscription to be cancelled',
+        async () =>
+          (await getSubscriptionStatus(subscriptionId!)) === 'canceled'
+      );
 
       expect((await getContributionRow(contactId)).subscriptionId).toBeNull();
-      expect(await getSubscriptionStatus(subscriptionId!)).toBe('canceled');
       // The subscription's end is not recorded as a cancellation
       expect(
         (await getContribution(contactId)).cancellationDate
