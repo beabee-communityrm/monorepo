@@ -5,9 +5,8 @@ import {
   type PaymentFlowResult,
   PaymentMethod,
   PaymentStatus,
-  type Serial,
 } from '@beabee/beabee-common';
-import { BeabeeClient, ContactContributionClient } from '@beabee/client';
+import { BeabeeClient } from '@beabee/client';
 import {
   ContactContribution,
   ContactPaymentAccount,
@@ -80,17 +79,7 @@ export async function createClockContact(
   return { contactId: contact.id, clockId, customerId, email };
 }
 
-async function startFlow(
-  path: string,
-  body: object,
-  paymentMethod = PaymentMethod.StripeCard
-): Promise<string> {
-  const { data: flow } =
-    await client.contact.contribution.fetch.post<PaymentFlowResult>(path, {
-      ...body,
-      paymentMethod,
-      completeUrl,
-    });
+function clientSecretOf(flow: PaymentFlowResult): string {
   if (!flow.clientSecret) {
     throw new Error('Payment flow has no client secret');
   }
@@ -106,10 +95,14 @@ export async function startContribution(
   form: ContributionForm,
   paymentMethod = PaymentMethod.StripeCard
 ): Promise<string> {
-  return await startFlow(
-    `/${contactId}/contribution`,
-    { payFee: false, prorate: false, ...form },
-    paymentMethod
+  return clientSecretOf(
+    await client.contact.contribution.start(contactId, {
+      payFee: false,
+      prorate: false,
+      ...form,
+      paymentMethod,
+      completeUrl,
+    })
   );
 }
 
@@ -117,29 +110,27 @@ export async function completeContribution(
   contactId: string,
   paymentFlowId: string
 ): Promise<ContactContributionData> {
-  const { data } = await client.contact.contribution.fetch.post<
-    Serial<ContactContributionData>
-  >(`/${contactId}/contribution/complete`, { paymentFlowId });
-  return ContactContributionClient.deserialize(data);
+  return await client.contact.contribution.completeStart(
+    contactId,
+    paymentFlowId
+  );
 }
 
 export async function updateContribution(
   contactId: string,
   form: ContributionForm
 ): Promise<ContactContributionData> {
-  const { data } = await client.contact.contribution.fetch.patch<
-    Serial<ContactContributionData>
-  >(`/${contactId}/contribution`, { payFee: false, prorate: false, ...form });
-  return ContactContributionClient.deserialize(data);
+  return await client.contact.contribution.update(contactId, {
+    payFee: false,
+    prorate: false,
+    ...form,
+  });
 }
 
 export async function getContribution(
   contactId: string
 ): Promise<ContactContributionData> {
-  const { data } = await client.contact.contribution.fetch.get<
-    Serial<ContactContributionData>
-  >(`/${contactId}/contribution`);
-  return ContactContributionClient.deserialize(data);
+  return await client.contact.contribution.get(contactId);
 }
 
 /**
@@ -151,16 +142,21 @@ export async function startPayment(
   amount: number,
   payFee = false
 ): Promise<string> {
-  return await startFlow(`/${contactId}/payment`, { amount, payFee });
+  return clientSecretOf(
+    await client.contact.payment.create(contactId, {
+      amount,
+      payFee,
+      paymentMethod: PaymentMethod.StripeCard,
+      completeUrl,
+    })
+  );
 }
 
 export async function completePayment(
   contactId: string,
   paymentFlowId: string
 ): Promise<void> {
-  await client.contact.payment.fetch.post(`/${contactId}/payment/complete`, {
-    paymentFlowId,
-  });
+  await client.contact.payment.complete(contactId, paymentFlowId);
 }
 
 /**
@@ -170,25 +166,19 @@ export async function completePayment(
 export async function startPaymentMethodUpdate(
   contactId: string
 ): Promise<string> {
-  const { data: flow } =
-    await client.contact.paymentMethod.fetch.put<PaymentFlowResult>(
-      `/${contactId}/payment-method`,
-      { completeUrl }
-    );
-  if (!flow.clientSecret) {
-    throw new Error('Payment flow has no client secret');
-  }
-  return flow.clientSecret;
+  return clientSecretOf(
+    await client.contact.paymentMethod.update(contactId, completeUrl)
+  );
 }
 
 export async function completePaymentMethodUpdate(
   contactId: string,
   paymentFlowId: string
 ): Promise<ContactContributionData> {
-  const { data } = await client.contact.paymentMethod.fetch.post<
-    Serial<ContactContributionData>
-  >(`/${contactId}/payment-method/complete`, { paymentFlowId });
-  return ContactContributionClient.deserialize(data);
+  return await client.contact.paymentMethod.completeUpdate(
+    contactId,
+    paymentFlowId
+  );
 }
 
 /**

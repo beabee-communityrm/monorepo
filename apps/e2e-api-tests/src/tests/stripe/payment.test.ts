@@ -252,10 +252,11 @@ describe.skipIf(!hasStripeKey)(
       const before = await getContributionRow(contactId);
 
       await expect(
-        client.contact.paymentMethod.fetch.put(`/${contactId}/payment-method`, {
-          completeUrl: client.signup.completeUrl,
-          paymentMethod: PaymentMethod.StripeSEPA,
-        })
+        client.contact.paymentMethod.update(
+          contactId,
+          client.signup.completeUrl,
+          PaymentMethod.StripeSEPA
+        )
       ).rejects.toMatchObject({
         code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION,
       });

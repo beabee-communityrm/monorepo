@@ -87,7 +87,7 @@ const fetchLastPayment = async () => {
  * recent successful payment. If the payment fails to load, it's left out.
  */
 const loadContribution = async (): Promise<HomeContributionData> => {
-  const info = await client.contact.contribution.get();
+  const info = await client.contact.contribution.get('me');
 
   const hasCurrentContribution =
     info.membershipStatus === MembershipStatus.Expiring ||
