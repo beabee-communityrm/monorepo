@@ -1,11 +1,9 @@
 import {
-  type ContactContributionData,
   ContributionPeriod,
   ContributionType,
   PaymentMethod,
-  type Serial,
 } from '@beabee/beabee-common';
-import { BeabeeClient, ContactContributionClient } from '@beabee/client';
+import { BeabeeClient } from '@beabee/client';
 import { superadmin } from '@beabee/test-utils/personas';
 import { api } from '@beabee/test-utils/test-data';
 
@@ -20,13 +18,6 @@ describe('Manual contribution API', () => {
     token: superadmin.apiKey,
   });
   let contactId: string;
-
-  async function getContribution() {
-    const { data } = await client.contact.contribution.fetch.get<
-      Serial<ContactContributionData>
-    >(`/${contactId}/contribution`);
-    return ContactContributionClient.deserialize(data);
-  }
 
   beforeAll(async () => {
     const contact = await seed.contact({ lastname: 'Manual' });
@@ -70,7 +61,7 @@ describe('Manual contribution API', () => {
       payment: { method: PaymentMethod.Manual },
     });
 
-    const contribution = await getContribution();
+    const contribution = await client.contact.contribution.get(contactId);
     expect(contribution).toMatchObject({
       type: ContributionType.Manual,
       amount: 60,
@@ -91,17 +82,14 @@ describe('Manual contribution API', () => {
   });
 
   it('changes the amount and period of a manual contribution', async () => {
-    await client.contact.contribution.fetch.patch(
-      `/${contactId}/contribution`,
-      {
-        amount: 10,
-        period: ContributionPeriod.Monthly,
-        payFee: false,
-        prorate: false,
-      }
-    );
+    await client.contact.contribution.update(contactId, {
+      amount: 10,
+      period: ContributionPeriod.Monthly,
+      payFee: false,
+      prorate: false,
+    });
 
-    expect(await getContribution()).toMatchObject({
+    expect(await client.contact.contribution.get(contactId)).toMatchObject({
       type: ContributionType.Manual,
       amount: 10,
       period: ContributionPeriod.Monthly,
@@ -111,7 +99,7 @@ describe('Manual contribution API', () => {
   it('removes the contribution', async () => {
     await client.contact.contribution.remove(contactId);
 
-    const contribution = await getContribution();
+    const contribution = await client.contact.contribution.get(contactId);
     expect(contribution.type).toBe(ContributionType.None);
     expect(contribution.amount).toBeUndefined();
   });
