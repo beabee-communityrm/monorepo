@@ -4,7 +4,14 @@ import {
   PaymentMethod,
 } from '@beabee/beabee-common';
 
-import { IsEnum, IsOptional, IsString, NotEquals } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  NotEquals,
+  ValidateNested,
+} from 'class-validator';
 
 import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 
@@ -31,4 +38,16 @@ export class StartPaymentFlowDto {
 export class CompletePaymentFlowDto {
   @IsString()
   paymentFlowId!: string;
+}
+
+export class CompletePaymentFlowParamsV2Dto {
+  /** The ID the provider handed the member back with */
+  @IsString()
+  id!: string;
+}
+
+export class CompletePaymentFlowV2Dto {
+  @ValidateNested()
+  @Type(() => CompletePaymentFlowParamsV2Dto)
+  payment!: CompletePaymentFlowParamsV2Dto;
 }

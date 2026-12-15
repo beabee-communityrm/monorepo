@@ -21,12 +21,17 @@ import DispatchService from '@beabee/core/services/DispatchService';
 import IdpService from '@beabee/core/services/IdpService';
 import NewsletterService from '@beabee/core/services/NewsletterService';
 import PaymentFlowService from '@beabee/core/services/PaymentFlowService';
+import PaymentFlowServiceV2 from '@beabee/core/services/PaymentFlowServiceV2';
 import PaymentService from '@beabee/core/services/PaymentService';
-import { AuthInfo, ManualContributionForm } from '@beabee/core/type';
+import {
+  AuthInfo,
+  PaymentFlowFormStartContribution,
+  PaymentFlowResultV2,
+} from '@beabee/core/type';
 import { generatePassword } from '@beabee/core/utils/auth';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
-import { plainToInstance } from 'class-transformer';
+import { ClassConstructor, plainToInstance } from 'class-transformer';
 import { Request, Response } from 'express';
 import {
   Authorized,
@@ -77,8 +82,10 @@ import {
 } from '#api/dto/ContactRoleDto';
 import {
   StartContributionDto,
+  StartContributionV2Dto,
   StartManualContributionDto,
   UpdateContributionDto,
+  UpdatePaymentMethodV2Dto,
 } from '#api/dto/ContributionDto';
 import { PaginatedDto } from '#api/dto/PaginatedDto';
 import {
@@ -88,6 +95,7 @@ import {
 } from '#api/dto/PaymentDto';
 import {
   CompletePaymentFlowDto,
+  CompletePaymentFlowV2Dto,
   PaymentFlowResultDto,
   StartPaymentFlowDto,
 } from '#api/dto/PaymentFlowDto';
@@ -149,9 +157,10 @@ export class ContactController {
     }
 
     if (data.contribution) {
-      await PaymentService.setManualContribution(
+      await PaymentFlowServiceV2.startPaymentFlow(
         contact,
-        this.toManualContributionForm(data.contribution)
+        this.toStartContributionForm(data.contribution),
+        data.contribution.payment
       );
     }
 
@@ -342,29 +351,25 @@ export class ContactController {
   }
 
   /**
-   * Start a contribution. A request with a payment object sets the
-   * contribution straight away, one without starts a payment flow
+   * Start a contribution. A request with a payment object goes to
+   * PaymentFlowServiceV2, one without to PaymentFlowService
    */
   @Post('/:id/contribution')
   async startContribution(
     @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    // The two request shapes have no common class, so each is validated here
+    // The request shapes have no common class, so each is validated here
     @Body({ validate: false })
-    body: StartContributionDto | StartManualContributionDto
+    body: StartContributionDto | StartContributionV2Dto
   ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
     if ('payment' in body) {
-      const manual = plainToInstance(StartManualContributionDto, body);
-      await validateOrReject(manual);
-      if (!auth.roles.includes('admin')) {
-        throw new UnauthorizedError();
-      }
-
-      await PaymentService.setManualContribution(
+      const data = await this.toV2Request(auth, body, StartContributionV2Dto);
+      const result = await PaymentFlowServiceV2.startPaymentFlow(
         target,
-        this.toManualContributionForm(manual)
+        this.toStartContributionForm(data),
+        data.payment
       );
-      return await this.getContribution(target);
+      return await this.toV2Response(target, result);
     }
 
     const data = plainToInstance(StartContributionDto, body);
@@ -512,8 +517,17 @@ export class ContactController {
   @Post('/:id/contribution/complete')
   async completeStartContribution(
     @TargetUser() target: Contact,
-    @Body() data: CompletePaymentFlowDto
-  ): Promise<GetContactContributionDto> {
+    // The request shapes have no common class, so each is validated here
+    @Body({ validate: false })
+    body: CompletePaymentFlowDto | CompletePaymentFlowV2Dto
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    if ('payment' in body) {
+      return await this.completeV2(target, body);
+    }
+
+    const data = plainToInstance(CompletePaymentFlowDto, body);
+    await validateOrReject(data);
+
     const result = await PaymentFlowService.completePaymentFlowAndProcess(
       target,
       data.paymentFlowId
@@ -534,15 +548,82 @@ export class ContactController {
     await PaymentService.removeContribution(target);
   }
 
-  private toManualContributionForm(
-    data: StartManualContributionDto
-  ): ManualContributionForm {
+  private toStartContributionForm(
+    data: StartContributionV2Dto | StartManualContributionDto
+  ): PaymentFlowFormStartContribution {
     return {
+      action: 'start-contribution',
       monthlyAmount: getMonthlyAmount(data.amount, data.period),
       period: data.period,
-      ...(data.payment.source && { source: data.payment.source }),
-      ...(data.payment.reference && { reference: data.payment.reference }),
+      payFee: 'payFee' in data && !!data.payFee,
     };
+  }
+
+  /**
+   * Validate a V2 request and check that its sender may start the payment
+   * flow it names
+   *
+   * @param auth Who sent the request
+   * @param body The request body
+   * @param dto The request shape
+   * @returns The validated request
+   */
+  private async toV2Request<T extends object>(
+    auth: AuthInfo,
+    body: { payment?: { method?: PaymentMethod } },
+    dto: ClassConstructor<T>
+  ): Promise<T> {
+    const data = plainToInstance(dto, body);
+    await validateOrReject(data);
+    if (
+      PaymentFlowServiceV2.needsAdmin(body.payment?.method) &&
+      !auth.roles.includes('admin')
+    ) {
+      throw new UnauthorizedError();
+    }
+    return data;
+  }
+
+  /**
+   * Answer a V2 request with how its payment flow went
+   *
+   * @param target The contact the flow is for
+   * @param result How the flow went
+   * @returns Where to send the member, or the contact's contribution
+   */
+  private async toV2Response(
+    target: Contact,
+    result: PaymentFlowResultV2
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    switch (result.status) {
+      case 'redirect':
+        return plainToInstance(PaymentFlowResultDto, {
+          redirectUrl: result.redirectUrl,
+        });
+      case 'requires-action':
+        throw new PaymentRequiresActionError(result.clientSecret);
+      case 'done':
+        return await this.getContribution(target);
+    }
+  }
+
+  /**
+   * Complete a V2 payment flow the member returns from a redirect for
+   *
+   * @param target The contact the flow is for
+   * @param body The request body
+   * @returns The contact's contribution
+   */
+  private async completeV2(
+    target: Contact,
+    body: object
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    const data = plainToInstance(CompletePaymentFlowV2Dto, body);
+    await validateOrReject(data);
+    return await this.toV2Response(
+      target,
+      await PaymentFlowServiceV2.completePaymentFlow(target, data.payment.id)
+    );
   }
 
   @Post('/:id/payment')
@@ -605,9 +686,29 @@ export class ContactController {
 
   @Put('/:id/payment-method')
   async updatePaymentMethod(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    @Body() data: StartPaymentFlowDto
-  ): Promise<PaymentFlowResultDto> {
+    // The request shapes have no common class, so each is validated here
+    @Body({ validate: false })
+    body: StartPaymentFlowDto | UpdatePaymentMethodV2Dto
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    if ('payment' in body) {
+      const { payment } = await this.toV2Request(
+        auth,
+        body,
+        UpdatePaymentMethodV2Dto
+      );
+      const result = await PaymentFlowServiceV2.startPaymentFlow(
+        target,
+        { action: 'update-payment-method' },
+        payment
+      );
+      return await this.toV2Response(target, result);
+    }
+
+    const data = plainToInstance(StartPaymentFlowDto, body);
+    await validateOrReject(data);
+
     // Use existing payment method if one is not provided.
     // This means the user is changing to the same payment method but with new
     // payment details (e.g. new card). A manual one has no details to change
@@ -640,8 +741,17 @@ export class ContactController {
   @Post('/:id/payment-method/complete')
   async completeUpdatePaymentMethod(
     @TargetUser() target: Contact,
-    @Body() data: CompletePaymentFlowDto
-  ): Promise<GetContactContributionDto> {
+    // The request shapes have no common class, so each is validated here
+    @Body({ validate: false })
+    body: CompletePaymentFlowDto | CompletePaymentFlowV2Dto
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    if ('payment' in body) {
+      return await this.completeV2(target, body);
+    }
+
+    const data = plainToInstance(CompletePaymentFlowDto, body);
+    await validateOrReject(data);
+
     await PaymentFlowService.completePaymentFlowAndProcess(
       target,
       data.paymentFlowId
