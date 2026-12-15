@@ -15,7 +15,6 @@ import type {
   Contact,
   ContactContribution,
   ContactPaymentAccount,
-  Content,
   Notice,
   Payment,
 } from '@beabee/core/models';
@@ -128,7 +127,7 @@ export interface Seeder {
   content<Id extends ContentId>(
     id: Id,
     data: Partial<ContentData<Id>>
-  ): Promise<Content>;
+  ): Promise<void>;
   options(options: OptionsFactoryOptions): Promise<void>;
 }
 
