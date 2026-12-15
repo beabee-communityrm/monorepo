@@ -4,11 +4,12 @@ import {
   type Rule,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
+import { createDevClient } from '@beabee/test-utils';
 import { superadmin } from '@beabee/test-utils/personas';
 import { newsletterGroups } from '@beabee/test-utils/seed';
 import { api } from '@beabee/test-utils/test-data';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { seed } from '#utils/database.ts';
 
@@ -28,6 +29,7 @@ interface TestMember {
 }
 
 describe('Contact newsletter groups API', () => {
+  const dev = createDevClient();
   let admin: BeabeeClient;
   let member: TestMember;
   let unsubscribedMember: TestMember;
@@ -52,7 +54,7 @@ describe('Contact newsletter groups API', () => {
     createdContactIds.push(contact.id);
 
     if (groups) {
-      await admin.fetch.post(`/dev/newsletter-contact/${contact.id}`);
+      await dev.syncNewsletterContact(contact.id);
     }
 
     const client = new BeabeeClient({
@@ -79,7 +81,7 @@ describe('Contact newsletter groups API', () => {
       token: superadmin.apiKey,
     });
 
-    await admin.fetch.post('/dev/newsletter-groups', [KOMBUCHA, TEA, COFFEE]);
+    await dev.setNewsletterGroups([KOMBUCHA, TEA, COFFEE]);
     await admin.integrations.refreshNewsletterGroups();
 
     member = await createMember([KOMBUCHA.id, TEA.id]);
@@ -274,10 +276,7 @@ describe('Contact newsletter groups API', () => {
       }
     ): Promise<string> {
       await admin.signup.start({ email, ...newsletter });
-      const { data: signupFlow } = await admin.fetch.get<{ id: string }>(
-        `/dev/signup-flow/${email}`
-      );
-      await admin.signup.confirmEmail(signupFlow.id);
+      await admin.signup.confirmEmail(await dev.getSignupFlowId(email));
 
       const { items } = await admin.contact.list({
         rules: {
@@ -292,15 +291,6 @@ describe('Contact newsletter groups API', () => {
     function uniqueEmail(): string {
       return `nl-signup-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
     }
-
-    // Starting and confirming a signup are both rate limited per user
-    beforeEach(async () => {
-      await admin.fetch.post('/dev/clear-rate-limiter-cache');
-    });
-
-    afterAll(async () => {
-      await admin.fetch.post('/dev/clear-rate-limiter-cache');
-    });
 
     it('should apply the default status to a new contact', async () => {
       const contactId = await signUp(uniqueEmail());
