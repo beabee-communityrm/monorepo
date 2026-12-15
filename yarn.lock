@@ -643,6 +643,7 @@ __metadata:
     "@beabee/prettier-config": "workspace:^"
     "@beabee/tsconfig": "workspace:^"
     "@inquirer/prompts": "npm:^8.8.1"
+    "@types/yargs": "npm:^17.0.35"
     chalk: "npm:^6.0.1"
     concurrently: "npm:^10.0.7"
     csv-parse: "npm:^7.0.3"
