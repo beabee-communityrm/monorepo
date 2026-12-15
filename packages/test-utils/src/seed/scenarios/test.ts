@@ -15,6 +15,9 @@ export const newsletterGroups = {
   kombucha: { id: 'b8e4acb751', label: 'Kombucha' },
 };
 
+/** The callout anyone can answer anonymously */
+export const anonymousCalloutId = '2e2bac33-451f-46d3-a4a2-fde098d9cb67';
+
 const inMonths = (months: number): Date => {
   const date = new Date();
   date.setMonth(date.getMonth() + months);
@@ -46,20 +49,20 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
   }
 
   await seed.callout({
-    id: '2e2bac33-451f-46d3-a4a2-fde098d9cb67',
-    slug: 'test-cnr-anonymous',
+    id: anonymousCalloutId,
+    slug: 'your-street',
     access: CalloutAccess.OnlyAnonymous,
     hidden: false,
     slides: [
       {
         id: 'slide1',
-        title: 'Name',
+        title: 'About you',
         components: [
           {
             id: 'name',
             key: 'name',
             type: CalloutComponentType.INPUT_TEXT_FIELD,
-            label: 'Name',
+            label: 'Your name',
             input: true,
             validate: { required: true, minLength: 5 },
           },
@@ -67,19 +70,19 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
             id: 'email',
             key: 'email',
             type: CalloutComponentType.INPUT_EMAIL,
-            label: 'Email',
+            label: 'Your email',
             input: true,
           },
           {
-            id: 'testFramework',
-            key: 'testFramework',
+            id: 'needs',
+            key: 'needs',
             type: CalloutComponentType.INPUT_SELECTABLE_SELECTBOXES,
-            label: 'Test framework',
+            label: 'What does your street need?',
             input: true,
             values: [
-              { label: 'Playwright', value: 'playwright' },
-              { label: 'Vitest', value: 'vitest' },
-              { label: 'Other', value: 'other' },
+              { label: 'Bike lanes', value: 'bikeLanes' },
+              { label: 'Street lighting', value: 'streetLighting' },
+              { label: 'Something else', value: 'other' },
             ],
             // Shown once a name is entered
             conditional: { show: false, when: 'name', eq: '' },
@@ -88,8 +91,8 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
       },
     ],
     variant: {
-      title: 'Anonymous callout',
-      excerpt: 'Callout for anonymous responses',
+      title: 'What should change on your street?',
+      excerpt: 'Tell us, with or without an account',
     },
   });
 

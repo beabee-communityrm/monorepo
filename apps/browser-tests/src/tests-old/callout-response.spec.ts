@@ -19,7 +19,7 @@ test("Answer callout", async ({ browser, page }) => {
 
     const calloutTile = await memberPage.getByRole("heading", {
       level: 3,
-      name: "Anonymous callout",
+      name: "What should change on your street?",
     });
 
     await expect(
@@ -28,7 +28,7 @@ test("Answer callout", async ({ browser, page }) => {
     ).toBeVisible();
 
     await calloutTile.click();
-    await memberPage.waitForURL(/\/test-cnr-anonymous/);
+    await memberPage.waitForURL(/\/your-street/);
 
     await memberPage.getByRole("button", { name: /Get started/i }).click();
 
@@ -36,7 +36,7 @@ test("Answer callout", async ({ browser, page }) => {
     await nameField.pressSequentially(memberName, { delay: 100 }); // Fill name field to show checkbox
 
     await memberPage.locator('input[name="data[email]"]').fill(member.email);
-    await memberPage.getByRole("checkbox", { name: /vitest/i }).check();
+    await memberPage.getByRole("checkbox", { name: /bike lanes/i }).check();
 
     await nameField.fill(memberName); // Displaying checkbox re-renders parts of the form. Fill name field properly here
 
@@ -50,13 +50,13 @@ test("Answer callout", async ({ browser, page }) => {
   });
 
   await test.step("Answer as guest", async () => {
-    await page.goto("/crowdnewsroom/test-cnr-anonymous");
+    await page.goto("/crowdnewsroom/your-street");
     await page.getByRole("button", { name: /Get started/i }).click();
 
     const nameField = page.locator('input[name="data[name]"]');
 
     await nameField.pressSequentially(guestName.slice(0, 4), { delay: 100 });
-    await page.getByRole("checkbox", { name: /playwright/i }).check();
+    await page.getByRole("checkbox", { name: /street lighting/i }).check();
 
     // Button should not be enabled. Name needs to be 5+ characters
     await expect(
@@ -84,7 +84,7 @@ test("Answer callout", async ({ browser, page }) => {
     await adminPage.goto("/admin/crowdnewsroom");
 
     await adminPage
-      .locator('a[href="/admin/crowdnewsroom/view/test-cnr-anonymous"]')
+      .locator('a[href="/admin/crowdnewsroom/view/your-street"]')
       .click();
 
     await adminPage.getByRole("button", { name: /see all/i }).click();
@@ -106,7 +106,7 @@ test("Answer callout", async ({ browser, page }) => {
     await expect(
       adminPage.getByText(member.email, { exact: true }),
     ).toBeVisible();
-    await expect(adminPage.getByText(/vitest/i)).toBeVisible();
+    await expect(adminPage.getByText(/bike lanes/i)).toBeVisible();
 
     await adminPage.goBack();
 
@@ -121,6 +121,6 @@ test("Answer callout", async ({ browser, page }) => {
     await expect(
       adminPage.getByText(guestEmail, { exact: true }),
     ).toBeVisible();
-    await expect(adminPage.getByText(/playwright/i)).toBeVisible();
+    await expect(adminPage.getByText(/street lighting/i)).toBeVisible();
   });
 });
