@@ -106,6 +106,8 @@ For all TypeScript, JavaScript, and Vue files:
 
 **Tests:** Never mock an external provider's API (IdP, Stripe, newsletter) to assert its contract; such tests only restate our assumptions. Test our own logic (caching, guards, mapping) and verify the contract against the real provider.
 
+**E2E test data:** factories from `@beabee/test-utils/seed`, never the API client | API calls via `@beabee/client`, raw requests only for the exceptions in `packages/test-utils/README.md`
+
 ## Backend
 
 - Validate request input declaratively: `@QueryParams()` + `api/dto/*OptsDto`, `@Params()` + `api/params/`, `@Body()` + DTO | custom rules → `api/validators/` (`ValidateBy` + `buildMessage`, e.g. `IsTrustedUrl`) | handlers receive validated input

@@ -6,7 +6,11 @@
     "moduleResolution": "NodeNext",
     "rootDir": "./src",
     "resolveJsonModule": true,
-    "types": ["node"]
+    "types": ["node"],
+    // The seed loads core's sources through @beabee/test-utils, which are
+    // checked with these settings, the ones core itself builds with
+    "experimentalDecorators": true,
+    "verbatimModuleSyntax": false
   },
   "include": ["./src/**/*"]
 }

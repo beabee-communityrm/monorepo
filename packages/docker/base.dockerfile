@@ -39,9 +39,6 @@ COPY --chown=node:node apps/e2e-api-tests/package.json /opt/apps/e2e-api-tests/p
 COPY --chown=node:node packages/prettier-config /opt/packages/prettier-config
 COPY --chown=node:node packages/tsconfig /opt/packages/tsconfig
 
-# Copy apps with relevant content
-COPY --chown=node:node apps/dev-cli /opt/apps/dev-cli
-
 ENV NODE_ENV=production
 ENV NODE_OPTIONS=--enable-source-maps
 # glibc's default allocator never returns fragmented arenas to the OS, so RSS
@@ -71,7 +68,6 @@ COPY apps/backend /opt/apps/backend
 COPY apps/backend-cli /opt/apps/backend-cli
 COPY apps/legacy /opt/apps/legacy
 COPY apps/webhooks /opt/apps/webhooks
-COPY apps/dev-cli /opt/apps/dev-cli
 
 RUN yarn build
 

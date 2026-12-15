@@ -29,6 +29,10 @@ const stackUpCommand: CommandModule<object, StackUpArgs> = {
       .option('integrations', {
         type: 'string',
         describe: `Integrations to enable, comma-separated, or none; later runs keep them. Available: ${Object.keys(INTEGRATIONS).join(', ')}`,
+      })
+      .option('scenario', {
+        type: 'string',
+        describe: 'Write this scenario to the database, see seed list',
       }),
   handler: (argv: ArgumentsCamelCase<StackUpArgs>) => stackUp(argv),
 };

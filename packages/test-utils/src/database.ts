@@ -11,6 +11,20 @@ export * from '@beabee/core/models';
 export { PaymentProviderName } from '@beabee/core/type';
 
 /**
+ * The database URL of the stack whose settings are given, through the port
+ * it publishes: the stack's services reach it by its service name instead
+ */
+export function stackDatabaseUrl(env: NodeJS.Dict<string>): string {
+  if (!env.BEABEE_DATABASE_URL || !env.DB_PORT) {
+    throw new Error('BEABEE_DATABASE_URL and DB_PORT must be set');
+  }
+  const url = new URL(env.BEABEE_DATABASE_URL);
+  url.hostname = 'localhost';
+  url.port = env.DB_PORT;
+  return url.href;
+}
+
+/**
  * Create a connection to a local stack's database that reads and writes
  * through the core entities. Call `initialize()` before using it
  * @param databaseUrl Must point at `localhost` or a `*.localhost` name
