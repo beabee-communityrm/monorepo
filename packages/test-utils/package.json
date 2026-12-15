@@ -20,6 +20,7 @@
     "format": "prettier --write src"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1165.0",
     "@beabee/beabee-common": "workspace:^",
     "@beabee/client": "workspace:^",
     "@beabee/core": "workspace:^",

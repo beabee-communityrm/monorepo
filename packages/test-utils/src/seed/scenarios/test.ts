@@ -4,7 +4,6 @@ import {
   ContributionPeriod,
   NewsletterStatus,
 } from '@beabee/beabee-common';
-import { Email } from '@beabee/core/models';
 
 import { member, superadmin } from '../../personas.ts';
 import type { Scenario, Seeder } from '../../types/seed.ts';
@@ -94,7 +93,7 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
     },
   });
 
-  await seed.db.getRepository(Email).save({
+  await seed.email({
     id: '7cd859c9-efdc-4f7f-8e2f-022404a65af4',
     templateId: 'setup-account',
     name: 'Setup account',

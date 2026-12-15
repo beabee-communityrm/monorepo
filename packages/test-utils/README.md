@@ -19,6 +19,6 @@ Shared data and helpers for the API tests (`apps/e2e-api-tests`) and the browser
   - a login whose session must stay separate, in a Playwright browser context or as a second session of one contact: the client keeps one cookie store per process
   - requests from other services, such as signed Stripe webhooks
 
-`createSeeder(db)` binds the factories to a connection: `seed.contact(...)`, `seed.callout(...)`, `seed.calloutResponse(...)`, `seed.payment(...)`, `seed.notice(...)`, `seed.content(id, data)`, `seed.options({...})`, and `seed.db` for rows without a factory.
+`createSeeder(db)` binds the factories to a connection: `seed.contact(...)`, `seed.callout(...)`, `seed.calloutResponse(...)`, `seed.payment(...)`, `seed.notice(...)`, `seed.content(id, data)` (each field where the API stores it), `seed.options({...})`, `seed.email(...)`, and `seed.db` for rows without a factory. `createSeeder(db, stack)` also writes to the stack's storage: `seed.image(...)` stores an SVG image in its MinIO and returns the path content and callouts refer to. `seed apply` passes the stack; tests don't need it.
 
 A scenario lists its personas and writes its data in `apply`, which gets a seeder bound to the seed transaction; register it in `src/seed/scenarios/index.ts`. Dates are relative to when it is applied, and every row has a fixed ID, so applying it again updates the same rows. The `test` scenario holds only what the tests read, and changes only when a test needs it.
