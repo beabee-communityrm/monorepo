@@ -9,7 +9,8 @@ import {
   getStackLocation,
 } from '../utils/stack.ts';
 
-const ADMIN_PASSWORD = 'beabee-admin';
+// Meets the app's password rules, which the login form checks too
+const ADMIN_PASSWORD = 'BeabeeAdmin1';
 
 /** Bring the checkout's stack up, with its data from earlier runs */
 export async function stackUp({

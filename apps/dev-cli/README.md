@@ -33,7 +33,7 @@ yarn dev-cli stack url [--vite]
 
 1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the enabled integrations' fixed settings and the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
 2. Runs `docker compose up -d`, which starts the services without a profile and those of the enabled integrations' profiles, and runs the migrations
-3. Sets up the stack with backend-cli: creates the superadmin `<name>+admin@test.beabee.io` with the password `beabee-admin` unless it exists, runs the enabled integrations' setup and sets the join form's payment methods to theirs. Then it prints the URLs
+3. Sets up the stack with backend-cli: creates the superadmin `<name>+admin@test.beabee.io` with the password `BeabeeAdmin1` unless it exists, runs the enabled integrations' setup and sets the join form's payment methods to theirs. Then it prints the URLs
 
 `--integrations` enables integrations, comma-separated, or `none`; later runs without it keep the last selection (`STACK_INTEGRATIONS` in `.env`). Each integration has its own section in `env.local`, so integrations that share a key, such as an API key, keep their own values:
 
