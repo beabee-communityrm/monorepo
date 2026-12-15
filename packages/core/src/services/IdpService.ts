@@ -18,6 +18,7 @@ import { emailService } from '#services/EmailService';
 import { imageService } from '#services/ImageService';
 import { optionsService } from '#services/OptionsService';
 import type { IdpLoginAction, IdpLoginTexts, IdpProvider } from '#type/index';
+import { maskEmail } from '#utils/log';
 
 const log = mainLogger.child({ app: 'idp-service' });
 
@@ -77,7 +78,10 @@ class IdpService {
       log.info(`Created IdP account ${subject} for contact ${contact.id}`);
       return subject;
     } catch (err) {
-      log.error(`Failed to create IdP account for ${contact.email}`, err);
+      log.error(
+        `Failed to create IdP account for ${maskEmail(contact.email)}`,
+        err
+      );
       return null;
     }
   }

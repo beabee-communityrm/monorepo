@@ -26,6 +26,7 @@ import {
   UpdateNewsletterContact,
   UpsertMCMemberResponse,
 } from '#type/index';
+import { maskEmail } from '#utils/log';
 
 const log = mainLogger.child({ app: 'mailchimp-provider' });
 
@@ -101,7 +102,7 @@ export class MailchimpProvider implements NewsletterProvider {
     });
 
     if (resp.status === 200) {
-      log.info('Updated member ' + contact.email);
+      log.info('Updated member ' + maskEmail(contact.email));
       return mcMemberToNlContact(resp.data);
     } else if (
       resp.status === 400 &&
@@ -117,7 +118,7 @@ export class MailchimpProvider implements NewsletterProvider {
       resp.data?.title === 'Member In Compliance State'
     ) {
       log.info(
-        `Member ${contact.email} had status ${resp.data.title}, trying to re-add them`
+        `Member ${maskEmail(contact.email)} had status ${resp.data.title}, trying to re-add them`
       );
       const resp2 = await this.api.instance.request<
         any,
@@ -152,7 +153,7 @@ export class MailchimpProvider implements NewsletterProvider {
     key: string,
     oldKey = key
   ): Promise<NewsletterContact> {
-    log.info('Upsert contact ' + contact.email);
+    log.info('Upsert contact ' + maskEmail(contact.email));
 
     const updatedContact = await this.upsertContactOrTryPending(
       contact,
@@ -186,7 +187,7 @@ export class MailchimpProvider implements NewsletterProvider {
     email: string,
     tags: Record<string, boolean>
   ): Promise<void> {
-    log.info('Update tags for ' + email, { tags });
+    log.info('Update tags for ' + maskEmail(email), { tags });
 
     await this.api.instance.post(getMCMemberUrl(this.listId, email) + '/tags', {
       tags: Object.entries(tags).map(([name, active]) => ({
