@@ -6,9 +6,18 @@ on:
   workflow_dispatch:
 
 jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   run-browser-tests:
     # Skipped on pull requests so the required check passes there; the merge queue runs it
-    if: github.event_name != 'pull_request'
+    # unless the group only changes docs or is a single PR with the skip-tests label. A failed
+    # detection leaves the output empty and runs it
+    needs: changes
+    if: github.event_name != 'pull_request' && !cancelled() && needs.changes.outputs.e2e != 'false'
     runs-on: ubuntu-24.04
 
     steps:

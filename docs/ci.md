@@ -21,6 +21,13 @@ PR push ──► check-and-unit-tests, lint ──► approval ──► merge 
 
 The two E2E workflows also trigger on `pull_request`, but their jobs are skipped there. A PR has to show every required check before it can join the queue, and a skipped job counts as passed. The queue then runs them for real.
 
+In the merge queue, `changes.yml` decides which tests a merge group needs:
+
+- If the group only changes `*.md` files and files under `docs/`, every test job is skipped.
+- If the group is a single PR with the `skip-tests` label, the E2E jobs (`run-api-tests`, `run-browser-tests`, `run-stripe-tests`) are skipped; `check-and-unit-tests` still runs. Add the label only to changes you are sure the E2E tests can't catch.
+
+A group also contains every PR queued ahead of it, so a labeled PR queued behind another PR runs the tests. If the detection fails, the tests run.
+
 ## Merging a pull request
 
 1. Get one approval, unless you are a repository admin. Pushing a new commit dismisses it.
