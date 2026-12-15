@@ -22,6 +22,9 @@ import {
  * Implemented by specific providers (Stripe, GoCardless) to manage contributions.
  */
 export abstract class PaymentProvider {
+  // Public, like save(), only for the V2 flow providers. TODO: make all three
+  // protected again when PaymentFlowService (V1) is removed and the V2 flow
+  // providers move into the payment providers
   readonly contribution: ContactContribution;
   readonly account: ContactPaymentAccount;
   protected readonly contact: Contact;
@@ -45,7 +48,8 @@ export abstract class PaymentProvider {
 
   /**
    * Updates the contribution and account data in the database. The account is
-   * only updated, never created, so one removed in the meantime stays removed
+   * only updated, never created, so one removed in the meantime stays removed.
+   * Public only for the V2 flow providers, see contribution and account
    */
   async save(): Promise<void> {
     await getRepository(ContactContribution).update(this.contact.id, {
