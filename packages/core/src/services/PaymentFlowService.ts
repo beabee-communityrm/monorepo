@@ -66,10 +66,11 @@ class PaymentFlowService {
     contact: Contact,
     paymentFlowId: string
   ): Promise<UpdateContributionResult | undefined> {
-    const flow = await getRepository(PaymentFlow).findOneBy({
+    const flow = await getRepository<PaymentFlow>(PaymentFlow).findOneBy({
       paymentFlowId,
     });
-    if (!flow) {
+    // The table also holds the flows of PaymentFlowServiceV2
+    if (!flow || !('paymentMethod' in flow.params)) {
       throw new NotFoundError();
     }
 

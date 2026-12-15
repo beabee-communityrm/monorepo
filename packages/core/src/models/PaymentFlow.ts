@@ -1,4 +1,4 @@
-import { PaymentFlowParams } from '@beabee/beabee-common';
+import { PaymentFlowParams, PaymentFlowParamsV2 } from '@beabee/beabee-common';
 
 import {
   Column,
@@ -11,7 +11,7 @@ import { PaymentFlowForm } from '#type/index';
 
 @Entity()
 export class PaymentFlow<
-  TParams extends PaymentFlowParams = PaymentFlowParams,
+  TParams extends PaymentFlowParams | PaymentFlowParamsV2 = PaymentFlowParams,
 > {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -22,6 +22,10 @@ export class PaymentFlow<
   @Column()
   paymentFlowId!: string;
 
+  /**
+   * What the flow was started with. The shape tells whose flow it is:
+   * PaymentFlowService's or PaymentFlowServiceV2's
+   */
   @Column({ type: 'jsonb' })
   params!: TParams;
 
