@@ -17,6 +17,7 @@ import type {
   Scenario,
   Seeder,
 } from '../../types/seed.ts';
+import { logoSvg, pictureSvg } from '../../utils/svg.ts';
 import { newsletterGroups, testScenario } from './test.ts';
 
 const PASSWORD = 'BeabeeDev1';
@@ -33,14 +34,18 @@ const inMonths = (months: number): Date => {
 const devId = (n: number): string =>
   `de000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
 
+const titleCase = (text: string): string =>
+  text
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ');
+
 const persona = (n: number, state: string, firstname: string): Persona => ({
   id: devId(n),
   email: `dev-${state}@beabee.io`,
   firstname,
-  lastname: state
-    .split('-')
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join(' '),
+  lastname: titleCase(state),
   password: PASSWORD,
 });
 
@@ -348,8 +353,89 @@ const callouts: DevCallout[] = [
   },
 ];
 
+/** The organisation's name, logo and images, the stack's name for its own */
+async function seedOrganisation(seed: Seeder): Promise<void> {
+  const stackName = seed.stack?.name ?? 'beabee';
+  const name = titleCase(stackName);
+  const picture = (n: number, width: number, height: number) =>
+    seed.image({
+      id: devId(n),
+      svg: pictureSvg(`${stackName}-${n}`, width, height),
+      width,
+      height,
+    });
+
+  await seed.content('general', {
+    organisationName: name,
+    logoUrl: await seed.image({
+      id: devId(401),
+      svg: logoSvg(stackName),
+      width: 400,
+      height: 400,
+    }),
+    backgroundUrl: await picture(402, 1440, 810),
+  });
+  await seed.content('share', {
+    title: `Join ${name}`,
+    description: `${name} is a community newsroom: become a member and help decide what we report on.`,
+    image: await picture(403, 1200, 627),
+  });
+  await seed.email({
+    id: devId(501),
+    templateId: 'welcome',
+    name: 'Welcome',
+    subject: `Welcome to ${name}`,
+    // Emails have no space between paragraphs, so an empty one separates them
+    body: `<p>Hi *|FNAME|*,</p><p></p><p>Thank you for joining ${name}. Your membership pays for the stories our community asks for.</p>`,
+  });
+}
+
+/** The join flow: after paying, members set up their account and answer a survey */
+async function seedJoinSetup(seed: Seeder): Promise<void> {
+  const survey = await seed.callout({
+    id: devId(206),
+    slug: 'join-survey',
+    hidden: true,
+    slides: [
+      {
+        id: 'about-you',
+        title: 'About you',
+        components: [
+          radio(
+            'heardFrom',
+            'How did you hear about us?',
+            choices(['Friends', 'Social media', 'Newsletter', 'Other'])
+          ),
+          textarea('interests', 'What should we report on?'),
+        ],
+      },
+    ],
+    variant: { title: 'Welcome survey', excerpt: 'Tell us about yourself' },
+  });
+  await seed.content('join/setup', {
+    welcome: 'Welcome! A few more details and you are all set.',
+    showNewsletterOptIn: true,
+    newsletterTitle: 'Stay in touch',
+    newsletterText: '<p>Hear about new stories and callouts first.</p>',
+    newsletterOptIn: 'Yes, send me the newsletter',
+    newsletterGroups: Object.values(newsletterGroups).map((group) => ({
+      ...group,
+      checked: false,
+    })),
+    showMailOptIn: true,
+    mailTitle: 'Our print edition',
+    mailText: '<p>Members can get our quarterly print edition by post.</p>',
+    mailOptIn: 'Yes, send me the print edition',
+    surveySlug: survey.slug,
+    surveyRequired: false,
+    surveyText: '<p>Help us get to know you: it takes a minute.</p>',
+  });
+}
+
 async function applyDevScenario(seed: Seeder): Promise<void> {
   await testScenario.apply(seed);
+  await seedOrganisation(seed);
+  await seedJoinSetup(seed);
 
   await seedContributor(seed, personas.monthly, states.monthly(5));
   await seedContributor(seed, personas.annual, states.annual(10));
@@ -390,6 +476,12 @@ async function applyDevScenario(seed: Seeder): Promise<void> {
       ...options,
       id,
       hidden: false,
+      image: await seed.image({
+        id: devId(410 + c),
+        svg: pictureSvg(options.slug, 1440, 900),
+        width: 1440,
+        height: 900,
+      }),
       variant: { title, excerpt },
     });
     const count = 4 + c * 3;
@@ -434,7 +526,7 @@ async function applyDevScenario(seed: Seeder): Promise<void> {
 
 export const devScenario: Scenario = {
   description:
-    'Data for working by hand, on top of test: a login per contribution state, contacts, callouts with responses and notices',
+    'Data for working by hand, on top of test: a login per contribution state, contacts, callouts with responses and images, notices, the organisation with its logo and the join flow',
   personas: [...testScenario.personas, ...Object.values(personas)],
   apply: applyDevScenario,
 };
