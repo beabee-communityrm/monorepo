@@ -18,6 +18,8 @@ import {
   it,
 } from 'vitest';
 
+import { seed } from '#utils/database.ts';
+
 describe('ContactMfa API', () => {
   let client: BeabeeClient;
   let testContactId: string;
@@ -32,15 +34,7 @@ describe('ContactMfa API', () => {
       token: testUser.apiKey,
     });
 
-    // Create a test contact
-    const newContact = {
-      email: `test-mfa-${Date.now()}@example.com`,
-      firstname: 'Test',
-      lastname: 'MFA User',
-      password: 'testPassword123!',
-    };
-
-    const contact = await client.contact.create(newContact);
+    const contact = await seed.contact({ lastname: 'MFA User' });
     testContactId = contact.id;
 
     // Setup MFA data
@@ -110,14 +104,7 @@ describe('ContactMfa API', () => {
     });
 
     it('should return null for contact without MFA', async () => {
-      // Create a new contact without MFA
-      const newContact = {
-        email: `test-no-mfa-${Date.now()}@example.com`,
-        firstname: 'Test',
-        lastname: 'No MFA',
-        password: 'testPassword123!',
-      };
-      const contact = await client.contact.create(newContact);
+      const contact = await seed.contact({ lastname: 'No MFA' });
 
       const response = await client.contact.mfa.get(contact.id);
       expect(response).toBeNull();
@@ -189,19 +176,13 @@ describe('Login with MFA', () => {
   let email: string;
 
   beforeEach(async () => {
-    email = `test-mfa-login-${Date.now()}@example.com`;
-    const contact = await adminClient.contact.create({
-      email,
-      firstname: 'Test',
+    const contact = await seed.contact({
       lastname: 'MFA Login',
       password,
+      mfaSecret: secret,
     });
     contactId = contact.id;
-    await adminClient.contact.mfa.create(contactId, {
-      type: CONTACT_MFA_TYPE.TOTP,
-      secret,
-      token: totp.generate(),
-    });
+    email = contact.email;
   });
 
   afterEach(async () => {

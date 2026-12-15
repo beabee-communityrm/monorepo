@@ -49,12 +49,6 @@ describe('Notice API', () => {
 
   describe('list', () => {
     it('should list all notices', async () => {
-      // Create another notice for testing list
-      await noticeClient.create({
-        ...testNotice,
-        name: 'Second Test Notice',
-      });
-
       const { items, total } = await noticeClient.list();
 
       expect(Array.isArray(items)).toBe(true);

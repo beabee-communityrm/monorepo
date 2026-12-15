@@ -101,9 +101,9 @@ test.describe("URLs sent to Matomo", () => {
   test("A CrowdNewsroom keeps its slug", async ({
     page,
     baseURL,
-    createCallout,
+    seed,
   }) => {
-    const slug = await createCallout({
+    const { slug } = await seed.callout({
       access: CalloutAccess.Anonymous,
       responseMode: CalloutResponseMode.Multiple,
     });

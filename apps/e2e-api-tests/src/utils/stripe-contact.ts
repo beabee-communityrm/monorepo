@@ -13,6 +13,7 @@ import {
   ContactPaymentAccount,
   PaymentProviderName,
 } from '@beabee/test-utils/database';
+import type { ContactFactoryOptions } from '@beabee/test-utils/seed';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { randomUUID } from 'crypto';
@@ -25,7 +26,7 @@ import type {
   ContributionRow,
 } from '#types/index.ts';
 
-import { db } from './database.ts';
+import { db, seed } from './database.ts';
 import {
   advanceTestClockToNow,
   confirmSepaSetupIntent,
@@ -51,8 +52,12 @@ const completeUrl = client.signup.completeUrl;
  * Create a contact whose Stripe customer follows a test clock. Both are
  * removed when the test finishes
  * @param daysAgo How far in the past the clock starts
+ * @param options More of the contact's data, such as a contribution
  */
-export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
+export async function createClockContact(
+  daysAgo = 0,
+  options: ContactFactoryOptions = {}
+): Promise<ClockContact> {
   // Files run side by side, so the time alone would not be unique
   const email = `stripe-clock-${randomUUID()}@example.com`;
 
@@ -60,29 +65,18 @@ export async function createClockContact(daysAgo = 0): Promise<ClockContact> {
   onTestFinished(() => deleteTestClock(clockId));
   const customerId = await createTestClockCustomer(clockId, email);
 
-  const contact = await client.contact.create({
+  const contact = await seed.contact({
+    ...options,
     email,
-    firstname: 'Test',
     lastname: 'Clock',
+    paymentAccounts: [
+      { provider: PaymentProviderName.Stripe, customerId },
+      ...(options.paymentAccounts ?? []),
+    ],
   });
   onTestFinished(() => client.contact.delete(contact.id));
 
-  await useClockCustomer(contact.id, customerId);
-
   return { contactId: contact.id, clockId, customerId, email };
-}
-
-/** Make the payment flow use a customer that follows a test clock */
-export async function useClockCustomer(
-  contactId: string,
-  customerId: string
-): Promise<void> {
-  await db
-    .getRepository(ContactPaymentAccount)
-    .upsert({ contactId, provider: PaymentProviderName.Stripe, customerId }, [
-      'contactId',
-      'provider',
-    ]);
 }
 
 async function startFlow(

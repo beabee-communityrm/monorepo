@@ -8,9 +8,11 @@ import {
   PaymentStatus,
   PaymentType,
 } from '@beabee/beabee-common';
+import { PaymentProviderName } from '@beabee/test-utils/database';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
+import { seed } from '#utils/database.ts';
 import {
   client,
   completePayment,
@@ -70,12 +72,7 @@ describe.skipIf(!hasStripeKey)(
     });
 
     it('charges a contact without a contribution once', async () => {
-      const email = `stripe-one-time-${Date.now()}@example.com`;
-      const contact = await client.contact.create({
-        email,
-        firstname: 'Test',
-        lastname: 'Donor',
-      });
+      const contact = await seed.contact({ lastname: 'Donor' });
       onTestFinished(() => client.contact.delete(contact.id));
 
       await completePayment(
@@ -163,17 +160,24 @@ describe.skipIf(!hasStripeKey)(
     });
 
     it('takes a one-time payment from a manual contributor with a reference', async () => {
-      const contact = await client.contact.create({
-        email: `stripe-one-time-${Date.now()}@example.com`,
-        firstname: 'Test',
+      const contact = await seed.contact({
         lastname: 'Manual',
+        contribution: {
+          provider: PaymentProviderName.Manual,
+          period: ContributionPeriod.Monthly,
+          monthlyAmount: 5,
+          payFee: false,
+        },
+        // A manual account keeps the reference as its customer ID
+        paymentAccounts: [
+          {
+            provider: PaymentProviderName.Manual,
+            method: PaymentMethod.Manual,
+            customerId: 'REF-1',
+          },
+        ],
       });
       onTestFinished(() => client.contact.delete(contact.id));
-      await client.contact.contribution.startManual(contact.id, {
-        amount: 5,
-        period: ContributionPeriod.Monthly,
-        payment: { method: PaymentMethod.Manual, reference: 'REF-1' },
-      });
 
       await completePayment(
         contact.id,

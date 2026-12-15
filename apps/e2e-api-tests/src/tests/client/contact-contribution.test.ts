@@ -10,6 +10,8 @@ import { api, testUser } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { seed } from '#utils/database.ts';
+
 describe('Manual contribution API', () => {
   const client = new BeabeeClient({
     host: api.host,
@@ -26,11 +28,7 @@ describe('Manual contribution API', () => {
   }
 
   beforeAll(async () => {
-    const contact = await client.contact.create({
-      email: `manual-contribution-${Date.now()}@example.com`,
-      firstname: 'Test',
-      lastname: 'Manual',
-    });
+    const contact = await seed.contact({ lastname: 'Manual' });
     contactId = contact.id;
   });
 

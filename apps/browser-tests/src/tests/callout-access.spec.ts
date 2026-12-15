@@ -13,15 +13,15 @@ const getMembersOnlyGate = (page: Page, action: string) =>
 
 test("Closed CrowdNewsroom can't be answered", async ({
   page,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
     expires: new Date(Date.now() - 60_000),
   });
-  await createContact();
+  await logInAsNewContact();
 
   await test.step("Details page shows it has ended", async () => {
     await page.goto(`/crowdnewsroom/${slug}`);
@@ -39,11 +39,8 @@ test("Closed CrowdNewsroom can't be answered", async ({
   });
 });
 
-test("Logged-out visitor is asked to log in", async ({
-  page,
-  createCallout,
-}) => {
-  const slug = await createCallout({
+test("Logged-out visitor is asked to log in", async ({ page, seed }) => {
+  const { slug } = await seed.callout({
     access: CalloutAccess.Member,
     responseMode: CalloutResponseMode.Multiple,
   });
@@ -66,14 +63,14 @@ test("Logged-out visitor is asked to log in", async ({
 
 test("Non-member is asked to contribute", async ({
   page,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Member,
     responseMode: CalloutResponseMode.Multiple,
   });
-  const contact = await createContact();
+  const contact = await logInAsNewContact();
 
   await test.step("Member answers and submits", async () => {
     await page.goto(`/crowdnewsroom/${slug}/respond`);
@@ -109,12 +106,12 @@ test("Non-member is asked to contribute", async ({
   }
 });
 
-test("Member can respond", async ({ page, createCallout, createContact }) => {
-  const slug = await createCallout({
+test("Member can respond", async ({ page, seed, logInAsNewContact }) => {
+  const { slug } = await seed.callout({
     access: CalloutAccess.Member,
     responseMode: CalloutResponseMode.Multiple,
   });
-  await createContact();
+  await logInAsNewContact();
 
   await page.goto(`/crowdnewsroom/${slug}`);
   await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();

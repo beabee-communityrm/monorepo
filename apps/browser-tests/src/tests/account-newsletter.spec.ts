@@ -1,40 +1,17 @@
-import { test, expect } from "@playwright/test";
-import {
-  api,
-  rateLimitedTestUser as member,
-  testUser as admin,
-  newsletterGroups,
-} from "@beabee/test-utils/test-data";
-import { nonAdminAuthFile } from "../setup/auth-states";
+import { NewsletterStatus } from "@beabee/beabee-common";
+import { newsletterGroups } from "@beabee/test-utils/test-data";
 
-test.use({ storageState: nonAdminAuthFile });
+import { expect, test } from "../utils/fixtures";
 
 // Groups provided by the test newsletter provider
 const { kombucha: KOMBUCHA, tea: TEA } = newsletterGroups;
 
-test("Manage newsletter subscriptions", async ({ page, request, baseURL }) => {
-  // The account page with the subscriptions tab only exists in the new
-  // frontend, which the router serves when this cookie is set
-  await page.context().addCookies([
-    { name: "beabee_frontend", value: "new", url: baseURL! },
-  ]);
-
-  await test.step("Give the member a known set of groups", async () => {
-    // A full group update also pushes the groups to the newsletter provider,
-    // which is what the unsubscribe below is applied against
-    const response = await request.patch(
-      `${api.host}${api.path}/contact/${member.contactId}`,
-      {
-        headers: { Authorization: `Bearer ${admin.apiKey}` },
-        data: {
-          newsletter: {
-            status: "subscribed",
-            groups: [KOMBUCHA.id, TEA.id],
-          },
-        },
-      },
-    );
-    expect(response.ok(), "Profile update succeeded").toBeTruthy();
+test("Manage newsletter subscriptions", async ({ page, logInAsNewContact }) => {
+  await logInAsNewContact({
+    newsletter: {
+      status: NewsletterStatus.Subscribed,
+      groups: [KOMBUCHA.id, TEA.id],
+    },
   });
 
   const unsubscribeButtons = page.getByRole("button", {
@@ -76,9 +53,7 @@ test("Manage newsletter subscriptions", async ({ page, request, baseURL }) => {
 
   await test.step("Failed unsubscribe keeps the group", async () => {
     await page.route("**/api/1.0/contact/me/newsletter-groups/*", (route) =>
-      route.request().method() === "DELETE"
-        ? route.abort()
-        : route.continue(),
+      route.request().method() === "DELETE" ? route.abort() : route.continue(),
     );
 
     await unsubscribeButtons.click();

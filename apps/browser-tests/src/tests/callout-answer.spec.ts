@@ -4,14 +4,14 @@ import { answer, getAnswerRow, getResponses } from "../utils/callout-response";
 
 test("Member answers, then adds another", async ({
   page,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
   });
-  const contact = await createContact();
+  const contact = await logInAsNewContact();
 
   const getStarted = page.getByRole("link", { name: "Get started" });
   const addAnother = page.getByRole("link", {
@@ -77,14 +77,14 @@ test("Member answers, then adds another", async ({
 
 test("Member answers, then edits", async ({
   page,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.SingleEditable,
   });
-  await createContact();
+  await logInAsNewContact();
 
   const edit = page.getByRole("link", { name: "Edit response" });
   let responseId: string;
@@ -151,14 +151,14 @@ test("Member answers, then edits", async ({
 
 test("Member answers a single-response CrowdNewsroom", async ({
   page,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Single,
   });
-  await createContact();
+  await logInAsNewContact();
 
   await test.step("Answer and submit", async () => {
     await page.goto(`/crowdnewsroom/${slug}`);
@@ -190,14 +190,14 @@ test("Only-anonymous responses aren't linked to the member", async ({
   page,
   context,
   baseURL,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.OnlyAnonymous,
     responseMode: CalloutResponseMode.Multiple,
   });
-  await createContact();
+  await logInAsNewContact();
 
   await test.step("Member answers and submits", async () => {
     await page.goto(`/crowdnewsroom/${slug}/respond`);
@@ -230,17 +230,17 @@ test("Only-anonymous responses aren't linked to the member", async ({
   });
 });
 
-test("Custom thanks redirect", async ({ page, createCallout }) => {
+test("Custom thanks redirect", async ({ page, seed }) => {
   // The API only accepts a URL with a top-level domain, so redirect off-site
   // and answer it here rather than over the network
   const thanksRedirect = "https://example.com/thanks";
   await page.route(thanksRedirect, (route) =>
     route.fulfill({ body: "Redirected" }),
   );
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
-    thanksRedirect,
+    variant: { thanksRedirect },
   });
 
   await page.goto(`/crowdnewsroom/${slug}/respond`);

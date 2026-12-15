@@ -1,8 +1,8 @@
 import { CalloutAccess, CalloutResponseMode } from "@beabee/beabee-common";
 import { textfield } from "@beabee/test-utils";
+import type { CalloutSlideFactoryOptions } from "@beabee/test-utils/seed";
 import { cardInfo } from "@beabee/test-utils/test-data";
 
-import type { CalloutSlide } from "../types/callout";
 import { adminAuthFile } from "../setup/auth-states";
 import { getResponses } from "../utils/callout-response";
 import { test, expect, admin, waitForForm } from "../utils/fixtures";
@@ -10,7 +10,7 @@ import { expectMatomoCommand, getMatomoCommands } from "../utils/matomo";
 
 const uniqueEmail = () => `matomo-${Date.now()}@example.com`;
 
-const slides: CalloutSlide[] = [
+const slides: CalloutSlideFactoryOptions[] = [
   { id: "slide1", components: [textfield("first", "First question")] },
   { id: "slide2", components: [textfield("second", "Second question")] },
 ];
@@ -66,9 +66,9 @@ test.describe("Join form", () => {
 
 test("CrowdNewsroom slide buttons and submit", async ({
   page,
-  createCallout,
+  seed,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
     slides,
@@ -102,8 +102,8 @@ test("CrowdNewsroom slide buttons and submit", async ({
 test.describe("as an admin", () => {
   test.use({ storageState: adminAuthFile });
 
-  test("Editing a response sends no events", async ({ page, createCallout }) => {
-    const slug = await createCallout({
+  test("Editing a response sends no events", async ({ page, seed }) => {
+    const { slug } = await seed.callout({
       access: CalloutAccess.Anonymous,
       responseMode: CalloutResponseMode.Multiple,
       slides,

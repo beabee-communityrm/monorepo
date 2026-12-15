@@ -8,9 +8,11 @@ import { api, newsletterGroups, testUser } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { seed } from '#utils/database.ts';
+
 import {
-  createTestCallout,
   createTestCalloutResponseAnswers,
+  testCallout,
 } from '../../fixtures/callouts.js';
 
 // Groups this file configures on the test newsletter provider. Coffee is only
@@ -34,24 +36,21 @@ describe('Contact newsletter groups API', () => {
    * Create a contact and a client acting as them. The client uses the admin
    * API key with the `x-contact-id` header rather than a cookie login, as the
    * client's cookie store is shared between all instances in a process.
-   * Groups are set with a separate profile update so they are pushed to the
-   * newsletter provider.
+   * Groups are also sent to the test newsletter provider, which the
+   * unsubscribe endpoints apply their changes against.
    */
   async function createMember(groups?: string[]): Promise<TestMember> {
-    const contact = await admin.contact.create({
-      email: `nl-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`,
+    const contact = await seed.contact({
       firstname: 'Newsletter',
       lastname: 'Tester',
+      ...(groups && {
+        newsletter: { status: NewsletterStatus.Subscribed, groups },
+      }),
     });
     createdContactIds.push(contact.id);
 
     if (groups) {
-      await admin.contact.update(contact.id, {
-        newsletter: {
-          status: NewsletterStatus.Subscribed,
-          groups: groups,
-        },
-      });
+      await admin.fetch.post(`/dev/newsletter-contact/${contact.id}`);
     }
 
     const client = new BeabeeClient({
@@ -84,7 +83,7 @@ describe('Contact newsletter groups API', () => {
     member = await createMember([KOMBUCHA.id, TEA.id]);
     unsubscribedMember = await createMember();
 
-    const callout = await admin.callout.create(createTestCallout());
+    const callout = await seed.callout(testCallout);
     calloutSlug = callout.slug;
   });
 

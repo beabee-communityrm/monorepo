@@ -26,9 +26,9 @@ test("Declining keeps tracking cookieless", async ({ page }) => {
 
 test("Accepting turns on cookies and the User ID", async ({
   page,
-  createContact,
+  logInAsNewContact,
 }) => {
-  const contact = await createContact();
+  const contact = await logInAsNewContact();
   await page.goto("/profile");
   await getBanner(page).getByRole("button", { name: "Accept" }).click();
 
@@ -40,9 +40,9 @@ test("Accepting turns on cookies and the User ID", async ({
 
 test("Cookie settings reopens the banner and keeps the answer until a new one", async ({
   page,
-  createContact,
+  logInAsNewContact,
 }) => {
-  await createContact();
+  await logInAsNewContact();
   await page.goto("/profile");
   await getBanner(page).getByRole("button", { name: "Accept" }).click();
   await expect(getBanner(page)).toBeHidden();

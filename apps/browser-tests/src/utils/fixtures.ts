@@ -4,34 +4,20 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
-import {
-  CalloutCaptcha,
-  CalloutComponentType,
-  type GetContactData,
-} from "@beabee/beabee-common";
 import { createAdminClient } from "@beabee/test-utils";
+import {
+  type Contact,
+  createDataSource,
+  stackDatabaseUrl,
+} from "@beabee/test-utils/database";
+import {
+  type ContactFactoryOptions,
+  createSeeder,
+  type Seeder,
+} from "@beabee/test-utils/seed";
 import { api } from "@beabee/test-utils/test-data";
-import type { CalloutSlide, CreateTestCalloutOptions } from "../types/callout";
 
 export const admin = createAdminClient();
-
-const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-export const oneQuestion: CalloutSlide[] = [
-  {
-    id: "slide1",
-    components: [
-      {
-        id: "question",
-        key: "question",
-        type: CalloutComponentType.INPUT_TEXT_FIELD,
-        label: "Question",
-        input: true,
-        validate: { required: false },
-      },
-    ],
-  },
-];
 
 /** Clears the API rate limits, as the tests log in more often from one
  * address than the login limit allows. Needs dev mode, as on the test stack. */
@@ -49,15 +35,31 @@ export async function waitForForm(page: Page) {
   });
 }
 
-export const test = base.extend<{
-  newFrontend: void;
-  formBuilds: void;
-  /** Creates a CrowdNewsroom through the admin API and returns its slug */
-  createCallout: (options: CreateTestCalloutOptions) => Promise<string>;
-  /** Creates a member, logs the browser in as them, and deletes them after
-   * the test */
-  createContact: () => Promise<GetContactData>;
-}>({
+export const test = base.extend<
+  {
+    newFrontend: void;
+    formBuilds: void;
+    /** The factories, deleting the contacts and callouts they create after
+     * the test */
+    seed: Seeder;
+    /** Creates a member and logs the browser in as them */
+    logInAsNewContact: (options?: ContactFactoryOptions) => Promise<Contact>;
+  },
+  {
+    /** The factories, writing to the test stack's database */
+    workerSeed: Seeder;
+  }
+>({
+  workerSeed: [
+    async ({}, use) => {
+      const dataSource = createDataSource(stackDatabaseUrl(process.env));
+      await dataSource.initialize();
+      await use(createSeeder(dataSource.manager));
+      await dataSource.destroy();
+    },
+    { scope: "worker" },
+  ],
+
   newFrontend: [
     async ({ context, baseURL }, use) => {
       await context.addCookies([
@@ -84,95 +86,58 @@ export const test = base.extend<{
     { auto: true },
   ],
 
-  createCallout: async ({}, use) => {
-    await use(
-      async ({
-        access,
-        responseMode,
-        slides = oneQuestion,
-        expires = null,
-        thanksRedirect = null,
-      }) => {
-        const slug = `test-cnr-${unique()}`;
-        await admin.callout.create({
-          slug,
-          image: "images/18e402f3-1ffb-44f9-866a-95b2e0ecf96a.avif",
-          starts: new Date(Date.now() - 60_000),
-          expires,
-          channels: [],
-          access,
-          captcha: CalloutCaptcha.None,
-          responseMode,
-          hidden: true,
-          sendResponseEmail: false,
-          variants: {
-            default: {
-              title: slug,
-              excerpt: slug,
-              intro: slug,
-              thanksTitle: "Thanks",
-              thanksText: "Thanks",
-              thanksRedirect,
-              shareTitle: null,
-              shareDescription: null,
-              slideNavigation: Object.fromEntries(
-                slides.map((slide) => [
-                  slide.id,
-                  {
-                    prevText: "Back",
-                    nextText: "Next",
-                    submitText: "Submit",
-                  },
-                ]),
-              ),
-              componentText: {},
-              responseLinkText: {},
-              responseEmailSubject: null,
-              responseEmailBody: null,
-            },
-          },
-          formSchema: {
-            slides: slides.map((slide) => ({
-              id: slide.id,
-              title: slide.id,
-              components: slide.components,
-              navigation: { nextSlideId: "" },
-            })),
-          },
-        });
-        return slug;
-      },
-    );
-  },
-
-  createContact: async ({ context }, use) => {
+  seed: async ({ workerSeed }, use) => {
+    const calloutSlugs: string[] = [];
     const contactIds: string[] = [];
 
-    await use(async () => {
-      const email = `test-${unique()}@example.com`;
+    await use({
+      ...workerSeed,
+      callout: async (options) => {
+        const callout = await workerSeed.callout(options);
+        calloutSlugs.push(callout.slug);
+        return callout;
+      },
+      contact: async (options) => {
+        const contact = await workerSeed.contact(options);
+        contactIds.push(contact.id);
+        return contact;
+      },
+    });
+
+    for (const slug of calloutSlugs) {
+      await admin.callout.delete(slug);
+    }
+    for (const id of contactIds) {
+      await admin.contact.delete(id);
+    }
+  },
+
+  logInAsNewContact: async ({ context, seed }, use) => {
+    await use(async (options) => {
       const password = "testCONTACT123!";
-      const contact = await admin.contact.create({
-        email,
+      const contact = await seed.contact({
         password,
-        firstname: "Test",
-        lastname: "Contact",
-        roles: [{ role: "member", dateAdded: new Date(), dateExpires: null }],
+        roles: [{ type: "member" }],
+        ...options,
       });
-      contactIds.push(contact.id);
+
+      if (options?.newsletter) {
+        // The test newsletter provider holds its contacts in memory
+        const sync = await context.request.post(
+          `${api.path}/dev/newsletter-contact/${contact.id}`,
+        );
+        expect(sync.ok(), "Newsletter provider updated").toBeTruthy();
+      }
 
       // Through the browser, so it holds the session cookie
       await clearRateLimits(context.request);
       const login = await context.request.post(`${api.path}/auth/login`, {
-        data: { email, password },
+        data: { email: contact.email, password },
       });
       expect(login.ok(), "Logged in").toBeTruthy();
 
       return contact;
     });
-
-    for (const id of contactIds) {
-      await admin.contact.delete(id);
-    }
   },
 });
 

@@ -8,6 +8,8 @@ import { api, newsletterGroups, testUser } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { seed } from '#utils/database.ts';
+
 const { kombucha: KOMBUCHA, tea: TEA, coffee: COFFEE } = newsletterGroups;
 
 describe('Newsletter integrations API', () => {
@@ -27,18 +29,15 @@ describe('Newsletter integrations API', () => {
     await client.integrations.refreshNewsletterGroups();
 
     // A contact subscribed to the group that gets removed below
-    const contact = await client.contact.create({
-      email: `nl-refresh-${Date.now()}@example.com`,
+    const contact = await seed.contact({
       firstname: 'Newsletter',
       lastname: 'Refresh',
-    });
-    contactId = contact.id;
-    await client.contact.update(contactId, {
       newsletter: {
         status: NewsletterStatus.Subscribed,
         groups: [KOMBUCHA.id, TEA.id, COFFEE.id],
       },
     });
+    contactId = contact.id;
   });
 
   afterAll(async () => {
