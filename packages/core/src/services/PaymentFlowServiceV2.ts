@@ -72,23 +72,23 @@ class PaymentFlowServiceV2 {
 
     const flowId = randomUUID();
     const flowProvider = await this.getFlowProvider(contact, params.method);
-    const setup = await flowProvider.setupPaymentFlow(form, params, flowId);
+    const flowSetup = await flowProvider.setupPaymentFlow(form, params, flowId);
 
-    if (setup.status === 'redirect') {
+    if (flowSetup.status === 'redirect') {
       await getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow).save({
         id: flowId,
-        paymentFlowId: setup.id,
+        paymentFlowId: flowSetup.id,
         form,
         params,
       });
-      return { status: 'redirect', redirectUrl: setup.redirectUrl };
+      return { status: 'redirect', redirectUrl: flowSetup.redirectUrl };
     }
 
     const result = await this.processPaymentFlow(
       contact,
       form,
       params.method,
-      setup
+      flowSetup
     );
     return { status: 'done', ...(result && { result }) };
   }
@@ -105,8 +105,9 @@ class PaymentFlowServiceV2 {
     contact: Contact,
     paymentFlowId: string
   ): Promise<PaymentFlowResultV2> {
-    const flows = getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow);
-    const flow = await flows.findOneBy({ paymentFlowId });
+    const flowRepository =
+      getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow);
+    const flow = await flowRepository.findOneBy({ paymentFlowId });
     // The table also holds the flows of PaymentFlowService
     if (!flow || !isPaymentFlowParamsV2(flow.params)) {
       throw new NotFoundError();
@@ -114,11 +115,11 @@ class PaymentFlowServiceV2 {
     const { form, params } = flow;
 
     // Only one request gets to complete a flow
-    const res = await flows.update(
+    const lock = await flowRepository.update(
       { id: flow.id, processing: false },
       { processing: true }
     );
-    if (res.affected === 0) {
+    if (lock.affected === 0) {
       return { status: 'done' };
     }
 
@@ -130,7 +131,7 @@ class PaymentFlowServiceV2 {
     }
 
     const flowProvider = await this.getFlowProvider(contact, params.method);
-    const completed = await flowProvider.completePaymentFlow(flow);
+    const completedFlow = await flowProvider.completePaymentFlow(flow);
 
     try {
       if (
@@ -147,7 +148,7 @@ class PaymentFlowServiceV2 {
         contact,
         form,
         params.method,
-        completed
+        completedFlow
       );
       return { status: 'done', ...(result && { result }) };
     } catch (err) {
@@ -156,7 +157,7 @@ class PaymentFlowServiceV2 {
         form,
         params.method,
         flowProvider,
-        completed
+        completedFlow
       );
       throw err;
     }
@@ -182,9 +183,11 @@ class PaymentFlowServiceV2 {
 
   /** The flow provider of a payment method, if its provider has one */
   private flowProviderClass(method: PaymentMethod) {
-    const name = getPaymentProviderName(method);
-    return name in PaymentFlowProvidersV2
-      ? PaymentFlowProvidersV2[name as keyof typeof PaymentFlowProvidersV2]
+    const providerName = getPaymentProviderName(method);
+    return providerName in PaymentFlowProvidersV2
+      ? PaymentFlowProvidersV2[
+          providerName as keyof typeof PaymentFlowProvidersV2
+        ]
       : undefined;
   }
 
@@ -222,14 +225,17 @@ class PaymentFlowServiceV2 {
     contact: Contact,
     form: PaymentFlowForm,
     method: PaymentMethod,
-    completed: CompletedPaymentFlowV2
+    completedFlow: CompletedPaymentFlowV2
   ): Promise<UpdateContributionResult | undefined> {
     return await PaymentService.applyPaymentFlow(
       contact,
       form,
       method,
       (provider) =>
-        this.flowProvider(method, provider).processPaymentFlow(form, completed)
+        this.flowProvider(method, provider).processPaymentFlow(
+          form,
+          completedFlow
+        )
     );
   }
 
@@ -242,35 +248,38 @@ class PaymentFlowServiceV2 {
    * @param form What the payment was for
    * @param method The payment method the flow was started with
    * @param flowProvider The provider the member set the flow up with
-   * @param completed What the flow was going to run on
+   * @param completedFlow What the flow was going to run on
    */
   private async discardUnusedPaymentFlow(
     contact: Contact,
     form: PaymentFlowForm,
     method: PaymentMethod,
     flowProvider: PaymentFlowProviderV2,
-    completed: CompletedPaymentFlowV2
+    completedFlow: CompletedPaymentFlowV2
   ): Promise<void> {
-    const name = getPaymentProviderName(method);
+    const providerName = getPaymentProviderName(method);
     const account = await getRepository(ContactPaymentAccount).findOneBy({
       contactId: contact.id,
-      provider: name,
+      provider: providerName,
     });
-    const stored =
-      !!completed.mandateId && account?.mandateId === completed.mandateId;
-    const inUse =
-      stored &&
+    const mandateStored =
+      !!completedFlow.mandateId &&
+      account?.mandateId === completedFlow.mandateId;
+    const mandateInUse =
+      mandateStored &&
       (form.action !== 'start-contribution' ||
         !!(await PaymentService.getContribution(contact)).subscriptionId);
 
-    if (!inUse) {
+    if (!mandateInUse) {
       log.info('Discard unused payment flow for contact ' + contact.id);
       // Forget the mandate first, so the provider's webhook for its removal
       // finds nothing to cancel
-      if (stored) {
-        await PaymentService.updateAccount(contact, name, { mandateId: null });
+      if (mandateStored) {
+        await PaymentService.updateAccount(contact, providerName, {
+          mandateId: null,
+        });
       }
-      await flowProvider.discardPaymentFlow(completed);
+      await flowProvider.discardPaymentFlow(completedFlow);
     }
   }
 }

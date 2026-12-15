@@ -70,12 +70,12 @@ export class GCFlowProviderV2 extends PaymentFlowProviderV2 {
    * one. A contribution that runs on the previous mandate moves to the new
    * one
    * @param form - What the payment is for
-   * @param completed - The customer and the mandate
+   * @param completedFlow - The customer and the mandate
    * @returns The contribution it started
    */
   async processPaymentFlow(
     form: PaymentFlowForm,
-    completed: CompletedPaymentFlowV2
+    completedFlow: CompletedPaymentFlowV2
   ): Promise<UpdateContributionResult | undefined> {
     if (form.action === 'create-one-time-payment') {
       throw new Error('One-time payments are not supported with GoCardless');
@@ -88,8 +88,8 @@ export class GCFlowProviderV2 extends PaymentFlowProviderV2 {
     const mandateId = account.mandateId;
 
     contribution.subscriptionId = null;
-    account.customerId = completed.customerId;
-    account.mandateId = completed.mandateId;
+    account.customerId = completedFlow.customerId;
+    account.mandateId = completedFlow.mandateId;
 
     // Save before cancelling to stop the webhook triggering a cancelled email
     await this.provider.save();
@@ -118,12 +118,14 @@ export class GCFlowProviderV2 extends PaymentFlowProviderV2 {
 
   /**
    * Cancel a mandate that was set up for a flow that was not carried out
-   * @param completed - The customer and the mandate
+   * @param completedFlow - The customer and the mandate
    */
-  async discardPaymentFlow(completed: CompletedPaymentFlowV2): Promise<void> {
-    if (completed.mandateId) {
-      log.info('Cancel unused mandate ' + completed.mandateId);
-      await gocardless.mandates.cancel(completed.mandateId);
+  async discardPaymentFlow(
+    completedFlow: CompletedPaymentFlowV2
+  ): Promise<void> {
+    if (completedFlow.mandateId) {
+      log.info('Cancel unused mandate ' + completedFlow.mandateId);
+      await gocardless.mandates.cancel(completedFlow.mandateId);
     }
   }
 }

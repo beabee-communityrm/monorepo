@@ -38,12 +38,12 @@ export class ManualFlowProviderV2 extends PaymentFlowProviderV2 {
    * Store where the contribution is paid from and set the contribution if
    * the payment is for one
    * @param form - What the payment is for
-   * @param completed - Where the contribution is paid from
+   * @param completedFlow - Where the contribution is paid from
    * @returns The contribution, applied straight away
    */
   async processPaymentFlow(
     form: PaymentFlowForm,
-    completed: CompletedPaymentFlowV2
+    completedFlow: CompletedPaymentFlowV2
   ): Promise<UpdateContributionResult | undefined> {
     if (form.action === 'create-one-time-payment') {
       throw new Error(
@@ -51,8 +51,8 @@ export class ManualFlowProviderV2 extends PaymentFlowProviderV2 {
       );
     }
 
-    this.provider.account.customerId = completed.customerId;
-    this.provider.account.mandateId = completed.mandateId;
+    this.provider.account.customerId = completedFlow.customerId;
+    this.provider.account.mandateId = completedFlow.mandateId;
     await this.provider.save();
 
     if (form.action === 'start-contribution') {

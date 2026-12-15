@@ -52,19 +52,21 @@ export abstract class PaymentFlowProviderV2 {
   /**
    * Carry out a payment flow: store what it runs on and do what it is for
    * @param form - What the payment is for
-   * @param completed - What the flow runs on
+   * @param completedFlow - What the flow runs on
    * @returns The contribution it started, if it is for one
    */
   abstract processPaymentFlow(
     form: PaymentFlowForm,
-    completed: CompletedPaymentFlowV2
+    completedFlow: CompletedPaymentFlowV2
   ): Promise<UpdateContributionResult | undefined>;
 
   /**
    * Remove at the provider what a payment flow was set up to run on, when
    * the flow was not carried out. Only a provider that sets something up
    * beforehand has anything to remove
-   * @param completed - What the flow was going to run on
+   * @param completedFlow - What the flow was going to run on
    */
-  async discardPaymentFlow(completed: CompletedPaymentFlowV2): Promise<void> {}
+  async discardPaymentFlow(
+    completedFlow: CompletedPaymentFlowV2
+  ): Promise<void> {}
 }
