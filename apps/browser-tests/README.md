@@ -31,10 +31,10 @@ yarn workspace @beabee/browser-tests playwright codegen localhost:3000
 
 Before tests run, a setup project (`src/setup/auth.setup.ts`) authenticates two users and saves their browser storage state to `.auth/` (git-ignored):
 
-| File                | User             | Credentials source                            |
-| ------------------- | ---------------- | --------------------------------------------- |
-| `.auth/member.json` | Non-admin member | `member` from `@beabee/test-utils/personas`   |
-| `.auth/admin.json`  | Admin            | `testUser` from `@beabee/test-utils/personas` |
+| File                | User             | Credentials source                              |
+| ------------------- | ---------------- | ----------------------------------------------- |
+| `.auth/member.json` | Non-admin member | `member` from `@beabee/test-utils/personas`     |
+| `.auth/admin.json`  | Superadmin       | `superadmin` from `@beabee/test-utils/personas` |
 
 Each test file opts in to a stored auth state via `test.use({ storageState: ... })`. Tests that need to act as both users open additional browser contexts with `browser.newContext({ storageState: ... })`.
 

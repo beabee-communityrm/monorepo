@@ -1,7 +1,7 @@
 import type { Persona } from './types/seed.ts';
 
 /** Superadmin with an API key: the account the API tests act as */
-export const testUser = {
+export const superadmin = {
   id: 'c1cb1ceb-0c70-4079-bcd5-d4abefc82790',
   email: 'api_test@beabee.io',
   firstname: 'Test',

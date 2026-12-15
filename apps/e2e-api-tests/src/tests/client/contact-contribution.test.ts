@@ -6,7 +6,7 @@ import {
   type Serial,
 } from '@beabee/beabee-common';
 import { BeabeeClient, ContactContributionClient } from '@beabee/client';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import { api } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,7 +17,7 @@ describe('Manual contribution API', () => {
   const client = new BeabeeClient({
     host: api.host,
     path: api.path,
-    token: testUser.apiKey,
+    token: superadmin.apiKey,
   });
   let contactId: string;
 

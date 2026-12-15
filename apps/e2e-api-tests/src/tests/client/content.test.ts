@@ -1,6 +1,6 @@
 import { ContentId, ContentJoinData } from '@beabee/beabee-common';
 import { ApiError, ContentClient } from '@beabee/client';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import { api } from '@beabee/test-utils/test-data';
 
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ describe('Content API', () => {
     contentClient = new ContentClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
   });
 

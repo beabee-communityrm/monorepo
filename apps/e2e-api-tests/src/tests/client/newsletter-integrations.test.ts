@@ -4,7 +4,7 @@ import {
   NewsletterStatus,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import { newsletterGroups } from '@beabee/test-utils/seed';
 import { api } from '@beabee/test-utils/test-data';
 
@@ -22,7 +22,7 @@ describe('Newsletter integrations API', () => {
     client = new BeabeeClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
 
     // Configure the test newsletter provider's groups and sync the cache, so

@@ -5,7 +5,7 @@ import {
 } from '@beabee/beabee-common';
 import { ApiError, BeabeeClient, ContactClient } from '@beabee/client';
 import type { Contact } from '@beabee/test-utils/database';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import type { ContactFactoryOptions } from '@beabee/test-utils/seed';
 import { api } from '@beabee/test-utils/test-data';
 
@@ -48,7 +48,7 @@ describe('Contact API', () => {
     contactClient = new ContactClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
   });
 
@@ -182,7 +182,7 @@ describe('Contact API', () => {
     let adminId: string;
     let superadminId: string;
     let memberId: string;
-    let superadmin: BeabeeClient;
+    let superadminClient: BeabeeClient;
 
     async function addContact(
       options: ContactFactoryOptions = {}
@@ -209,7 +209,7 @@ describe('Contact API', () => {
       const superadminCaller = await addContact({
         roles: [{ type: 'superadmin' }],
       });
-      superadmin = await login(superadminCaller.email);
+      superadminClient = await login(superadminCaller.email);
     });
 
     afterAll(async () => {
@@ -247,7 +247,7 @@ describe('Contact API', () => {
 
     it("a superadmin can change an admin's email", async () => {
       const email = `changed-${adminId}@example.com`;
-      await superadmin.contact.update(adminId, { email });
+      await superadminClient.contact.update(adminId, { email });
       expect((await contactClient.get(adminId)).email).toBe(email);
     });
 
@@ -272,7 +272,7 @@ describe('Contact API', () => {
       const ownClient = new BeabeeClient({
         host: api.host,
         path: api.path,
-        token: testUser.apiKey,
+        token: superadmin.apiKey,
         headers: { 'x-contact-id': adminId },
       });
 
@@ -337,7 +337,7 @@ describe('Contact API', () => {
       const ownClient = new BeabeeClient({
         host: api.host,
         path: api.path,
-        token: testUser.apiKey,
+        token: superadmin.apiKey,
         headers: { 'x-contact-id': contact.id },
       });
 

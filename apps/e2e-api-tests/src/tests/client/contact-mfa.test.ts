@@ -5,7 +5,7 @@ import {
   LOGIN_CODES,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import { api } from '@beabee/test-utils/test-data';
 
 import { Secret, TOTP } from 'otpauth';
@@ -32,7 +32,7 @@ describe('ContactMfa API', () => {
     client = new BeabeeClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
 
     const contact = await seed.contact({ lastname: 'MFA User' });
@@ -164,7 +164,7 @@ describe('Login with MFA', () => {
   const adminClient = new BeabeeClient({
     host: api.host,
     path: api.path,
-    token: testUser.apiKey,
+    token: superadmin.apiKey,
   });
   const client = new BeabeeClient({ host: api.host, path: api.path });
   const passwordTries = Number(process.env.BEABEE_PASSWORDTRIES) || 3;

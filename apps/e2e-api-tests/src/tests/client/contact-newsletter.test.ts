@@ -4,7 +4,7 @@ import {
   type Rule,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import { newsletterGroups } from '@beabee/test-utils/seed';
 import { api } from '@beabee/test-utils/test-data';
 
@@ -58,7 +58,7 @@ describe('Contact newsletter groups API', () => {
     const client = new BeabeeClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
       headers: { 'x-contact-id': contact.id },
     });
 
@@ -76,7 +76,7 @@ describe('Contact newsletter groups API', () => {
     admin = new BeabeeClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
 
     await admin.fetch.post('/dev/newsletter-groups', [KOMBUCHA, TEA, COFFEE]);

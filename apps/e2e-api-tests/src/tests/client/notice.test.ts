@@ -1,6 +1,6 @@
 import { GetNoticesQuery, UpdateNoticeData } from '@beabee/beabee-common';
 import { BeabeeClient, NoticeClient } from '@beabee/client';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import { api } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ describe('Notice API', () => {
     client = new BeabeeClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
     noticeClient = client.notice;
   });

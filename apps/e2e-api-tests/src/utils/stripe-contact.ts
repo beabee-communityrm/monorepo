@@ -13,7 +13,7 @@ import {
   ContactPaymentAccount,
   PaymentProviderName,
 } from '@beabee/test-utils/database';
-import { testUser } from '@beabee/test-utils/personas';
+import { superadmin } from '@beabee/test-utils/personas';
 import type { ContactFactoryOptions } from '@beabee/test-utils/seed';
 import { api } from '@beabee/test-utils/test-data';
 
@@ -44,7 +44,7 @@ export const apiHost = process.env.BEABEE_AUDIENCE ?? api.host;
 export const client = new BeabeeClient({
   host: apiHost,
   path: api.path,
-  token: testUser.apiKey,
+  token: superadmin.apiKey,
 });
 
 const completeUrl = client.signup.completeUrl;

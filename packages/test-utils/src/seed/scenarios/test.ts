@@ -5,7 +5,7 @@ import {
 } from '@beabee/beabee-common';
 import { Content, Email, Option } from '@beabee/core/models';
 
-import { member, testUser } from '../../personas.ts';
+import { member, superadmin } from '../../personas.ts';
 import type { Scenario, Seeder } from '../../types/seed.ts';
 
 /** The newsletter groups the scenario sets up; the member is in all of them */
@@ -23,7 +23,7 @@ const inMonths = (months: number): Date => {
 
 async function applyTestScenario(seed: Seeder): Promise<void> {
   await seed.contact({
-    ...testUser,
+    ...superadmin,
     roles: [{ type: 'superadmin' }],
   });
   await seed.contact({
@@ -39,7 +39,7 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
   for (let i = 1; i <= 10; i++) {
     await seed.payment({
       id: `test-payment-${i}`,
-      contactId: testUser.id,
+      contactId: superadmin.id,
       amount: 5,
       chargeDate: inMonths(-i),
     });
@@ -131,6 +131,6 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
 export const testScenario: Scenario = {
   description:
     'The data the API and browser tests rely on. Changes only when a test needs it',
-  personas: [testUser, member],
+  personas: [superadmin, member],
   apply: applyTestScenario,
 };
