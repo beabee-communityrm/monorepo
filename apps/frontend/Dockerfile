@@ -26,9 +26,6 @@ COPY packages/tsconfig /opt/packages/tsconfig
 COPY packages/vue /opt/packages/vue
 COPY packages/fontawesome /opt/packages/fontawesome
 
-# Copy apps with relevant content
-COPY apps/dev-cli /opt/apps/dev-cli
-
 # Install dependencies, the Yarn cache is a cache mount so it stays out of the image
 RUN --mount=type=cache,target=/root/.yarn/berry/cache yarn workspaces focus @beabee/frontend @beabee/frontend-old
 
