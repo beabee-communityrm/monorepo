@@ -68,7 +68,7 @@
         :disabled="validation.$invalid"
         disabled-focusable
         :aria-describedby="validation.$invalid ? incompleteHintId : undefined"
-        :loading="isPending"
+        :loading="isPending || isSuccess"
         @click="handleSubmit"
       >
         {{ currentSlide.navigation.submitText }}
@@ -161,6 +161,7 @@ const {
   mutateAsync: createResponse,
   isPending,
   isError,
+  isSuccess,
 } = useCreateCalloutResponse(() => props.callout);
 
 const formEl = ref<HTMLFormElement>();
