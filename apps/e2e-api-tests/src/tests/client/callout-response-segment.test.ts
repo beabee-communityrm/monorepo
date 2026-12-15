@@ -1,19 +1,23 @@
 import { BeabeeClient } from '@beabee/client';
+import type { Contact } from '@beabee/test-utils/database';
 import { api, testUser } from '@beabee/test-utils/test-data';
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { seed } from '#utils/database.ts';
 
 import { CreateCalloutResponseSegmentData } from '../../../../../packages/common/src/types';
 import {
   createMinimalTestCalloutResponseAnswers,
-  createTestCallout,
   createTestCalloutResponseAnswers,
+  testCallout,
 } from '../../fixtures/callouts';
 
 describe('CalloutResponseSegment API', () => {
   let client: BeabeeClient;
   let testCalloutSlug: string;
   let testResponseId: string;
+  let guests: Contact[];
 
   beforeAll(async () => {
     // Create authenticated client
@@ -23,30 +27,33 @@ describe('CalloutResponseSegment API', () => {
       token: testUser.apiKey,
     });
 
-    // Create test callout
-    const newCallout = createTestCallout();
-    const callout = await client.callout.create(newCallout);
+    const callout = await seed.callout(testCallout);
     testCalloutSlug = callout.slug;
 
-    // Create test responses
-    const response = await client.callout.createResponse(testCalloutSlug, {
+    guests = [
+      await seed.contact({ lastname: 'Segment Guest 1' }),
+      await seed.contact({ lastname: 'Segment Guest 2' }),
+    ];
+    const response = await seed.calloutResponse({
+      calloutId: callout.id,
+      number: 1,
       answers: createTestCalloutResponseAnswers('slide1'),
-      guest: {
-        email: 'segment-test1@example.com',
-        firstname: 'Test',
-        lastname: 'Segment Guest 1',
-      },
+      contactId: guests[0].id,
     });
     testResponseId = response.id;
-
-    await client.callout.createResponse(testCalloutSlug, {
+    await seed.calloutResponse({
+      calloutId: callout.id,
+      number: 2,
       answers: createMinimalTestCalloutResponseAnswers('slide1'),
-      guest: {
-        email: 'segment-test2@example.com',
-        firstname: 'Test',
-        lastname: 'Segment Guest 2',
-      },
+      contactId: guests[1].id,
     });
+  });
+
+  afterAll(async () => {
+    await client.callout.delete(testCalloutSlug);
+    for (const guest of guests) {
+      await client.contact.delete(guest.id);
+    }
   });
 
   let testSegmentId: string;

@@ -3,11 +3,11 @@ import { CalloutAccess, CalloutResponseMode } from "@beabee/beabee-common";
 import { test, expect, waitForForm } from "../utils/fixtures";
 import { getResponses } from "../utils/callout-response";
 import { radio, textfield } from "@beabee/test-utils";
-import type { CalloutSlide } from "../types/callout";
+import type { CalloutSlideFactoryOptions } from "@beabee/test-utils/seed";
 
 // Slide 1 decides whether slide 2 is skipped, and holds a question that only
 // shows for one answer to another
-const slides: CalloutSlide[] = [
+const slides: CalloutSlideFactoryOptions[] = [
   {
     id: "slide1",
     components: [
@@ -47,15 +47,15 @@ const getRow = (page: Page, label: string) =>
 
 test("Member works through slides and conditional questions", async ({
   page,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
     slides,
   });
-  await createContact();
+  await logInAsNewContact();
 
   const next = page.getByRole("button", { name: "Next" });
   const back = page.getByRole("button", { name: "Back" });
@@ -115,11 +115,8 @@ test("Member works through slides and conditional questions", async ({
   });
 });
 
-test("Answers passed in the URL prefill the form", async ({
-  page,
-  createCallout,
-}) => {
-  const slug = await createCallout({
+test("Answers passed in the URL prefill the form", async ({ page, seed }) => {
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
   });
@@ -132,11 +129,8 @@ test("Answers passed in the URL prefill the form", async ({
   await expect(getTextbox(page, "Question")).toHaveValue("Prefilled answer");
 });
 
-test("Name and email on a guest CrowdNewsroom", async ({
-  page,
-  createCallout,
-}) => {
-  const slug = await createCallout({
+test("Name and email on a guest CrowdNewsroom", async ({ page, seed }) => {
+  const { slug } = await seed.callout({
     access: CalloutAccess.Guest,
     responseMode: CalloutResponseMode.Single,
   });

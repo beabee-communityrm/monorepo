@@ -294,10 +294,10 @@ const getRow = (page: Page, key: string) =>
 test("Answer every question type", async ({
   page,
   context,
-  createCallout,
-  createContact,
+  seed,
+  logInAsNewContact,
 }) => {
-  const slug = await createCallout({
+  const { slug } = await seed.callout({
     access: CalloutAccess.Anonymous,
     responseMode: CalloutResponseMode.Multiple,
     slides: [
@@ -307,7 +307,7 @@ test("Answer every question type", async ({
       },
     ],
   });
-  await createContact();
+  await logInAsNewContact();
 
   // A canned MapTiler answer, so the address lookup needs no network. The
   // key in the test settings only has to be non-empty

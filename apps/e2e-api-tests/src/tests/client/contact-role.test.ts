@@ -10,6 +10,8 @@ import { api, testUser } from '@beabee/test-utils/test-data';
 import { addDays } from 'date-fns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { seed } from '#utils/database.ts';
+
 describe('ContactRole API', () => {
   let contactClient: ContactClient;
   let testContactId: string;
@@ -21,16 +23,8 @@ describe('ContactRole API', () => {
       token: testUser.apiKey,
     });
 
-    // Create a test contact
-    const newContact = {
-      email: `test-role-${Date.now()}@example.com`,
-      firstname: 'Test',
-      lastname: 'Role User',
-      password: 'testPassword123!',
-    };
-
-    const response = await contactClient.create(newContact);
-    testContactId = response.id;
+    const contact = await seed.contact({ lastname: 'Role User' });
+    testContactId = contact.id;
   });
 
   afterAll(async () => {

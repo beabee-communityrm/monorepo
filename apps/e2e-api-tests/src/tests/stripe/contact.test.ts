@@ -1,10 +1,15 @@
 import { ContributionPeriod, PaymentMethod } from '@beabee/beabee-common';
-import { Contact, ContactPaymentAccount } from '@beabee/test-utils/database';
+import {
+  Contact,
+  ContactPaymentAccount,
+  PaymentProviderName,
+} from '@beabee/test-utils/database';
+import type { ContactFactoryOptions } from '@beabee/test-utils/seed';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { db } from '#utils/database.ts';
-import { client, useClockCustomer } from '#utils/stripe-contact.ts';
+import { db, seed } from '#utils/database.ts';
+import { client } from '#utils/stripe-contact.ts';
 import {
   createTestClock,
   createTestClockCustomer,
@@ -16,21 +21,23 @@ import {
 import { waitFor } from '#utils/wait.ts';
 
 /**
- * Create a contact with a Stripe customer and no contribution. The scenario
- * deletes the contact itself
+ * Create a contact with a Stripe customer and no contribution unless given.
+ * The scenario deletes the contact itself
  */
-async function createContactWithCustomer() {
+async function createContactWithCustomer(options: ContactFactoryOptions = {}) {
   const email = `stripe-contact-${Date.now()}@example.com`;
   const clockId = await createTestClock();
   onTestFinished(() => deleteTestClock(clockId));
   const customerId = await createTestClockCustomer(clockId, email);
 
-  const contact = await client.contact.create({
+  const contact = await seed.contact({
+    ...options,
     email,
-    firstname: 'Test',
-    lastname: 'Contact',
+    paymentAccounts: [
+      { provider: PaymentProviderName.Stripe, customerId },
+      ...(options.paymentAccounts ?? []),
+    ],
   });
-  await useClockCustomer(contact.id, customerId);
 
   return { contactId: contact.id, customerId };
 }
@@ -39,11 +46,19 @@ describe.skipIf(!hasStripeKey)(
   'Stripe customer of a contact Stripe does not collect from (needs BEABEE_STRIPE_SECRETKEY)',
   () => {
     it('follows a changed name and email address, and is deleted with the contact', async () => {
-      const { contactId, customerId } = await createContactWithCustomer();
-      await client.contact.contribution.startManual(contactId, {
-        amount: 5,
-        period: ContributionPeriod.Monthly,
-        payment: { method: PaymentMethod.Manual },
+      const { contactId, customerId } = await createContactWithCustomer({
+        contribution: {
+          provider: PaymentProviderName.Manual,
+          period: ContributionPeriod.Monthly,
+          monthlyAmount: 5,
+          payFee: false,
+        },
+        paymentAccounts: [
+          {
+            provider: PaymentProviderName.Manual,
+            method: PaymentMethod.Manual,
+          },
+        ],
       });
 
       const newEmail = `stripe-contact-renamed-${Date.now()}@example.com`;
@@ -77,7 +92,9 @@ describe.skipIf(!hasStripeKey)(
             .getRepository(ContactPaymentAccount)
             .existsBy({ contactId }))
       );
-      await useClockCustomer(contactId, customerId);
+      await db
+        .getRepository(ContactPaymentAccount)
+        .save({ contactId, provider: PaymentProviderName.Stripe, customerId });
 
       await client.contact.delete(contactId);
 

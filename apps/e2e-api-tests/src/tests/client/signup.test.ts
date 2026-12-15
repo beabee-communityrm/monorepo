@@ -4,6 +4,8 @@ import { api } from '@beabee/test-utils/test-data';
 
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { seed } from '#utils/database.ts';
+
 describe('Signup without payment', () => {
   const adminClient = createAdminClient();
   const client = new BeabeeClient({ host: api.host, path: api.path });
@@ -52,14 +54,12 @@ describe('Signup without payment', () => {
   });
 
   it('keeps the password and name of an existing contact with a password and does not log in', async () => {
-    const email = `signup-existing-${Date.now()}@example.com`;
     const oldPassword = 'oldPassword123!';
-    const contact = await adminClient.contact.create({
-      email,
+    const contact = await seed.contact({
       firstname: 'Old',
-      lastname: 'Contact',
       password: oldPassword,
     });
+    const { email } = contact;
     contactIds.push(contact.id);
 
     await signupAndConfirm(email);
@@ -74,12 +74,8 @@ describe('Signup without payment', () => {
   });
 
   it('logs in an existing contact without a password but keeps its name', async () => {
-    const email = `signup-nopassword-${Date.now()}@example.com`;
-    const contact = await adminClient.contact.create({
-      email,
-      firstname: 'Old',
-      lastname: 'Contact',
-    });
+    const contact = await seed.contact({ firstname: 'Old' });
+    const { email } = contact;
     contactIds.push(contact.id);
 
     await signupAndConfirm(email);

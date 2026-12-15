@@ -37,17 +37,18 @@ import {
  * @param daysLeft How long their membership still runs
  */
 async function createManualContributor(daysLeft: number) {
-  const contact = await createClockContact();
   const dateExpires = new Date(Date.now() + daysLeft * DAY * 1000);
-
-  await client.contact.contribution.startManual(contact.contactId, {
-    amount: 5,
-    period: ContributionPeriod.Monthly,
-    payment: { method: PaymentMethod.Manual },
-  });
-  await client.contact.role.update(contact.contactId, 'member', {
-    dateAdded: new Date(),
-    dateExpires,
+  const contact = await createClockContact(0, {
+    roles: [{ type: 'member', expires: dateExpires }],
+    contribution: {
+      provider: PaymentProviderName.Manual,
+      period: ContributionPeriod.Monthly,
+      monthlyAmount: 5,
+      payFee: false,
+    },
+    paymentAccounts: [
+      { provider: PaymentProviderName.Manual, method: PaymentMethod.Manual },
+    ],
   });
 
   return { ...contact, dateExpires };
