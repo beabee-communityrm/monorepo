@@ -4,7 +4,8 @@ import type {
   Paginated,
 } from '@beabee/beabee-common';
 import { ApiKeyClient, AuthClient } from '@beabee/client';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { testUser } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { addDays } from 'date-fns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

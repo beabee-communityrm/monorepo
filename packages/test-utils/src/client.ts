@@ -1,6 +1,7 @@
 import { BeabeeClient } from '@beabee/client';
 
-import { api, testUser } from './test-data.ts';
+import { testUser } from './personas.ts';
+import { api } from './test-data.ts';
 
 /** A client acting as the test admin through their API key */
 export const createAdminClient = () =>

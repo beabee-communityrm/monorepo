@@ -1,8 +1,5 @@
 import { test as setup, expect, type Page } from "@playwright/test";
-import {
-  rateLimitedTestUser as member,
-  testUser as admin,
-} from "@beabee/test-utils/test-data";
+import { member, testUser as admin } from "@beabee/test-utils/personas";
 
 import { clearRateLimits } from "../utils/fixtures";
 import { nonAdminAuthFile, adminAuthFile, visitorAuthFile } from "./auth-states";

@@ -8,11 +8,12 @@ import { Content, Email, Option } from '@beabee/core/models';
 import { member, testUser } from '../../personas.ts';
 import type { Scenario, Seeder } from '../../types/seed.ts';
 
-const NEWSLETTER_GROUPS = [
-  { id: '7bd89a737b', label: 'Coffee' },
-  { id: 'c0b1a133d1', label: 'Tea' },
-  { id: 'b8e4acb751', label: 'Kombucha' },
-];
+/** The newsletter groups the scenario sets up; the member is in all of them */
+export const newsletterGroups = {
+  coffee: { id: '7bd89a737b', label: 'Coffee' },
+  tea: { id: 'c0b1a133d1', label: 'Tea' },
+  kombucha: { id: 'b8e4acb751', label: 'Kombucha' },
+};
 
 const inMonths = (months: number): Date => {
   const date = new Date();
@@ -30,7 +31,7 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
     roles: [{ type: 'member', expires: inMonths(12) }],
     newsletter: {
       status: NewsletterStatus.Subscribed,
-      groups: NEWSLETTER_GROUPS.map((group) => group.id),
+      groups: Object.values(newsletterGroups).map((group) => group.id),
     },
   });
 
@@ -101,7 +102,10 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
   });
 
   await seed.db.getRepository(Option).save([
-    { key: 'newsletter-groups', value: JSON.stringify(NEWSLETTER_GROUPS) },
+    {
+      key: 'newsletter-groups',
+      value: JSON.stringify(Object.values(newsletterGroups)),
+    },
     { key: 'show-one-time-donation', value: 'true' },
     { key: 'switch-feature-one-time-donation', value: 'true' },
   ]);

@@ -5,8 +5,9 @@ import {
 } from '@beabee/beabee-common';
 import { ApiError, BeabeeClient, ContactClient } from '@beabee/client';
 import type { Contact } from '@beabee/test-utils/database';
+import { testUser } from '@beabee/test-utils/personas';
 import type { ContactFactoryOptions } from '@beabee/test-utils/seed';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { api } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

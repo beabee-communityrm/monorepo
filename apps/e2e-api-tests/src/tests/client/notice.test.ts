@@ -1,6 +1,7 @@
 import { GetNoticesQuery, UpdateNoticeData } from '@beabee/beabee-common';
 import { BeabeeClient, NoticeClient } from '@beabee/client';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { testUser } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

@@ -5,7 +5,8 @@ import {
   UpdateContactRoleData,
 } from '@beabee/beabee-common';
 import { ContactClient, ContactRoleClient } from '@beabee/client';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { testUser } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { addDays } from 'date-fns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

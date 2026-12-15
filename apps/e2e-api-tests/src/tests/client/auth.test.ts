@@ -1,6 +1,7 @@
 import type { LoginData } from '@beabee/beabee-common';
 import { AuthClient, UnauthorizedError } from '@beabee/client';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { testUser } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 

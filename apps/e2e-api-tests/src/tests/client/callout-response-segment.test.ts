@@ -1,6 +1,7 @@
 import { BeabeeClient } from '@beabee/client';
 import type { Contact } from '@beabee/test-utils/database';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { testUser } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

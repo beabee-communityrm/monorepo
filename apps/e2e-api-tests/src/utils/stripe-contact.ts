@@ -13,8 +13,9 @@ import {
   ContactPaymentAccount,
   PaymentProviderName,
 } from '@beabee/test-utils/database';
+import { testUser } from '@beabee/test-utils/personas';
 import type { ContactFactoryOptions } from '@beabee/test-utils/seed';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { api } from '@beabee/test-utils/test-data';
 
 import { randomUUID } from 'crypto';
 import { onTestFinished } from 'vitest';
