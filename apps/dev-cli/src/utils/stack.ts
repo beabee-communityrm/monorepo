@@ -3,7 +3,11 @@ import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
-import type { StackLocation, StackPorts } from '../types/index.ts';
+import type {
+  DockerPortBindings,
+  StackLocation,
+  StackPorts,
+} from '../types/index.ts';
 
 /** The developer's settings for all stacks */
 export const configDir = join(
@@ -53,14 +57,42 @@ function isPortFree(port: number): Promise<boolean> {
   });
 }
 
+/** The host ports of all containers, stopped ones included */
+function getContainerPorts(): Set<number> {
+  const ids = execFileSync('docker', ['ps', '--all', '--quiet'], {
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter(Boolean);
+  if (ids.length === 0) return new Set();
+
+  const lines = execFileSync(
+    'docker',
+    ['inspect', '--format', '{{json .HostConfig.PortBindings}}', ...ids],
+    { encoding: 'utf8' }
+  )
+    .split('\n')
+    .filter(Boolean);
+  return new Set(
+    lines.flatMap((line) => {
+      const bindings: DockerPortBindings = JSON.parse(line);
+      return Object.values(bindings ?? {}).flatMap((hosts) =>
+        (hosts ?? []).map(({ HostPort }) => Number(HostPort))
+      );
+    })
+  );
+}
+
 /**
- * The first block of ports nothing listens on. A stack that is down holds
- * no ports, so two stacks can get the same block: Compose then reports the
- * port as already allocated
+ * The first block of ports that no container binds and nothing listens on.
+ * `stack stop` keeps a stack's stopped containers, so its block stays taken
+ * while it is down
  */
 export async function findFreePorts(): Promise<StackPorts> {
+  const taken = getContainerPorts();
   for (let first = FIRST_PORT; first < LAST_PORT; first += BLOCK_SIZE) {
     const ports = getBlockPorts(first);
+    if (Object.values(ports).some((port) => taken.has(port))) continue;
     const free = await Promise.all(Object.values(ports).map(isPortFree));
     if (free.every(Boolean)) return ports;
   }

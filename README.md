@@ -55,7 +55,7 @@ You need the following tools installed on your machine:
 
    It writes `.env`, starts the services, which runs the migrations, and creates a superadmin. It then prints the URLs and the superadmin's login. Each checkout, worktrees included, gets its own stack at `http://<checkout>.localhost:<port>`, so stacks side by side keep separate sessions in one browser.
 
-   Running it again keeps the data; `--fresh` starts from an empty database. Compose builds the images it doesn't have yet; after changing the frontends or the router, rebuild them with `docker compose up -d --build`. `yarn dev-cli stack down` stops the stack, `yarn dev-cli stack destroy` also removes its data.
+   Running it again keeps the data; `--fresh` starts from an empty database. Compose builds the images it doesn't have yet; after changing the frontends or the router, rebuild them with `docker compose up -d --build`. `yarn dev-cli stack stop` stops the stack, `yarn dev-cli stack destroy` also removes its data.
 
    Integrations are set up separately, for Stripe see [Stripe setup (development)](docs/environment-variables.md#stripe-setup-development).
 
