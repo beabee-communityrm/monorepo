@@ -34,6 +34,7 @@ sequenceDiagram
     alt a subscription pays for the membership
         A-->>B: 400 cant-update-contribution
     else no manual contribution yet
+        A->>D: payment_flow
         opt a saved payment method or a subscription at Stripe
             A->>S: detach payment method, cancel subscription
             A->>D: contact_payment_account of Stripe:<br/>mandateId and method cleared
@@ -45,6 +46,7 @@ sequenceDiagram
         A->>D: contact_contribution: provider manual,<br/>period, monthlyAmount
         A-->>B: 200, the contribution
     else a manual contribution
+        A->>D: payment_flow
         A->>D: contact_payment_account of manual:<br/>mandateId (source), customerId (reference)
         A->>D: contact_contribution: period, monthlyAmount
         A-->>B: 200, the contribution
@@ -77,6 +79,9 @@ and is passed on to the newsletter (from the code). No email is sent.
 
 **Amount and period are required** when a manual contribution is set (from the
 code).
+
+**Setting a manual contribution leaves a row in `payment_flow`**, like every
+start does. `database clean` removes it after seven days (from the code).
 
 **The membership is the admin's job.** None of the three requests writes
 `contact_role`: the admin sets the dates on the role, and nothing extends or
