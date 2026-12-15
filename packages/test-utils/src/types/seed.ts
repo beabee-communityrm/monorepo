@@ -6,6 +6,7 @@ import type {
   RoleType,
   SetCalloutSlideSchema,
 } from '@beabee/beabee-common';
+import type { Callout, Contact, Payment } from '@beabee/core/models';
 
 import type { EntityManager } from 'typeorm';
 
@@ -54,11 +55,20 @@ export interface CalloutFactoryOptions {
   };
 }
 
+/** The factories bound to one connection, see `createSeeder` */
+export interface Seeder {
+  /** The connection the factories write through, for rows without a factory */
+  db: EntityManager;
+  contact(options: ContactFactoryOptions): Promise<Contact>;
+  callout(options: CalloutFactoryOptions): Promise<Callout>;
+  payment(options: PaymentFactoryOptions): Promise<Payment>;
+}
+
 /** A named set of data that `seed apply` writes to a stack's database */
 export interface Scenario {
   description: string;
   /** The personas it creates, listed by `seed list` */
   personas: Persona[];
   /** Writes the data; applying it again updates the same rows */
-  apply(db: EntityManager): Promise<void>;
+  apply(seed: Seeder): Promise<void>;
 }

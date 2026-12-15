@@ -5,13 +5,8 @@ import {
 } from '@beabee/beabee-common';
 import { Content, Email, Option } from '@beabee/core/models';
 
-import type { EntityManager } from 'typeorm';
-
 import { member, testUser } from '../../personas.ts';
-import type { Scenario } from '../../types/seed.ts';
-import { createCallout } from '../callout.ts';
-import { createContact } from '../contact.ts';
-import { createPayment } from '../payment.ts';
+import type { Scenario, Seeder } from '../../types/seed.ts';
 
 const NEWSLETTER_GROUPS = [
   { id: '7bd89a737b', label: 'Coffee' },
@@ -25,12 +20,12 @@ const inMonths = (months: number): Date => {
   return date;
 };
 
-async function applyTestScenario(db: EntityManager): Promise<void> {
-  await createContact(db, {
+async function applyTestScenario(seed: Seeder): Promise<void> {
+  await seed.contact({
     persona: testUser,
     roles: [{ type: 'superadmin' }],
   });
-  await createContact(db, {
+  await seed.contact({
     persona: member,
     roles: [{ type: 'member', expires: inMonths(12) }],
     newsletter: {
@@ -41,7 +36,7 @@ async function applyTestScenario(db: EntityManager): Promise<void> {
 
   // Two pages for the payment list's pagination
   for (let i = 1; i <= 10; i++) {
-    await createPayment(db, {
+    await seed.payment({
       id: `test-payment-${i}`,
       contactId: testUser.id,
       amount: 5,
@@ -49,7 +44,7 @@ async function applyTestScenario(db: EntityManager): Promise<void> {
     });
   }
 
-  await createCallout(db, {
+  await seed.callout({
     id: '2e2bac33-451f-46d3-a4a2-fde098d9cb67',
     slug: 'test-cnr-anonymous',
     access: CalloutAccess.OnlyAnonymous,
@@ -101,7 +96,7 @@ async function applyTestScenario(db: EntityManager): Promise<void> {
     },
   });
 
-  await db.getRepository(Email).save({
+  await seed.db.getRepository(Email).save({
     id: '7cd859c9-efdc-4f7f-8e2f-022404a65af4',
     templateId: 'setup-account',
     name: 'Setup account',
@@ -109,15 +104,15 @@ async function applyTestScenario(db: EntityManager): Promise<void> {
     body: '<p>Hi *|FNAME|*,</p><p>Why not setup an account alongside your donation?</p><p><a href="*|CONFIRMLINK|*"><strong>Setup account</strong></a></p>',
   });
 
-  await db.getRepository(Option).save([
+  await seed.db.getRepository(Option).save([
     { key: 'newsletter-groups', value: JSON.stringify(NEWSLETTER_GROUPS) },
     { key: 'show-one-time-donation', value: 'true' },
     { key: 'switch-feature-one-time-donation', value: 'true' },
   ]);
 
   // Keeps the payment methods stack up set for the enabled integrations
-  const join = await db.getRepository(Content).findOneBy({ id: 'join' });
-  await db.getRepository(Content).save({
+  const join = await seed.db.getRepository(Content).findOneBy({ id: 'join' });
+  await seed.db.getRepository(Content).save({
     id: 'join',
     data: {
       ...join?.data,

@@ -14,7 +14,7 @@ export async function applyScenario(
   // such as core's own class index check, run without
   const { createDataSource, stackDatabaseUrl } =
     await import('@beabee/test-utils/database');
-  const { scenarios } = await import('@beabee/test-utils/seed');
+  const { createSeeder, scenarios } = await import('@beabee/test-utils/seed');
 
   const scenario = scenarios[name];
   if (!scenario) {
@@ -30,7 +30,7 @@ export async function applyScenario(
   const db = createDataSource(stackDatabaseUrl(env));
   await db.initialize();
   try {
-    await db.transaction((manager) => scenario.apply(manager));
+    await db.transaction((manager) => scenario.apply(createSeeder(manager)));
   } finally {
     await db.destroy();
   }
