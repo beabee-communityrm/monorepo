@@ -1,0 +1,47 @@
+name: Changes
+
+on:
+  workflow_call:
+    outputs:
+      code:
+        description: "'false' if the merge group only changes docs; empty outside the merge queue"
+        value: ${{ jobs.detect.outputs.code }}
+      e2e:
+        description: "'false' if the merge group only changes docs or is a single PR with the skip-tests label; empty outside the merge queue"
+        value: ${{ jobs.detect.outputs.e2e }}
+
+jobs:
+  detect:
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      e2e: ${{ steps.diff.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          files=$(git diff --name-only "$BASE_SHA" HEAD)
+          echo "$files"
+          if grep -qvE '\.md$|^docs/' <<< "$files"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+          # A group of one PR is a single commit on top of main; HEAD_REF ends in pr-<number>-<sha>
+          e2e=$code
+          if [ "$code" = true ] && [ "$(git rev-parse HEAD^1)" = "$BASE_SHA" ]; then
+            pr=${HEAD_REF##*/pr-}
+            labels=$(gh pr view "${pr%%-*}" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name')
+            echo "PR #${pr%%-*} labels: $labels"
+            if grep -qx skip-tests <<< "$labels"; then e2e=false; fi
+          fi
+          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
