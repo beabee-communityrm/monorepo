@@ -6,6 +6,7 @@ import {
   PaymentMethod,
   PaymentType,
 } from '@beabee/beabee-common';
+import { Callout } from '@beabee/core/models';
 import { PaymentProviderName } from '@beabee/core/type';
 
 import { radio, textarea, textfield } from '../../callout-components.ts';
@@ -18,7 +19,7 @@ import type {
   Seeder,
 } from '../../types/seed.ts';
 import { logoSvg, pictureSvg } from '../../utils/svg.ts';
-import { newsletterGroups, testScenario } from './test.ts';
+import { anonymousCalloutId, newsletterGroups, testScenario } from './test.ts';
 
 const PASSWORD = 'BeabeeDev1';
 
@@ -495,6 +496,16 @@ async function applyDevScenario(seed: Seeder): Promise<void> {
       });
     }
   }
+
+  // Only the image: the test scenario owns the rest of this callout
+  await seed.db.getRepository(Callout).update(anonymousCalloutId, {
+    image: await seed.image({
+      id: devId(415),
+      svg: pictureSvg('your-street', 1440, 900),
+      width: 1440,
+      height: 900,
+    }),
+  });
 
   await seed.notice({
     id: devId(301),
