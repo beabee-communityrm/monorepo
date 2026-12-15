@@ -308,23 +308,6 @@ describe('Payment object API', () => {
     }
   });
 
-  it('rejects a Stripe payment object', async () => {
-    const payment = { method: PaymentMethod.StripeCard, token: 'ctoken_1' };
-
-    await expect(
-      contactFetch.post(`/${contactId}/contribution`, {
-        amount: 5,
-        period: ContributionPeriod.Monthly,
-        payFee: false,
-        payment,
-      })
-    ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
-
-    await expect(
-      contactFetch.put(`/${contactId}/payment-method`, { payment })
-    ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
-  });
-
   it('rejects a return URL that is not trusted', async () => {
     const payment: PaymentFlowParamsV2 = {
       method: PaymentMethod.GoCardlessDirectDebit,

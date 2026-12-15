@@ -2,6 +2,7 @@ import {
   type ContactContributionData,
   ContributionPeriod,
   type GetPaymentData,
+  type PaymentFlowParamsV2Stripe,
   type PaymentFlowResult,
   PaymentMethod,
   PaymentStatus,
@@ -189,6 +190,52 @@ export async function completePaymentMethodUpdate(
   return await client.contact.paymentMethod.completeUpdate(
     contactId,
     paymentFlowId
+  );
+}
+
+function contributionOf(
+  flow: PaymentFlowResult | ContactContributionData
+): ContactContributionData {
+  if (!('type' in flow)) {
+    throw new Error('Payment flow was answered with a redirect');
+  }
+  return flow;
+}
+
+/**
+ * Start a card contribution with a payment object that carries a
+ * confirmation token
+ * @param token The ID of the confirmation token
+ * @param method The payment method the payment object names
+ */
+export async function startContributionWithToken(
+  contactId: string,
+  { amount, period, payFee = false }: ContributionForm,
+  token: string,
+  method: PaymentFlowParamsV2Stripe['method'] = PaymentMethod.StripeCard
+): Promise<ContactContributionData> {
+  return contributionOf(
+    await client.contact.contribution.start(contactId, {
+      amount,
+      period,
+      payFee,
+      payment: { method, token },
+    })
+  );
+}
+
+/**
+ * Replace the saved payment method with the card of a confirmation token
+ * @param token The ID of the confirmation token
+ */
+export async function updatePaymentMethodWithToken(
+  contactId: string,
+  token: string
+): Promise<ContactContributionData> {
+  return contributionOf(
+    await client.contact.paymentMethod.update(contactId, {
+      payment: { method: PaymentMethod.StripeCard, token },
+    })
   );
 }
 
