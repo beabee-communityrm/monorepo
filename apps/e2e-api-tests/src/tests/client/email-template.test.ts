@@ -1,6 +1,7 @@
 import type { UpdateEmailData } from '@beabee/beabee-common';
 import { EmailClient, EmailTemplateClient } from '@beabee/client';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { superadmin } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -11,7 +12,7 @@ describe('Email Template API', () => {
     client = new EmailTemplateClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
   });
 

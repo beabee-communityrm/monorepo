@@ -1,8 +1,5 @@
 import { test as setup, expect, type Page } from "@playwright/test";
-import {
-  rateLimitedTestUser as member,
-  testUser as admin,
-} from "@beabee/test-utils/test-data";
+import { member, superadmin } from "@beabee/test-utils/personas";
 
 import { clearRateLimits } from "../utils/fixtures";
 import { nonAdminAuthFile, adminAuthFile, visitorAuthFile } from "./auth-states";
@@ -38,8 +35,8 @@ setup("authenticate as non-admin user", async ({ page }) => {
 setup("authenticate as admin", async ({ page }) => {
   await clearRateLimits(page.request);
   await page.goto("/auth/login");
-  await page.locator('input[name="email"]').fill(admin.email);
-  await page.locator('input[name="password"]').fill(admin.password);
+  await page.locator('input[name="email"]').fill(superadmin.email);
+  await page.locator('input[name="password"]').fill(superadmin.password);
 
   await expect(
     page.getByRole("button", { name: /log ?in/i }),

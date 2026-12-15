@@ -1,5 +1,5 @@
 import { NewsletterStatus } from "@beabee/beabee-common";
-import { newsletterGroups } from "@beabee/test-utils/test-data";
+import { newsletterGroups } from "@beabee/test-utils/seed";
 
 import { expect, test } from "../utils/fixtures";
 

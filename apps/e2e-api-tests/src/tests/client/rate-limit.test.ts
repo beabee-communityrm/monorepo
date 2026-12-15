@@ -1,6 +1,7 @@
 import { ContributionPeriod, PaymentMethod } from '@beabee/beabee-common';
 import { BeabeeClient, TooManyRequestsError } from '@beabee/client';
-import { api, rateLimitedTestUser } from '@beabee/test-utils/test-data';
+import { member } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { resolve } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -59,8 +60,8 @@ describe('Rate Limits', () => {
     it('should allow authenticated users to upload documents', async () => {
       // Log in the user specifically for this test
       await client.auth.login({
-        email: rateLimitedTestUser.email,
-        password: rateLimitedTestUser.password,
+        email: member.email,
+        password: member.password,
       });
 
       const pdfPath = resolve(FIXTURE_PATH, 'Lorem-Ipsum.pdf');
@@ -79,8 +80,8 @@ describe('Rate Limits', () => {
   describe('Login API Rate Limits', () => {
     it('should enforce rate limits for logins (10 allowed, 11th blocked)', async () => {
       const loginData = {
-        email: rateLimitedTestUser.email,
-        password: rateLimitedTestUser.password,
+        email: member.email,
+        password: member.password,
       };
 
       // Log out each time so every login counts against the IP, not the user

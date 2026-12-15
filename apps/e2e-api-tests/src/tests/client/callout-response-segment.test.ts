@@ -1,6 +1,7 @@
 import { BeabeeClient } from '@beabee/client';
 import type { Contact } from '@beabee/test-utils/database';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { superadmin } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -24,7 +25,7 @@ describe('CalloutResponseSegment API', () => {
     client = new BeabeeClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
 
     const callout = await seed.callout(testCallout);

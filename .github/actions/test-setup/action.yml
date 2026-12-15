@@ -1,5 +1,5 @@
 name: "Test setup"
-description: "Bring the test stack up with stack up and import the test data"
+description: "Bring the test stack up with stack up and the test scenario"
 
 inputs:
   stripe_public_key:
@@ -26,7 +26,6 @@ runs:
         stripe_cli=$(yq '.services.stripe_cli.image' docker-compose.yml)
         BEABEE_STRIPE_WEBHOOKSECRET=$(docker run --rm "$stripe_cli" listen --api-key "$BEABEE_STRIPE_SECRETKEY" --print-secret)
         echo "::add-mask::$BEABEE_STRIPE_WEBHOOKSECRET"
-        echo "BEABEE_STRIPE_WEBHOOKSECRET=$BEABEE_STRIPE_WEBHOOKSECRET" >> "$GITHUB_ENV"
 
         env_local="$RUNNER_TEMP/env.local"
         {
@@ -37,24 +36,4 @@ runs:
           echo "BEABEE_STRIPE_WEBHOOKSECRET=$BEABEE_STRIPE_WEBHOOKSECRET"
           echo "BEABEE_STRIPE_MEMBERSHIPPRODUCTID=$BEABEE_STRIPE_MEMBERSHIPPRODUCTID"
         } > "$env_local"
-        yarn dev-cli stack up --env-local "$env_local" --integrations stripe
-
-    # The fixtures replace every option, so the Stripe ones are filled in here
-    - name: Import test data
-      shell: bash
-      env:
-        BEABEE_STRIPE_MEMBERSHIPPRODUCTID: ${{ inputs.stripe_membership_product_id }}
-      run: |
-        cat ./packages/test-utils/fixtures/test-db-default.sql \
-          | docker compose exec -T api_app yarn backend-cli database import --danger
-
-        cat ./packages/test-utils/fixtures/test-db-custom.sql \
-          | sed \
-              -e "s|__stripeWebhookSecret__|$BEABEE_STRIPE_WEBHOOKSECRET|" \
-              -e "s|__stripeProductId__|$BEABEE_STRIPE_MEMBERSHIPPRODUCTID|" \
-          | docker compose exec -T api_app yarn backend-cli database import --danger
-
-    # Options imported as SQL skip the reload that setting them notifies
-    - name: Restart the test stack
-      shell: bash
-      run: docker compose restart
+        yarn dev-cli stack up --env-local "$env_local" --integrations stripe --scenario test

@@ -5,7 +5,8 @@ import {
   FileTooLargeError,
   UnsupportedFileTypeError,
 } from '@beabee/client';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { superadmin } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import * as fs from 'fs';
 import { resolve } from 'path';
@@ -22,13 +23,13 @@ describe('Upload API', () => {
     client = new BeabeeClient({
       host: api.host,
       path: api.path,
-      token: testUser.apiKey,
+      token: superadmin.apiKey,
     });
 
     // Log in the user to not hit rate limits
     await client.auth.login({
-      email: testUser.email,
-      password: testUser.password,
+      email: superadmin.email,
+      password: superadmin.password,
     });
   });
 

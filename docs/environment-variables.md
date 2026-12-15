@@ -122,19 +122,13 @@ Follow these exact steps to obtain the Stripe values and make the local webhook 
 
 ### Test stacks
 
-The API and browser tests run against a stack with the settings in [`packages/test-utils/env.local`](../packages/test-utils/env.local) and the test data in `packages/test-utils/fixtures`. They read the stack's URLs and ports from `.env`. [`.github/actions/test-setup`](../.github/actions/test-setup/action.yml) sets one up in CI:
+The API and browser tests run against a stack with the settings in [`packages/test-utils/env.local`](../packages/test-utils/env.local) and the `test` scenario from `@beabee/test-utils/seed`. They read the stack's URLs and ports from `.env`. [`.github/actions/test-setup`](../.github/actions/test-setup/action.yml) sets one up in CI:
 
 ```bash
-yarn dev-cli stack up --env-local packages/test-utils/env.local
-cat packages/test-utils/fixtures/test-db-default.sql \
-  | docker compose exec -T api_app yarn backend-cli database import --danger
-cat packages/test-utils/fixtures/test-db-custom.sql \
-  | docker compose exec -T api_app yarn backend-cli database import --danger
-# Options imported as SQL take effect after a restart
-docker compose restart
+yarn dev-cli stack up --env-local packages/test-utils/env.local --scenario test
 ```
 
-The Stripe tests also need `--integrations stripe`, with a copy of the file that has your `[stripe]` section added, and the placeholders `__stripeWebhookSecret__` and `__stripeProductId__` in `test-db-custom.sql` replaced by those values.
+The Stripe tests also need `--integrations stripe`, with a copy of the file that has your `[stripe]` section added.
 
 ## Environment Variable Reference
 
@@ -152,10 +146,8 @@ Environment variables are comprehensively documented in the TypeScript source fi
    - Usage examples and legacy fallbacks
    - Integration with build tools
 
-3. **Test Variables**: [`/apps/e2e-api-tests/src/fixtures/api-test-info.json`](../apps/e2e-api-tests/src/fixtures/api-test-info.json)
-   - Test user configuration
-   - API key setup
-   - Test environment specifics
+3. **Test Data**: [`packages/test-utils/src/personas.ts`](../packages/test-utils/src/personas.ts)
+   - The seeded test users with their logins and API key
 
 ### Quick Reference Files
 

@@ -1,4 +1,5 @@
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { superadmin } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { describe, expect, it } from 'vitest';
 
@@ -12,15 +13,15 @@ describe('Reset password API', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: testUser.email,
+        email: superadmin.email,
         resetUrl: foreignUrl,
       }),
     });
     expect(response.status).toBe(204);
 
-    await waitForEmail(testUser.email, `${api.host}/auth/reset-password/`);
+    await waitForEmail(superadmin.email, `${api.host}/auth/reset-password/`);
 
-    const emails = await getEmails(testUser.email);
+    const emails = await getEmails(superadmin.email);
     expect(emails.some((e) => e.html?.includes(foreignUrl))).toBe(false);
   });
 });

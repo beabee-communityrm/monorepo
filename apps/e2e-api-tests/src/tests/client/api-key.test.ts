@@ -4,7 +4,8 @@ import type {
   Paginated,
 } from '@beabee/beabee-common';
 import { ApiKeyClient, AuthClient } from '@beabee/client';
-import { api, testUser } from '@beabee/test-utils/test-data';
+import { superadmin } from '@beabee/test-utils/personas';
+import { api } from '@beabee/test-utils/test-data';
 
 import { addDays } from 'date-fns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,8 +20,8 @@ describe('ApiKey API', () => {
     });
     // For testing api keys we need to login as user
     await authUserClient.login({
-      email: testUser.email,
-      password: testUser.password,
+      email: superadmin.email,
+      password: superadmin.password,
     });
     apiKeyClient = new ApiKeyClient({
       host: api.host,

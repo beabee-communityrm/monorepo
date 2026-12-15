@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { rateLimitedTestUser as member } from "@beabee/test-utils/test-data";
+import { member } from "@beabee/test-utils/personas";
 import { nonAdminAuthFile, adminAuthFile } from "../setup/auth-states";
 
 test.use({ storageState: nonAdminAuthFile });
