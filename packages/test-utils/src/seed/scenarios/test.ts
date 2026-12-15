@@ -22,11 +22,11 @@ const inMonths = (months: number): Date => {
 
 async function applyTestScenario(seed: Seeder): Promise<void> {
   await seed.contact({
-    persona: testUser,
+    ...testUser,
     roles: [{ type: 'superadmin' }],
   });
   await seed.contact({
-    persona: member,
+    ...member,
     roles: [{ type: 'member', expires: inMonths(12) }],
     newsletter: {
       status: NewsletterStatus.Subscribed,
@@ -48,11 +48,11 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
     id: '2e2bac33-451f-46d3-a4a2-fde098d9cb67',
     slug: 'test-cnr-anonymous',
     access: CalloutAccess.OnlyAnonymous,
+    hidden: false,
     slides: [
       {
         id: 'slide1',
         title: 'Name',
-        navigation: { nextSlideId: '' },
         components: [
           {
             id: 'name',
@@ -87,12 +87,8 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
       },
     ],
     variant: {
-      id: '5bdb4381-ff7c-47f0-b7aa-aa1e9ba0c823',
       title: 'Anonymous callout',
       excerpt: 'Callout for anonymous responses',
-      slideNavigation: {
-        slide1: { nextText: 'Next', prevText: 'Back', submitText: 'Submit' },
-      },
     },
   });
 

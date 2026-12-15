@@ -1,12 +1,20 @@
 import type {
-  CalloutAccess,
+  CalloutResponseAnswersSlide,
+  CalloutVariantData,
   NewsletterStatus,
   PaymentStatus,
   PaymentType,
   RoleType,
   SetCalloutSlideSchema,
 } from '@beabee/beabee-common';
-import type { Callout, Contact, Payment } from '@beabee/core/models';
+import type {
+  Callout,
+  CalloutResponse,
+  Contact,
+  ContactContribution,
+  ContactPaymentAccount,
+  Payment,
+} from '@beabee/core/models';
 
 import type { EntityManager } from 'typeorm';
 
@@ -21,14 +29,24 @@ export interface Persona {
   apiKey?: string;
 }
 
-export interface ContactFactoryOptions {
-  persona: Persona;
+export interface ContactFactoryOptions extends Partial<Persona> {
   roles?: { type: RoleType; expires?: Date | null }[];
   newsletter?: { status: NewsletterStatus; groups: string[] };
+  /** A base32 TOTP secret, to give the contact MFA */
+  mfaSecret?: string;
+  contribution?: Partial<
+    Pick<
+      ContactContribution,
+      'provider' | 'period' | 'monthlyAmount' | 'payFee'
+    >
+  >;
+  /** E.g. a Stripe customer, or a manual account with method `manual` */
+  paymentAccounts?: (Pick<ContactPaymentAccount, 'provider'> &
+    Partial<Pick<ContactPaymentAccount, 'customerId' | 'method'>>)[];
 }
 
 export interface PaymentFactoryOptions {
-  id: string;
+  id?: string;
   contactId: string;
   amount: number;
   chargeDate: Date;
@@ -36,23 +54,46 @@ export interface PaymentFactoryOptions {
   type?: PaymentType;
 }
 
-export interface CalloutFactoryOptions {
-  id: string;
-  slug: string;
-  slides: SetCalloutSlideSchema[];
-  access?: CalloutAccess;
-  starts?: Date | null;
-  expires?: Date | null;
-  image?: string;
-  variant: {
-    id: string;
-    title: string;
-    excerpt: string;
-    slideNavigation?: Record<
-      string,
-      { nextText: string; prevText: string; submitText: string }
-    >;
-  };
+/**
+ * A slide; its title defaults to its ID, and it is the last slide unless
+ * `navigation` says otherwise
+ */
+export type CalloutSlideFactoryOptions = Pick<
+  SetCalloutSlideSchema,
+  'id' | 'components'
+> &
+  Partial<Pick<SetCalloutSlideSchema, 'title' | 'navigation'>>;
+
+export interface CalloutFactoryOptions extends Partial<
+  Pick<
+    Callout,
+    | 'id'
+    | 'slug'
+    | 'access'
+    | 'responseMode'
+    | 'captcha'
+    | 'starts'
+    | 'expires'
+    | 'hidden'
+    | 'image'
+    | 'sendResponseEmail'
+  >
+> {
+  /** Defaults to one slide with one optional text question */
+  slides?: CalloutSlideFactoryOptions[];
+  /**
+   * The default variant: title and excerpt default to the slug, the slide
+   * buttons to Next, Back and Submit
+   */
+  variant?: Partial<CalloutVariantData>;
+}
+
+export interface CalloutResponseFactoryOptions {
+  calloutId: string;
+  /** The response's number within its callout, unique per callout */
+  number: number;
+  answers: CalloutResponseAnswersSlide;
+  contactId?: string | null;
 }
 
 /** The factories bound to one connection, see `createSeeder` */
@@ -61,6 +102,9 @@ export interface Seeder {
   db: EntityManager;
   contact(options: ContactFactoryOptions): Promise<Contact>;
   callout(options: CalloutFactoryOptions): Promise<Callout>;
+  calloutResponse(
+    options: CalloutResponseFactoryOptions
+  ): Promise<CalloutResponse>;
   payment(options: PaymentFactoryOptions): Promise<Payment>;
 }
 

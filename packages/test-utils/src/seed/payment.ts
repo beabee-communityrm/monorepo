@@ -1,6 +1,7 @@
 import { PaymentStatus, PaymentType } from '@beabee/beabee-common';
 import { Payment } from '@beabee/core/models';
 
+import { randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 
 import type { PaymentFactoryOptions } from '../types/seed.ts';
@@ -9,6 +10,7 @@ import type { PaymentFactoryOptions } from '../types/seed.ts';
 export function createPayment(
   db: EntityManager,
   {
+    id = randomUUID(),
     status = PaymentStatus.Successful,
     type = PaymentType.Recurring,
     ...payment
@@ -16,6 +18,7 @@ export function createPayment(
 ): Promise<Payment> {
   return db.getRepository(Payment).save({
     ...payment,
+    id,
     status,
     type,
     subscriptionId: null,
