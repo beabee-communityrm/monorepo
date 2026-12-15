@@ -4,6 +4,7 @@ import {
   NewsletterStatus,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
+import { createDevClient } from '@beabee/test-utils';
 import { superadmin } from '@beabee/test-utils/personas';
 import { newsletterGroups } from '@beabee/test-utils/seed';
 import { api } from '@beabee/test-utils/test-data';
@@ -15,6 +16,7 @@ import { seed } from '#utils/database.ts';
 const { kombucha: KOMBUCHA, tea: TEA, coffee: COFFEE } = newsletterGroups;
 
 describe('Newsletter integrations API', () => {
+  const dev = createDevClient();
   let client: BeabeeClient;
   let contactId: string;
 
@@ -27,7 +29,7 @@ describe('Newsletter integrations API', () => {
 
     // Configure the test newsletter provider's groups and sync the cache, so
     // this file doesn't depend on what the provider or other files left behind
-    await client.fetch.post('/dev/newsletter-groups', [KOMBUCHA, TEA, COFFEE]);
+    await dev.setNewsletterGroups([KOMBUCHA, TEA, COFFEE]);
     await client.integrations.refreshNewsletterGroups();
 
     // A contact subscribed to the group that gets removed below
@@ -73,7 +75,7 @@ describe('Newsletter integrations API', () => {
       try {
         const removedGroupId = COFFEE.id;
 
-        await client.fetch.post('/dev/newsletter-groups', [
+        await dev.setNewsletterGroups([
           KOMBUCHA,
           TEA,
           { id: 'd0g6ced973', label: 'Apfelschorle' },

@@ -1,7 +1,7 @@
 import { test as setup, expect, type Page } from "@playwright/test";
 import { member, superadmin } from "@beabee/test-utils/personas";
 
-import { clearRateLimits } from "../utils/fixtures";
+import { dev } from "../utils/fixtures";
 import { nonAdminAuthFile, adminAuthFile, visitorAuthFile } from "./auth-states";
 
 /** Answers the Matomo consent banner, so it doesn't cover what tests click */
@@ -16,7 +16,7 @@ setup("answer the Matomo consent banner as a visitor", async ({ page }) => {
 });
 
 setup("authenticate as non-admin user", async ({ page }) => {
-  await clearRateLimits(page.request);
+  await dev.clearRateLimits();
   await page.goto("/auth/login");
   await page.locator('input[name="email"]').fill(member.email);
   await page.locator('input[name="password"]').fill(member.password);
@@ -33,7 +33,7 @@ setup("authenticate as non-admin user", async ({ page }) => {
 });
 
 setup("authenticate as admin", async ({ page }) => {
-  await clearRateLimits(page.request);
+  await dev.clearRateLimits();
   await page.goto("/auth/login");
   await page.locator('input[name="email"]').fill(superadmin.email);
   await page.locator('input[name="password"]').fill(superadmin.password);

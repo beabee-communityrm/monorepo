@@ -1,32 +1,26 @@
 import { BeabeeClient } from '@beabee/client';
-import { createAdminClient } from '@beabee/test-utils';
+import { createAdminClient, createDevClient } from '@beabee/test-utils';
 import { api } from '@beabee/test-utils/test-data';
 
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import { seed } from '#utils/database.ts';
 
 describe('Signup without payment', () => {
   const adminClient = createAdminClient();
   const client = new BeabeeClient({ host: api.host, path: api.path });
+  const dev = createDevClient();
   const contactIds: string[] = [];
 
   /** Start a signup for the email and open its confirmation link */
   async function signupAndConfirm(email: string): Promise<void> {
-    await client.fetch.post('/signup', {
+    await client.signup.start({
       email,
       firstname: 'Signup',
       lastname: 'Name',
     });
-    const { data: flow } = await client.fetch.get<{ id: string }>(
-      `/dev/signup-flow/${encodeURIComponent(email)}`
-    );
-    await client.signup.confirmEmail(flow.id);
+    await client.signup.confirmEmail(await dev.getSignupFlowId(email));
   }
-
-  beforeEach(async () => {
-    await client.fetch.post('/dev/clear-rate-limiter-cache');
-  });
 
   afterEach(async () => {
     try {
