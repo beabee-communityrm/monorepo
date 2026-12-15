@@ -11,7 +11,7 @@ runs:
   steps:
     - name: Export database
       shell: bash
-      run: docker compose -f docker-compose.test.yml exec -T api_app yarn backend-cli database export --anonymize=none --danger >> ${{ inputs.db_name }}.sql
+      run: docker compose exec -T api_app yarn backend-cli database export --anonymize=none --danger >> ${{ inputs.db_name }}.sql
 
     - name: Upload database dump
       if: always()
@@ -23,7 +23,7 @@ runs:
     - name: Export Docker logs
       if: always()
       shell: bash
-      run: docker compose -f docker-compose.test.yml logs | tee docker-compose.log
+      run: docker compose logs | tee docker-compose.log
 
     - name: Upload Docker logs
       if: always()

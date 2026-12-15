@@ -1,6 +1,20 @@
+import pg from 'pg';
 import { QueryFailedError, QueryRunner } from 'typeorm';
 
 import type { PgError } from '../type/index.js';
+
+/**
+ * Write and read timestamps as UTC whatever the process's time zone. The
+ * columns have no time zone and pg uses local time by default, so a process
+ * outside UTC would write times hours off. Call before connecting
+ */
+export function useUtcTimestamps(): void {
+  pg.defaults.parseInputDatesAsUTC = true;
+  pg.types.setTypeParser(
+    pg.types.builtins.TIMESTAMP,
+    (value) => new Date(`${value.replace(' ', 'T')}Z`)
+  );
+}
 
 /**
  * Adds a new column to a table, sets default values, and makes it non-nullable

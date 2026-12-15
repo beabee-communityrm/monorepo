@@ -1,6 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { visitorAuthFile } from "./src/setup/auth-states";
+
+// The test stack's URLs and ports, from the .env that stack up writes
+const envFile = resolve(__dirname, "../../.env");
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+}
 
 export default defineConfig({
   testDir: "src",
@@ -9,7 +17,7 @@ export default defineConfig({
   retries: 3,
 
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:4002/",
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || process.env.BEABEE_AUDIENCE,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

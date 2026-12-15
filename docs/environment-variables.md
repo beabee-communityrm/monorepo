@@ -17,7 +17,7 @@ Environment variable documentation is organized by location and purpose:
 ### Quick Reference (Example Files)
 
 - **`.env.example`** - Simplified overview with required/optional indicators
-- **`.env.test.example`** - Test environment overrides
+- **`packages/test-utils/env.local`** - Settings of the test stacks
 
 ### This Guide
 
@@ -31,12 +31,9 @@ When adding or updating environment variables:
 
 ## Environment Files
 
-The project uses two main environment files, each serving a specific purpose:
-
-| File        | Purpose                                                          | Git Status   | Example File        |
-| ----------- | ---------------------------------------------------------------- | ------------ | ------------------- |
-| `.env`      | Main development environment, written by `yarn dev-cli stack up` | `.gitignore` | `.env.example`      |
-| `.env.test` | Local testing environment                                        | `.gitignore` | `.env.test.example` |
+| File   | Purpose                                                  | Git Status   | Example File   |
+| ------ | -------------------------------------------------------- | ------------ | -------------- |
+| `.env` | The checkout's stack, written by `yarn dev-cli stack up` | `.gitignore` | `.env.example` |
 
 All environment files are excluded from version control (`.gitignore`) to prevent sensitive data from being committed. Instead, example files with the `.example` suffix are checked into the repository.
 
@@ -123,32 +120,21 @@ Follow these exact steps to obtain the Stripe values and make the local webhook 
 
 **Ports and URLs**: a new stack gets the first block of free ports from 20000 and keeps it in its `.env`. It runs at `http://<checkout>.localhost:<ROUTER_PORT>`, so stacks side by side keep separate sessions in one browser. `stack up` prints the URLs.
 
-### `.env.test` - Testing Environment
+### Test stacks
 
-**Purpose**: Configuration for local test execution and test environment setup.
-
-**Key Features**:
-
-- Test-specific ports to avoid conflicts
-- Test user credentials
-- Simplified provider configuration
-- Docker Compose test overrides
-
-**Usage**: Automatically loaded during test execution:
+The API and browser tests run against a stack with the settings in [`packages/test-utils/env.local`](../packages/test-utils/env.local) and the test data in `packages/test-utils/fixtures`. They read the stack's URLs and ports from `.env`. [`.github/actions/test-setup`](../.github/actions/test-setup/action.yml) sets one up in CI:
 
 ```bash
-yarn test
+yarn dev-cli stack up --env-local packages/test-utils/env.local
+cat packages/test-utils/fixtures/test-db-default.sql \
+  | docker compose exec -T api_app yarn backend-cli database import --danger
+cat packages/test-utils/fixtures/test-db-custom.sql \
+  | docker compose exec -T api_app yarn backend-cli database import --danger
+# Options imported as SQL take effect after a restart
+docker compose restart
 ```
 
-**Test Ports**:
-
-```bash
-# Test Environment Ports
-VITE_DEV_SERVER_PORT=4000    # Frontend test server
-ROUTER_PORT=4002             # Test router
-MAIL_PORT=4025              # Test email server
-DB_PORT=5432                # Test database (container port)
-```
+The Stripe tests also need `--integrations stripe`, with a copy of the file that has your `[stripe]` section added, and the placeholders `__stripeWebhookSecret__` and `__stripeProductId__` in `test-db-custom.sql` replaced by those values.
 
 ## Environment Variable Reference
 
@@ -176,7 +162,7 @@ Environment variables are comprehensively documented in the TypeScript source fi
 For a simplified overview, see the example files:
 
 1. **[`.env.example`](../.env.example)** - Main development environment
-2. **[`.env.test.example`](../.env.test.example)** - Test environment overrides
+2. **[`packages/test-utils/env.local`](../packages/test-utils/env.local)** - Settings of the test stacks
 
 ### Variable Categories
 
@@ -245,12 +231,7 @@ Use MapTiler to power the public map in CrowdNewsroom.
 
 ### Testing
 
-1. **Environment automatically configured** via `.env.test`
-2. **Run tests**:
-   ```bash
-   yarn test
-   ```
-3. **Test users and API keys created automatically**
+Unit tests need no stack: `yarn test`. For the API and browser tests, see [Test stacks](#test-stacks).
 
 ## Security Considerations
 

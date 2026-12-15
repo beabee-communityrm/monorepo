@@ -18,6 +18,7 @@ import {
   PaymentFlowFormCreateOneTimePayment,
   UpdateContributionForm,
 } from '#type/index';
+import { maskEmail } from '#utils/log';
 import { getChargeableAmount } from '#utils/payment';
 
 // Stripe webhook events that we handle
@@ -392,7 +393,7 @@ export async function ensureCustomerAndAttachPayment(
   vatNumber?: string | null
 ): Promise<string> {
   if (!customerId) {
-    log.info('Create new customer for ' + contact.email);
+    log.info('Create new customer for ' + maskEmail(contact.email));
     const customer = await stripe.customers.create({
       email: contact.email,
       name: `${contact.firstname} ${contact.lastname}`,
