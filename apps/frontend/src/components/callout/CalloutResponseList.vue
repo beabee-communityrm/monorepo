@@ -17,7 +17,7 @@
   <div class="flex flex-col gap-3">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-3">
       <div class="flex flex-wrap items-baseline gap-x-3">
-        <h3 ref="headingEl" class="text-lg">{{ heading }}</h3>
+        <h3 ref="headingEl" tabindex="-1" class="text-lg">{{ heading }}</h3>
         <p v-if="count === 1 && !hideDate" class="text-muted">
           {{ submittedOn }}
         </p>
@@ -226,9 +226,7 @@ const headingEl = useTemplateRef('headingEl');
 
 async function focusHeading() {
   await nextTick();
-  if (!headingEl.value) return;
-  headingEl.value.tabIndex = -1;
-  headingEl.value.focus();
+  headingEl.value?.focus();
 }
 
 async function retryAndFocus() {
