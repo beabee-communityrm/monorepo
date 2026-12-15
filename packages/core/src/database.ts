@@ -15,8 +15,11 @@ import config from './config/config.js';
 import { entities } from './entities.js';
 import { log as mainLogger } from './logging.js';
 import { migrations } from './migrations.js';
+import { useUtcTimestamps } from './utils/db.js';
 
 const log = mainLogger.child({ app: 'database' });
+
+useUtcTimestamps();
 
 export const dataSource: DataSource = new DataSource({
   type: 'postgres',

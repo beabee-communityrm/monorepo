@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 
 import { entities } from '@beabee/core/entities';
+import { useUtcTimestamps } from '@beabee/core/utils/db';
 
 import { DataSource } from 'typeorm';
 
@@ -21,5 +22,6 @@ export function createDataSource(databaseUrl: string): DataSource {
       `Refusing to connect to the database at ${hostname}, only localhost is allowed`
     );
   }
+  useUtcTimestamps();
   return new DataSource({ type: 'postgres', url: databaseUrl, entities });
 }
