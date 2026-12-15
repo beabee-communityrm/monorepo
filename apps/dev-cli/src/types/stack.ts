@@ -30,3 +30,8 @@ export interface StackUpArgs {
   /** The developer's settings, `~/.config/beabee/env.local` if not given */
   envLocal?: string;
 }
+
+export interface StackUrlArgs {
+  /** Print the `yarn dev` server's URL instead of the router's */
+  vite: boolean;
+}
