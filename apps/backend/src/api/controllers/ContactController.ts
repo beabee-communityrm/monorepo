@@ -90,6 +90,7 @@ import {
 import { PaginatedDto } from '#api/dto/PaginatedDto';
 import {
   CreatePaymentDto,
+  CreatePaymentV2Dto,
   GetPaymentDto,
   ListPaymentsDto,
 } from '#api/dto/PaymentDto';
@@ -655,11 +656,55 @@ export class ContactController {
     );
   }
 
+  /** Take a one-time payment with the V2 payment flow */
+  private async createOneTimePaymentV2(
+    auth: AuthInfo,
+    target: Contact,
+    body: CreatePaymentV2Dto
+  ): Promise<PaymentFlowResultDto | undefined> {
+    const data = await this.toV2Request(auth, body, CreatePaymentV2Dto);
+    const result = await PaymentFlowServiceV2.startPaymentFlow(
+      target,
+      {
+        action: 'create-one-time-payment',
+        amount: data.amount,
+        payFee: data.payFee,
+      },
+      data.payment
+    );
+    switch (result.status) {
+      case 'redirect':
+        return plainToInstance(PaymentFlowResultDto, {
+          redirectUrl: result.redirectUrl,
+        });
+      case 'requires-action':
+        throw new PaymentRequiresActionError(result.clientSecret);
+      case 'done':
+        // A payment that was taken answers without content
+        return;
+    }
+  }
+
+  /**
+   * Take a one-time payment. A request with a payment object goes to
+   * PaymentFlowServiceV2, one without to PaymentFlowService
+   */
+  @OnUndefined(204)
   @Post('/:id/payment')
   async createOneTimePayment(
+    @CurrentAuth({ required: true }) auth: AuthInfo,
     @TargetUser() target: Contact,
-    @Body() data: CreatePaymentDto
-  ): Promise<PaymentFlowResultDto> {
+    // The request shapes have no common class, so each is validated here
+    @Body({ validate: false })
+    body: CreatePaymentDto | CreatePaymentV2Dto
+  ): Promise<PaymentFlowResultDto | undefined> {
+    if (isPaymentFlowV2Request(body)) {
+      return await this.createOneTimePaymentV2(auth, target, body);
+    }
+
+    const data = plainToInstance(CreatePaymentDto, body);
+    await validateOrReject(data);
+
     const form = {
       action: 'create-one-time-payment' as const,
       amount: data.amount,
