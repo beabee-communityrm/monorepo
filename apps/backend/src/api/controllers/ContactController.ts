@@ -364,13 +364,7 @@ export class ContactController {
     body: StartContributionDto | StartContributionV2Dto
   ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
     if (isPaymentFlowV2Request(body)) {
-      const data = await this.toV2Request(auth, body, StartContributionV2Dto);
-      const result = await PaymentFlowServiceV2.startPaymentFlow(
-        target,
-        this.toStartContributionForm(data),
-        data.payment
-      );
-      return await this.toV2Response(target, result);
+      return await this.startContributionV2(auth, target, body);
     }
 
     const data = plainToInstance(StartContributionDto, body);
@@ -608,6 +602,40 @@ export class ContactController {
     }
   }
 
+  /** Start a contribution with the V2 payment flow */
+  private async startContributionV2(
+    auth: AuthInfo,
+    target: Contact,
+    body: StartContributionV2Dto
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    const data = await this.toV2Request(auth, body, StartContributionV2Dto);
+    const result = await PaymentFlowServiceV2.startPaymentFlow(
+      target,
+      this.toStartContributionForm(data),
+      data.payment
+    );
+    return await this.toV2Response(target, result);
+  }
+
+  /** Replace a payment method with the V2 payment flow */
+  private async updatePaymentMethodV2(
+    auth: AuthInfo,
+    target: Contact,
+    body: UpdatePaymentMethodV2Dto
+  ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
+    const { payment } = await this.toV2Request(
+      auth,
+      body,
+      UpdatePaymentMethodV2Dto
+    );
+    const result = await PaymentFlowServiceV2.startPaymentFlow(
+      target,
+      { action: 'update-payment-method' },
+      payment
+    );
+    return await this.toV2Response(target, result);
+  }
+
   /**
    * Complete a V2 payment flow the member returns from a redirect for
    *
@@ -694,17 +722,7 @@ export class ContactController {
     body: StartPaymentFlowDto | UpdatePaymentMethodV2Dto
   ): Promise<PaymentFlowResultDto | GetContactContributionDto> {
     if (isPaymentFlowV2Request(body)) {
-      const { payment } = await this.toV2Request(
-        auth,
-        body,
-        UpdatePaymentMethodV2Dto
-      );
-      const result = await PaymentFlowServiceV2.startPaymentFlow(
-        target,
-        { action: 'update-payment-method' },
-        payment
-      );
-      return await this.toV2Response(target, result);
+      return await this.updatePaymentMethodV2(auth, target, body);
     }
 
     const data = plainToInstance(StartPaymentFlowDto, body);
