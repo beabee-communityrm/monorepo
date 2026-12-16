@@ -1,10 +1,12 @@
 import type { StackLocation } from '../types/index.ts';
 import { readStackEnv } from './env.ts';
+import { parseIntegrations } from './integrations.ts';
 import { compose } from './run.ts';
 
 /**
  * Write a scenario to the stack's database in one transaction, then restart
- * the stack: its services read options and content only when they start
+ * the stack: its services read options and content only when they start. On
+ * a stack with Stripe, the scenario's Stripe step then runs against the API
  */
 export async function applyScenario(
   stack: StackLocation,
@@ -27,19 +29,21 @@ export async function applyScenario(
     throw new Error(`${stack.root} has no stack yet: run stack up first`);
   }
 
-  const db = createDataSource(stackDatabaseUrl(env));
+  const seedStack = {
+    name: stack.name,
+    stripe: parseIntegrations(env.STACK_INTEGRATIONS ?? '').includes('stripe'),
+    storage: {
+      endpoint: `http://localhost:${env.BEABEE_MINIO_PORT_ADMIN}`,
+      region: env.BEABEE_MINIO_REGION ?? 'us-east-1',
+      bucket: env.BEABEE_MINIO_BUCKET ?? 'uploads',
+      accessKeyId: env.BEABEE_MINIO_ROOT_USER ?? '',
+      secretAccessKey: env.BEABEE_MINIO_ROOT_PASSWORD ?? '',
+    },
+  };
+
+  let db = createDataSource(stackDatabaseUrl(env));
   await db.initialize();
   try {
-    const seedStack = {
-      name: stack.name,
-      storage: {
-        endpoint: `http://localhost:${env.BEABEE_MINIO_PORT_ADMIN}`,
-        region: env.BEABEE_MINIO_REGION ?? 'us-east-1',
-        bucket: env.BEABEE_MINIO_BUCKET ?? 'uploads',
-        accessKeyId: env.BEABEE_MINIO_ROOT_USER ?? '',
-        secretAccessKey: env.BEABEE_MINIO_ROOT_PASSWORD ?? '',
-      },
-    };
     await db.transaction((manager) =>
       scenario.apply(createSeeder(manager, seedStack))
     );
@@ -47,4 +51,42 @@ export async function applyScenario(
     await db.destroy();
   }
   await compose(stack, 'restart');
+
+  if (!seedStack.stripe || !scenario.stripe) return;
+
+  const { BeabeeClient } = await import('@beabee/client');
+  const { superadmin } = await import('@beabee/test-utils/personas');
+  const { createStripe } = await import('@beabee/test-utils/stripe');
+
+  const client = new BeabeeClient({
+    host: env.BEABEE_AUDIENCE ?? '',
+    path: '/api/1.0',
+    token: superadmin.apiKey,
+  });
+  // The Stripe step needs the API and the webhooks, back after the restart
+  for (
+    let tries = 0;
+    !(await client.content.get('general').catch(() => false));
+    tries++
+  ) {
+    if (tries === 60)
+      throw new Error('The stack did not start after the restart');
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+
+  console.log(
+    'Creating the Stripe personas: new ones take a minute or two while Stripe makes their past payments'
+  );
+  db = createDataSource(stackDatabaseUrl(env));
+  await db.initialize();
+  try {
+    await scenario.stripe({
+      stripe: createStripe(env.BEABEE_STRIPE_SECRETKEY ?? ''),
+      client,
+      seed: createSeeder(db.manager, seedStack),
+      clockName: `beabee ${stack.name}`,
+    });
+  } finally {
+    await db.destroy();
+  }
 }

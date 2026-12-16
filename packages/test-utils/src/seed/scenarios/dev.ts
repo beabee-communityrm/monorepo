@@ -6,10 +6,11 @@ import {
   PaymentMethod,
   PaymentType,
 } from '@beabee/beabee-common';
-import { Callout } from '@beabee/core/models';
+import { Callout, Contact, ContactContribution } from '@beabee/core/models';
 import { PaymentProviderName } from '@beabee/core/type';
 
 import { radio, textarea, textfield } from '../../callout-components.ts';
+import { SEPA_IBAN, createStripeContributor } from '../../stripe.ts';
 import type {
   ContactFactoryOptions,
   ContributorState,
@@ -18,6 +19,7 @@ import type {
   Scenario,
   Seeder,
 } from '../../types/seed.ts';
+import type { StripePersona, StripeSeedContext } from '../../types/stripe.ts';
 import { logoSvg, pictureSvg } from '../../utils/svg.ts';
 import { anonymousCalloutId, newsletterGroups, testScenario } from './test.ts';
 
@@ -60,7 +62,56 @@ const personas = {
   oneTime: persona(6, 'one-time', 'Otto'),
   none: persona(7, 'none', 'Nora'),
   responses: persona(8, 'responses', 'Rosa'),
+  // Only on a stack with Stripe and euros
+  sepa: persona(9, 'sepa', 'Sepp'),
 };
+
+/** On a stack with Stripe, these personas contribute through Stripe */
+const stripePersonas: StripePersona[] = [
+  {
+    persona: personas.monthly,
+    contributor: {
+      amount: 5,
+      period: ContributionPeriod.Monthly,
+      startedDaysAgo: 150,
+    },
+  },
+  {
+    persona: personas.annual,
+    contributor: {
+      amount: 120,
+      period: ContributionPeriod.Annually,
+      startedDaysAgo: 500,
+    },
+  },
+  {
+    persona: personas.cancelling,
+    contributor: {
+      amount: 3,
+      period: ContributionPeriod.Monthly,
+      startedDaysAgo: 100,
+      cancelledDaysAgo: 0,
+    },
+  },
+  {
+    persona: personas.cancelled,
+    contributor: {
+      amount: 5,
+      period: ContributionPeriod.Monthly,
+      startedDaysAgo: 200,
+      cancelledDaysAgo: 100,
+    },
+  },
+  {
+    persona: personas.sepa,
+    contributor: {
+      amount: 8,
+      period: ContributionPeriod.Monthly,
+      startedDaysAgo: 120,
+      iban: SEPA_IBAN.paid,
+    },
+  },
+];
 
 const manualAccount: NonNullable<ContactFactoryOptions['paymentAccounts']> = [
   { provider: PaymentProviderName.Manual, method: PaymentMethod.Manual },
@@ -448,10 +499,13 @@ async function applyDevScenario(seed: Seeder): Promise<void> {
   await seedOrganisation(seed);
   await seedJoinSetup(seed);
 
-  await seedContributor(seed, personas.monthly, states.monthly(5));
-  await seedContributor(seed, personas.annual, states.annual(10));
-  await seedContributor(seed, personas.cancelling, states.cancelling(3));
-  await seedContributor(seed, personas.cancelled, states.cancelled(5));
+  // The Stripe step creates them on a stack with Stripe
+  if (!seed.stack?.stripe) {
+    await seedContributor(seed, personas.monthly, states.monthly(5));
+    await seedContributor(seed, personas.annual, states.annual(10));
+    await seedContributor(seed, personas.cancelling, states.cancelling(3));
+    await seedContributor(seed, personas.cancelled, states.cancelled(5));
+  }
   await seedContributor(seed, personas.manualLapsed, states.lapsed(5));
   await seedContributor(seed, personas.oneTime, states.oneTime(25));
   await seedContributor(seed, personas.none, states.none());
@@ -541,9 +595,61 @@ async function applyDevScenario(seed: Seeder): Promise<void> {
   });
 }
 
+/** Create a Stripe persona, or remove what it got if that fails */
+async function createStripePersona(
+  ctx: StripeSeedContext,
+  { persona, contributor }: StripePersona
+): Promise<void> {
+  const cleanups: (() => Promise<void>)[] = [];
+  try {
+    await createStripeContributor(
+      { ...ctx, onCleanup: (cleanup) => cleanups.unshift(cleanup) },
+      { ...contributor, contact: persona }
+    );
+  } catch (error) {
+    for (const cleanup of cleanups) {
+      await cleanup();
+    }
+    throw error;
+  }
+}
+
+async function applyDevStripe(ctx: StripeSeedContext): Promise<void> {
+  const { db } = ctx.seed;
+  // Stripe only takes SEPA Direct Debit in euros
+  const { currencyCode } = await ctx.client.content.get('general');
+  const results = await Promise.allSettled(
+    stripePersonas
+      .filter(({ contributor }) => !contributor.iban || currencyCode === 'EUR')
+      .map(async (stripePersona) => {
+        const { id } = stripePersona.persona;
+        if (
+          await db.getRepository(ContactContribution).existsBy({
+            contactId: id,
+            provider: PaymentProviderName.Stripe,
+          })
+        ) {
+          return;
+        }
+        // Left by a run without Stripe
+        if (await db.getRepository(Contact).existsBy({ id })) {
+          await ctx.client.contact.delete(id);
+        }
+        await createStripePersona(ctx, stripePersona);
+      })
+  );
+  const errors = results.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason] : []
+  );
+  if (errors.length) {
+    throw new AggregateError(errors, 'Some Stripe personas failed');
+  }
+}
+
 export const devScenario: Scenario = {
   description:
     'Data for working by hand, on top of test: a login per contribution state, contacts, callouts with responses and images, notices, the organisation with its logo and the join flow',
   personas: [...testScenario.personas, ...Object.values(personas)],
   apply: applyDevScenario,
+  stripe: applyDevStripe,
 };
