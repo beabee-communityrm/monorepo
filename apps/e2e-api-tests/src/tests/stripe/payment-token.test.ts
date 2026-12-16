@@ -40,6 +40,7 @@ import {
   SEPA_IBAN,
   createConfirmationToken,
   deleteCustomer,
+  getCustomerCity,
   getCustomerPaymentMethods,
   hasStripeKey,
 } from '#utils/stripe.ts';
@@ -96,7 +97,17 @@ describe.skipIf(!hasStripeKey)(
       await createPaymentWithToken(
         contactId,
         20,
-        await createPaymentToken('pm_card_visa')
+        await createConfirmationToken(
+          {
+            type: 'card',
+            card: { token: 'tok_visa' },
+            billing_details: {
+              address: { line1: '1 Test St', city: 'Berlin', country: 'DE' },
+            },
+          },
+          {},
+          false
+        )
       );
 
       // Deleting the contact doesn't remove this customer
@@ -114,6 +125,7 @@ describe.skipIf(!hasStripeKey)(
       await waitForEmailSubject(email, PAID_SUBJECT);
 
       expect(await getCustomerPaymentMethods(customerId!)).toEqual([]);
+      expect(await getCustomerCity(customerId!)).toBeNull();
       const contribution = await getContribution(contactId);
       expect(contribution).toMatchObject({
         type: ContributionType.None,
