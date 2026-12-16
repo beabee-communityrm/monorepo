@@ -19,7 +19,7 @@ import {
   onTestFinished,
 } from 'vitest';
 
-import { db } from '#utils/database.ts';
+import { db, seed } from '#utils/database.ts';
 import { getEmails, waitForEmailSubject } from '#utils/mail.ts';
 import { cleanDatabase } from '#utils/stack.ts';
 import {
@@ -38,6 +38,7 @@ import {
   hasStripeKey,
 } from '#utils/stripe.ts';
 
+const PAID_SUBJECT = 'Thank you for your one-time payment';
 const FAILED_SUBJECT = 'Your one-time payment failed';
 
 /**
@@ -50,14 +51,9 @@ async function createPaymentToken(paymentMethod: string): Promise<string> {
 
 /** Create a contact who has no Stripe customer yet */
 async function createContact(): Promise<{ contactId: string; email: string }> {
-  const email = `stripe-one-time-${Date.now()}@example.com`;
-  const contact = await client.contact.create({
-    email,
-    firstname: 'Test',
-    lastname: 'Donor',
-  });
+  const contact = await seed.contact({ lastname: 'Donor' });
   onTestFinished(() => client.contact.delete(contact.id));
-  return { contactId: contact.id, email };
+  return { contactId: contact.id, email: contact.email };
 }
 
 async function getFlowIds(paymentId: string): Promise<string[]> {
@@ -70,14 +66,21 @@ async function getFlowIds(paymentId: string): Promise<string[]> {
 describe.skipIf(!hasStripeKey)(
   'Stripe one-time payment with a confirmation token (needs BEABEE_STRIPE_SECRETKEY)',
   () => {
-    // The email has no default, so nothing is sent without an override
+    // The emails have no default, so nothing is sent without an override
     beforeAll(async () => {
-      await client.email.template.update('one-time-donation-failed', {
+      await seed.email({
+        templateId: 'one-time-donation',
+        subject: PAID_SUBJECT,
+        body: '<p>*|AMOUNT|*</p>',
+      });
+      await seed.email({
+        templateId: 'one-time-donation-failed',
         subject: FAILED_SUBJECT,
         body: '<p>*|AMOUNT|*</p>',
       });
     });
     afterAll(async () => {
+      await client.email.template.delete('one-time-donation');
       await client.email.template.delete('one-time-donation-failed');
     });
 
@@ -102,7 +105,7 @@ describe.skipIf(!hasStripeKey)(
         PaymentStatus.Successful,
       ]);
       expect(payment).toMatchObject({ amount: 20, type: PaymentType.OneTime });
-      await waitForEmailSubject(email, 'Bestätigung der Einmalspende');
+      await waitForEmailSubject(email, PAID_SUBJECT);
 
       expect(await getCustomerPaymentMethods(customerId!)).toEqual([]);
       const contribution = await getContribution(contactId);
@@ -231,7 +234,7 @@ describe.skipIf(!hasStripeKey)(
 
       // A payment object of a provider that takes no one-time payments
       await expect(
-        client.contact.payment.fetch.post(`/${contactId}/payment`, {
+        client.contact.payment.create(contactId, {
           amount: 20,
           payFee: false,
           payment: { method: PaymentMethod.Manual },

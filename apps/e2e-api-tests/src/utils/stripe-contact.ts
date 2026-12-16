@@ -190,9 +190,9 @@ export async function createPaymentWithToken(
   contactId: string,
   amount: number,
   token: string,
-  method = PaymentMethod.StripeCard
+  method: PaymentFlowParamsV2Stripe['method'] = PaymentMethod.StripeCard
 ): Promise<void> {
-  await client.contact.payment.fetch.post(`/${contactId}/payment`, {
+  await client.contact.payment.create(contactId, {
     amount,
     payFee: false,
     payment: { method, token },
