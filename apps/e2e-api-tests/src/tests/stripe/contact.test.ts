@@ -1,4 +1,5 @@
 import { ContributionPeriod, PaymentMethod } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 import {
   Contact,
   ContactPaymentAccount,
@@ -18,7 +19,6 @@ import {
   getCustomer,
   hasStripeKey,
 } from '#utils/stripe.ts';
-import { waitFor } from '#utils/wait.ts';
 
 /**
  * Create a contact with a Stripe customer and no contribution unless given.

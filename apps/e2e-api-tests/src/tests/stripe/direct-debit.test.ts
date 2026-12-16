@@ -6,6 +6,7 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 
 import { describe, expect, it } from 'vitest';
 
@@ -24,7 +25,6 @@ import {
   getSubscriptionStatus,
   hasStripeKey,
 } from '#utils/stripe.ts';
-import { waitFor } from '#utils/wait.ts';
 
 async function waitForFailedPayment(contactId: string): Promise<void> {
   await waitFor('the failed payment event', async () => {

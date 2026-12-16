@@ -1,4 +1,5 @@
 import { MembershipStatus, PaymentStatus } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +16,6 @@ import {
   advanceTestClock,
   hasStripeKey,
 } from '#utils/stripe.ts';
-import { waitFor } from '#utils/wait.ts';
 
 // Stripe settles the slow bank account in real time, so this test is in a
 // file of its own and does not hold up the other direct debit tests

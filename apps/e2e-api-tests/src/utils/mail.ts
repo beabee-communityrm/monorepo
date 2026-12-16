@@ -1,4 +1,4 @@
-import { waitFor } from './wait.ts';
+import { waitFor } from '@beabee/test-utils';
 
 interface CaughtEmail {
   subject: string;

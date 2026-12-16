@@ -8,6 +8,7 @@ import {
   PaymentStatus,
   PaymentType,
 } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 import { PaymentProviderName } from '@beabee/test-utils/database';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -34,7 +35,6 @@ import {
   getSubscriptionStatus,
   hasStripeKey,
 } from '#utils/stripe.ts';
-import { waitFor } from '#utils/wait.ts';
 
 describe.skipIf(!hasStripeKey)(
   'Stripe one-time payment (needs BEABEE_STRIPE_SECRETKEY)',

@@ -7,6 +7,7 @@ import {
   PaymentStatus,
 } from '@beabee/beabee-common';
 import { BeabeeClient } from '@beabee/client';
+import { waitFor } from '@beabee/test-utils';
 import {
   ContactContribution,
   ContactPaymentAccount,
@@ -14,9 +15,13 @@ import {
 } from '@beabee/test-utils/database';
 import { superadmin } from '@beabee/test-utils/personas';
 import type { ContactFactoryOptions } from '@beabee/test-utils/seed';
+import {
+  type StripeSeedContext,
+  createClockContact as createClockContactWith,
+  createStripeContributor,
+} from '@beabee/test-utils/stripe';
 import { api } from '@beabee/test-utils/test-data';
 
-import { randomUUID } from 'crypto';
 import { onTestFinished } from 'vitest';
 
 import type {
@@ -28,14 +33,10 @@ import type {
 
 import { db, seed } from './database.ts';
 import {
-  advanceTestClockToNow,
   confirmSepaSetupIntent,
   confirmSetupIntent,
-  createTestClock,
-  createTestClockCustomer,
-  deleteTestClock,
+  stripe,
 } from './stripe.ts';
-import { waitFor } from './wait.ts';
 
 export const apiHost = process.env.BEABEE_AUDIENCE ?? api.host;
 
@@ -48,6 +49,15 @@ export const client = new BeabeeClient({
 
 const completeUrl = client.signup.completeUrl;
 
+/** The Stripe factories, removing what they create when the test finishes */
+const stripeContext = (): StripeSeedContext => ({
+  stripe: stripe(),
+  client,
+  seed,
+  clockName: 'beabee e2e test',
+  onCleanup: onTestFinished,
+});
+
 /**
  * Create a contact whose Stripe customer follows a test clock. Both are
  * removed when the test finishes
@@ -58,25 +68,7 @@ export async function createClockContact(
   daysAgo = 0,
   options: ContactFactoryOptions = {}
 ): Promise<ClockContact> {
-  // Files run side by side, so the time alone would not be unique
-  const email = `stripe-clock-${randomUUID()}@example.com`;
-
-  const clockId = await createTestClock(daysAgo);
-  onTestFinished(() => deleteTestClock(clockId));
-  const customerId = await createTestClockCustomer(clockId, email);
-
-  const contact = await seed.contact({
-    ...options,
-    email,
-    lastname: 'Clock',
-    paymentAccounts: [
-      { provider: PaymentProviderName.Stripe, customerId },
-      ...(options.paymentAccounts ?? []),
-    ],
-  });
-  onTestFinished(() => client.contact.delete(contact.id));
-
-  return { contactId: contact.id, clockId, customerId, email };
+  return await createClockContactWith(stripeContext(), daysAgo, options);
 }
 
 function clientSecretOf(flow: PaymentFlowResult): string {
@@ -226,21 +218,11 @@ export async function createContributor(
   period: ContributionPeriod,
   daysAgo = 0
 ): Promise<ClockContributor> {
-  const contact = await createClockContact(daysAgo);
-  const contribution = await completeContribution(
-    contact.contactId,
-    await confirmSetupIntent(
-      await startContribution(contact.contactId, { amount, period }),
-      'pm_card_visa'
-    )
-  );
-  await waitForPayments(contact.contactId, [PaymentStatus.Successful]);
-
-  if (daysAgo) {
-    await advanceTestClockToNow(contact.clockId);
-  }
-
-  return { ...contact, contribution };
+  return await createStripeContributor(stripeContext(), {
+    amount,
+    period,
+    startedDaysAgo: daysAgo,
+  });
 }
 
 /**
