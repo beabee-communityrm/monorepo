@@ -1,13 +1,11 @@
 import {
   ApiErrorCode,
-  type ContactContributionData,
   ContributionPeriod,
   ContributionType,
   type PaymentFlowParamsV2,
   PaymentMethod,
-  type Serial,
 } from '@beabee/beabee-common';
-import { BeabeeClient, ContactContributionClient } from '@beabee/client';
+import { BeabeeClient } from '@beabee/client';
 import {
   ContactPaymentAccount,
   PaymentFlow,
@@ -155,7 +153,7 @@ describe('Payment object API', () => {
 
   it('refuses a new payment method for a contact without a contribution', async () => {
     await expect(
-      contactFetch.put(`/${contactId}/payment-method`, {
+      client.contact.paymentMethod.update(contactId, {
         payment: { method: PaymentMethod.Manual, source: 'Cash' },
       })
     ).rejects.toMatchObject({ code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION });
@@ -172,30 +170,30 @@ describe('Payment object API', () => {
       },
     });
 
-    const { data } = await contactFetch.put(`/${contactId}/payment-method`, {
+    const contribution = await client.contact.paymentMethod.update(contactId, {
       payment: { method: PaymentMethod.Manual, source: 'Bank transfer' },
     });
 
-    const contribution = ContactContributionClient.deserialize(data);
     expect(contribution).toMatchObject({
       type: ContributionType.Manual,
       amount: 5,
       period: ContributionPeriod.Monthly,
+      paymentSource: {
+        method: PaymentMethod.Manual,
+        source: 'Bank transfer',
+      },
     });
-    expect(contribution.paymentSource).toEqual({
-      method: PaymentMethod.Manual,
-      source: 'Bank transfer',
-    });
+    expect(contribution).not.toHaveProperty('paymentSource.reference');
   });
 
   it('refuses a payment method of another provider than the contribution', async () => {
-    const payment = {
+    const payment: PaymentFlowParamsV2 = {
       method: PaymentMethod.GoCardlessDirectDebit,
       returnUrl: `${returnUrl}?start=${Date.now()}`,
     };
 
     await expect(
-      contactFetch.put(`/${contactId}/payment-method`, { payment })
+      client.contact.paymentMethod.update(contactId, { payment })
     ).rejects.toMatchObject({ code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION });
 
     expect(
@@ -228,13 +226,11 @@ describe('Payment object API', () => {
 
     // The request shape that has no payment object does not find it
     await expect(
-      contactFetch.post(`/${contactId}/payment-method/complete`, {
-        paymentFlowId,
-      })
+      client.contact.paymentMethod.completeUpdate(contactId, paymentFlowId)
     ).rejects.toMatchObject({ code: ApiErrorCode.NOT_FOUND });
 
     await expect(
-      contactFetch.post(`/${contactId}/payment-method/complete`, {
+      client.contact.paymentMethod.completeUpdate(contactId, {
         payment: { id: paymentFlowId },
       })
     ).rejects.toMatchObject({ code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION });
@@ -282,10 +278,7 @@ describe('Payment object API', () => {
     );
     expect(replace.status).toBe(401);
 
-    const { data } = await contactFetch.get<Serial<ContactContributionData>>(
-      `/${contactId}/contribution`
-    );
-    expect(ContactContributionClient.deserialize(data)).toMatchObject({
+    expect(await client.contact.contribution.get(contactId)).toMatchObject({
       amount: 5,
       paymentSource: { source: 'Bank transfer' },
     });
@@ -333,13 +326,13 @@ describe('Payment object API', () => {
   });
 
   it('rejects a return URL that is not trusted', async () => {
-    const payment = {
+    const payment: PaymentFlowParamsV2 = {
       method: PaymentMethod.GoCardlessDirectDebit,
       returnUrl: 'https://example.com/complete',
     };
 
     await expect(
-      contactFetch.post(`/${contactId}/contribution`, {
+      client.contact.contribution.start(contactId, {
         amount: 5,
         period: ContributionPeriod.Monthly,
         payFee: false,
@@ -348,7 +341,7 @@ describe('Payment object API', () => {
     ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
 
     await expect(
-      contactFetch.put(`/${contactId}/payment-method`, { payment })
+      client.contact.paymentMethod.update(contactId, { payment })
     ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
   });
 });
