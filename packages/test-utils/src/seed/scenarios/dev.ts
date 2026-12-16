@@ -56,7 +56,7 @@ const personas = {
   annual: persona(2, 'annual', 'Anna'),
   cancelling: persona(3, 'cancelling', 'Carl'),
   cancelled: persona(4, 'cancelled', 'Cleo'),
-  cancelledUnpaid: persona(5, 'cancelled-unpaid', 'Cyril'),
+  manualLapsed: persona(5, 'manual-lapsed', 'Mia'),
   oneTime: persona(6, 'one-time', 'Otto'),
   none: persona(7, 'none', 'Nora'),
   responses: persona(8, 'responses', 'Rosa'),
@@ -119,7 +119,7 @@ const states = {
     },
     payments: monthlyPayments(amount, 0, 4),
   }),
-  cancelled: (amount: number, paid = true): ContributorState => ({
+  cancelled: (amount: number): ContributorState => ({
     options: {
       roles: member(inMonths(-2)),
       contribution: manualContribution(
@@ -128,7 +128,17 @@ const states = {
         inMonths(-3)
       ),
     },
-    payments: paid ? monthlyPayments(amount, 3, 5) : [],
+    payments: monthlyPayments(amount, 3, 5),
+  }),
+  // Manual contributions are paid outside beabee and have no cancel: the
+  // membership runs out when the admin's end date passes
+  lapsed: (amount: number): ContributorState => ({
+    options: {
+      roles: member(inMonths(-2)),
+      contribution: manualContribution(ContributionPeriod.Monthly, amount),
+      paymentAccounts: manualAccount,
+    },
+    payments: [],
   }),
   oneTime: (amount: number): ContributorState => ({
     options: {},
@@ -442,11 +452,7 @@ async function applyDevScenario(seed: Seeder): Promise<void> {
   await seedContributor(seed, personas.annual, states.annual(10));
   await seedContributor(seed, personas.cancelling, states.cancelling(3));
   await seedContributor(seed, personas.cancelled, states.cancelled(5));
-  await seedContributor(
-    seed,
-    personas.cancelledUnpaid,
-    states.cancelled(5, false)
-  );
+  await seedContributor(seed, personas.manualLapsed, states.lapsed(5));
   await seedContributor(seed, personas.oneTime, states.oneTime(25));
   await seedContributor(seed, personas.none, states.none());
   await seedContributor(
