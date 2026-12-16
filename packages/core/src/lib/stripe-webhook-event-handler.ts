@@ -22,6 +22,7 @@ import {
   deleteSubscription,
   getPaymentFlowId,
   getSalesTaxRateObject,
+  isAcceptedOneTimePaymentInvoice,
   isOneTimePaymentInvoice,
   isPaymentMethodReplacement,
   isTokenOneTimePaymentInvoice,
@@ -410,18 +411,21 @@ export class StripeWebhookEventHandler {
 
     // The event holds the invoice as it was when the event was created, so a
     // redelivered or second failure event would still see it as open
-    const { status } = await stripe.invoices.retrieve(invoice.id);
+    const currentInvoice = await stripe.invoices.retrieve(invoice.id);
 
     // At the moment just marks as uncollectible straight away and therefore
     // cancels any retry schedule. This could change in the future if it is
     // supported
-    if (status === 'open') {
+    if (currentInvoice.status === 'open') {
       log.info(`Marking invoice ${invoice.id} as uncollectible `);
       await stripe.invoices.markUncollectible(invoice.id);
 
       // A member who pays with a confirmation token sees the payment fail in
-      // the browser
-      if (!isTokenOneTimePaymentInvoice(invoice)) {
+      // the browser, unless they had been told that it was taken
+      if (
+        !isTokenOneTimePaymentInvoice(invoice) ||
+        isAcceptedOneTimePaymentInvoice(currentInvoice)
+      ) {
         await EmailService.sendTemplateToContact(
           'one-time-donation-failed',
           contact,

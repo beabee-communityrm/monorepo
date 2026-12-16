@@ -37,6 +37,7 @@ import {
   waitForPayments,
 } from '#utils/stripe-contact.ts';
 import {
+  SEPA_IBAN,
   createConfirmationToken,
   deleteCustomer,
   getCustomerPaymentMethods,
@@ -163,6 +164,32 @@ describe.skipIf(!hasStripeKey)(
       expect(
         (await getEmails(email)).map((sent) => sent.subject)
       ).not.toContain(FAILED_SUBJECT);
+    });
+
+    it('tells the member by email when a payment fails after it was accepted', async () => {
+      const { contactId, email } = await createClockContact();
+
+      // A direct debit is only refused after the request has ended
+      await createPaymentWithToken(
+        contactId,
+        20,
+        await createConfirmationToken(
+          {
+            type: 'sepa_debit',
+            sepa_debit: { iban: SEPA_IBAN.failed },
+            billing_details: { name: 'Test Donor', email },
+          },
+          {},
+          false
+        ),
+        PaymentMethod.StripeSEPA
+      );
+
+      const [payment] = await waitForPayments(contactId, [
+        PaymentStatus.Failed,
+      ]);
+      expect(payment).toMatchObject({ amount: 20, type: PaymentType.OneTime });
+      await waitForEmailSubject(email, FAILED_SUBJECT);
     });
 
     it('offers the authentication, and cancels the payment if it never happens', async () => {

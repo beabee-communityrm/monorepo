@@ -50,6 +50,7 @@ const PAYMENT_FLOW_ID_METADATA = 'beabee-payment-flow-id';
 const ONE_TIME_INVOICE_TYPE_METADATA = 'beabee-invoice-type';
 const ONE_TIME_INVOICE_TYPE = 'one-time-payment-detach-mandate';
 const ONE_TIME_TOKEN_INVOICE_TYPE = 'one-time-payment';
+const ONE_TIME_ACCEPTED_METADATA = 'beabee-payment-accepted';
 
 const log = mainLogger.child({ app: 'stripe-utils' });
 
@@ -608,7 +609,9 @@ export async function chargeOneTimePayment(
  * Create a one-time payment that the member pays for in the browser, and
  * confirm it with their confirmation token. The payment method is not saved.
  * A declined payment leaves its invoice open, for the event of the failure
- * to settle. An invoice that can't be confirmed for another reason is voided
+ * to settle. An invoice that can't be confirmed for another reason is voided.
+ * The invoice of a payment that is accepted but not paid yet, as a direct
+ * debit is, says so: the member is told that it was taken
  *
  * @param customerId The ID of the customer
  * @param form The payment form
@@ -651,15 +654,15 @@ export async function chargeOneTimePaymentWithToken(
     expand: ['payment_intent'],
   });
 
+  let intent: Stripe.PaymentIntent;
   try {
     const paymentIntent = getInvoicePaymentIntent(invoice);
     if (!paymentIntent) {
       throw new Error(`Invoice ${invoiceId} has nothing to confirm`);
     }
-    const intent = await stripe.paymentIntents.confirm(paymentIntent.id, {
+    intent = await stripe.paymentIntents.confirm(paymentIntent.id, {
       confirmation_token: token,
     });
-    return { invoiceId, intent };
   } catch (err) {
     if (!(err instanceof Stripe.errors.StripeCardError)) {
       log.info(`Invoice ${invoiceId} was not confirmed, voiding`);
@@ -667,6 +670,13 @@ export async function chargeOneTimePaymentWithToken(
     }
     throw err;
   }
+
+  if (intent.status === 'processing') {
+    await stripe.invoices.update(invoiceId, {
+      metadata: { [ONE_TIME_ACCEPTED_METADATA]: 'true' },
+    });
+  }
+  return { invoiceId, intent };
 }
 
 /**
@@ -718,6 +728,19 @@ export function isTokenOneTimePaymentInvoice(invoice: Stripe.Invoice): boolean {
     invoice.metadata?.[ONE_TIME_INVOICE_TYPE_METADATA] ===
     ONE_TIME_TOKEN_INVOICE_TYPE
   );
+}
+
+/**
+ * Whether the member was told that the one-time payment of an invoice was
+ * taken, while it was still on its way
+ *
+ * @param invoice The invoice
+ * @returns Whether the invoice carries the marker for it
+ */
+export function isAcceptedOneTimePaymentInvoice(
+  invoice: Stripe.Invoice
+): boolean {
+  return invoice.metadata?.[ONE_TIME_ACCEPTED_METADATA] === 'true';
 }
 
 /**
