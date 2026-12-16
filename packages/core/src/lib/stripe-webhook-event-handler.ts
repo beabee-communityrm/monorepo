@@ -337,6 +337,7 @@ export class StripeWebhookEventHandler {
         return;
       }
 
+      await this.completePaidStart(contact, invoice);
       await this.updateContributionAfterPayment(contact, line);
     } else if (isOneTimePaymentInvoice(invoice) && sendEmail) {
       await EmailService.sendTemplateToContact('one-time-donation', contact, {
@@ -606,7 +607,7 @@ export class StripeWebhookEventHandler {
     log.info(`Setup intent ${setupIntent.id} replaces a payment method`, {
       contactId: contact.id,
     });
-    const flowId = getPaymentFlowId(setupIntent);
+    const flowId = getPaymentFlowId(setupIntent.metadata);
     const hasFlow =
       !!flowId &&
       (await PaymentFlowServiceV2.completeAuthenticatedPaymentFlow(
@@ -620,6 +621,51 @@ export class StripeWebhookEventHandler {
         await PaymentService.getProvider(contact, PaymentProviderName.Stripe)
       ).replacePaymentMethod(paymentMethod);
     }
+  }
+
+  /**
+   * Carries out the start of a contribution that a paid invoice belongs to,
+   * if the request that made it never did: the contact has paid for a
+   * subscription they don't have
+   *
+   * @param contact The contact
+   * @param invoice The paid invoice of a subscription
+   */
+  private static async completePaidStart(
+    contact: Contact,
+    invoice: Stripe.Invoice
+  ): Promise<void> {
+    const flowId = getPaymentFlowId(invoice.subscription_details?.metadata);
+    const subscriptionId = invoice.subscription;
+    if (
+      !flowId ||
+      typeof subscriptionId !== 'string' ||
+      typeof invoice.customer !== 'string' ||
+      (await PaymentService.getContribution(contact)).subscriptionId ===
+        subscriptionId
+    ) {
+      return;
+    }
+
+    // One that was cancelled or replaced since is no longer active
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (subscription.status !== 'active') {
+      return;
+    }
+    const paymentMethod = subscription.default_payment_method;
+    if (typeof paymentMethod !== 'string') {
+      throw new Error(`Subscription ${subscriptionId} has no payment method`);
+    }
+
+    await PaymentFlowServiceV2.completePaidPaymentFlow(contact, flowId, {
+      customerId: invoice.customer,
+      mandateId: paymentMethod,
+      subscription: {
+        id: subscription.id,
+        periodEnd: new Date(subscription.current_period_end * 1000),
+        isPaid: true,
+      },
+    });
   }
 
   /**

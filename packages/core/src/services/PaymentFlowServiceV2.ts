@@ -4,6 +4,7 @@ import {
   PaymentMethod,
 } from '@beabee/beabee-common';
 
+import { subMinutes } from 'date-fns/subMinutes';
 import { LessThan } from 'typeorm';
 
 import { getRepository } from '#database';
@@ -329,6 +330,71 @@ class PaymentFlowServiceV2 {
   }
 
   /**
+   * Carry out a payment flow whose first payment the provider has taken but
+   * that the request which started it did not carry out. That request holds
+   * the flow, so it is only taken once the request must be over
+   *
+   * @param contact The contact
+   * @param flowId The ID of the payment flow
+   * @param completedFlow The customer, the payment method and the
+   * subscription the provider has for the flow
+   * @throws While the request can still be running: the caller asks again
+   * later
+   */
+  async completePaidPaymentFlow(
+    contact: Contact,
+    flowId: string,
+    completedFlow: CompletedPaymentFlowV2
+  ): Promise<void> {
+    const flowRepository =
+      getRepository<PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>>(
+        PaymentFlow
+      );
+    const flow = await flowRepository.findOneBy({ id: flowId });
+    if (!flow || !isPaymentFlowParamsV2(flow.params)) {
+      return;
+    }
+    const { form } = flow;
+    const { method } = flow.params;
+
+    // Taking the flow renews its date, so only one call gets it
+    const lock = await flowRepository.update(
+      { id: flow.id, date: LessThan(subMinutes(new Date(), 10)) },
+      { date: new Date() }
+    );
+    if (lock.affected === 0) {
+      throw new Error(`Payment flow ${flow.id} may still be carried out`);
+    }
+
+    log.info('Complete paid payment flow for contact ' + contact.id, { form });
+
+    const flowProvider = await this.getFlowProvider(contact, method);
+    // The contact can have started another contribution since
+    if (
+      PaymentService.isCollecting(
+        contact,
+        await PaymentService.getContribution(contact)
+      ) ||
+      !(await PaymentService.canProcessPaymentFlow(contact, form, method))
+    ) {
+      log.error(
+        `Contact ${contact.id} paid for payment flow ${flow.id}, which can no longer be carried out. Its subscription is removed and the payment has to be refunded`,
+        { completedFlow }
+      );
+      await flowProvider.discardPaymentFlow(completedFlow);
+      return;
+    }
+
+    await this.processPaymentFlow(
+      contact,
+      form,
+      method,
+      flowProvider,
+      completedFlow
+    );
+  }
+
+  /**
    * Cancel the one-time payments a member never authenticated, and tell the
    * contacts. A payment that was authenticated or has failed is left as it is
    *
@@ -407,7 +473,8 @@ class PaymentFlowServiceV2 {
   /**
    * Have the contact's provider carry out a payment flow, once what the
    * contact had before is released. What was set up for the flow is removed
-   * again if that fails
+   * again if that fails, unless the contact has paid for it: such a flow is
+   * left for completePaidPaymentFlow
    *
    * @param contact The contact
    * @param form What the payment is for
@@ -436,13 +503,15 @@ class PaymentFlowServiceV2 {
           )
       );
     } catch (err) {
-      await this.discardUnusedPaymentFlow(
-        contact,
-        form,
-        method,
-        flowProvider,
-        completedFlow
-      );
+      if (!completedFlow.subscription?.isPaid) {
+        await this.discardUnusedPaymentFlow(
+          contact,
+          form,
+          method,
+          flowProvider,
+          completedFlow
+        );
+      }
       throw err;
     }
   }

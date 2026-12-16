@@ -324,3 +324,101 @@ describe('PaymentFlowServiceV2.cancelAbandonedPayments', () => {
     expect(flows.delete).not.toHaveBeenCalled();
   });
 });
+
+describe('PaymentFlowServiceV2.completePaidPaymentFlow', () => {
+  const getContribution = vi.spyOn(PaymentService, 'getContribution');
+  const getAccounts = vi.spyOn(PaymentService, 'getAccounts');
+  vi.spyOn(PaymentService, 'canProcessPaymentFlow').mockResolvedValue(true);
+  vi.spyOn(PaymentService, 'updateContribution').mockResolvedValue();
+  vi.spyOn(ActivityService, 'addEvent').mockResolvedValue();
+  const processPaymentFlow = vi
+    .spyOn(StripeFlowProviderV2.prototype, 'processPaymentFlow')
+    .mockResolvedValue(undefined);
+  const discardPaymentFlow = vi
+    .spyOn(StripeFlowProviderV2.prototype, 'discardPaymentFlow')
+    .mockResolvedValue();
+
+  const paidFlow = {
+    ...completedFlow,
+    subscription: { id: 'sub_paid', periodEnd: new Date(0), isPaid: true },
+  };
+
+  function storeFlow(isGivenUp: boolean) {
+    flows.findOneBy.mockResolvedValue({
+      id: 'flow-1',
+      form: startForm,
+      params: { method: PaymentMethod.StripeCard, token: 'ctoken_1' },
+    });
+    flows.update.mockResolvedValue({ affected: isGivenUp ? 1 : 0 });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getContribution.mockResolvedValue(
+      createContribution({ subscriptionId: null })
+    );
+    getAccounts.mockResolvedValue([
+      Object.assign(new ContactPaymentAccount(), {
+        provider: PaymentProviderName.Stripe,
+        method: PaymentMethod.StripeCard,
+        customerId: 'cus_1',
+      }),
+    ]);
+  });
+
+  it('carries out a flow whose request is over', async () => {
+    storeFlow(true);
+
+    await PaymentFlowServiceV2.completePaidPaymentFlow(
+      createContact(false),
+      'flow-1',
+      paidFlow
+    );
+
+    expect(processPaymentFlow).toHaveBeenCalledExactlyOnceWith(
+      startForm,
+      paidFlow
+    );
+  });
+
+  it('asks to be called again while the request can still be running', async () => {
+    storeFlow(false);
+
+    await expect(
+      PaymentFlowServiceV2.completePaidPaymentFlow(
+        createContact(false),
+        'flow-1',
+        paidFlow
+      )
+    ).rejects.toThrow('may still be carried out');
+    expect(processPaymentFlow).not.toHaveBeenCalled();
+  });
+
+  it('removes the subscription when another one pays for the contact by now', async () => {
+    storeFlow(true);
+    getContribution.mockResolvedValue(createContribution());
+
+    await PaymentFlowServiceV2.completePaidPaymentFlow(
+      createContact(true),
+      'flow-1',
+      paidFlow
+    );
+
+    expect(discardPaymentFlow).toHaveBeenCalledExactlyOnceWith(paidFlow);
+    expect(processPaymentFlow).not.toHaveBeenCalled();
+  });
+
+  it('keeps what the contact paid for when carrying it out fails', async () => {
+    storeFlow(true);
+    processPaymentFlow.mockRejectedValueOnce(new Error('failed'));
+
+    await expect(
+      PaymentFlowServiceV2.completePaidPaymentFlow(
+        createContact(false),
+        'flow-1',
+        paidFlow
+      )
+    ).rejects.toThrow('failed');
+    expect(discardPaymentFlow).not.toHaveBeenCalled();
+  });
+});

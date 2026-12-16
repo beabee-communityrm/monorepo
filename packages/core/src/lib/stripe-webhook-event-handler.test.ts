@@ -11,6 +11,7 @@ import {
 } from '../models/index.js';
 import { StripeFlowProviderV2 } from '../providers/payment-flow/StripeFlowProviderV2.js';
 import ActivityService from '../services/ActivityService.js';
+import ContactRoleService from '../services/ContactRoleService.js';
 import EmailService from '../services/EmailService.js';
 import PaymentFlowServiceV2 from '../services/PaymentFlowServiceV2.js';
 import PaymentService from '../services/PaymentService.js';
@@ -127,6 +128,10 @@ describe('StripeWebhookEventHandler', () => {
     PaymentFlowServiceV2,
     'completeAuthenticatedPaymentFlow'
   );
+  const completePaidPaymentFlow = vi
+    .spyOn(PaymentFlowServiceV2, 'completePaidPaymentFlow')
+    .mockResolvedValue();
+  vi.spyOn(ContactRoleService, 'extendContactRole').mockResolvedValue();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -397,6 +402,82 @@ describe('StripeWebhookEventHandler', () => {
         expect(markUncollectible).toHaveBeenCalledWith('in_1');
         expect(sendTemplateToContact).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('invoice.paid for a subscription that names a payment flow', () => {
+    // Only the fields the handler reads
+    const event = {
+      id: 'evt_1',
+      type: 'invoice.paid',
+      data: {
+        object: {
+          id: 'in_1',
+          customer: 'cus_1',
+          subscription: 'sub_paid',
+          subscription_details: {
+            metadata: { 'beabee-payment-flow-id': 'flow-1' },
+          },
+          lines: {
+            has_more: false,
+            data: [
+              { subscription: 'sub_paid', period: { end: 0 }, amount: 500 },
+            ],
+          },
+        },
+      },
+    } as unknown as Stripe.Event;
+    const retrieveSubscription = vi.spyOn(stripe.subscriptions, 'retrieve');
+
+    function storeSubscription(status: Stripe.Subscription.Status) {
+      retrieveSubscription.mockResolvedValue({
+        id: 'sub_paid',
+        status,
+        default_payment_method: 'pm_paid',
+        current_period_end: 86400,
+      } as Stripe.Response<Stripe.Subscription>);
+    }
+
+    beforeEach(() => {
+      getContactByAccount.mockResolvedValue(createContact(null));
+      contribution.subscriptionId = null;
+    });
+
+    it('carries the flow out when the contact does not have the subscription', async () => {
+      storeSubscription('active');
+
+      await StripeWebhookEventHandler.handleEvent(event);
+
+      expect(completePaidPaymentFlow).toHaveBeenCalledExactlyOnceWith(
+        contact,
+        'flow-1',
+        {
+          customerId: 'cus_1',
+          mandateId: 'pm_paid',
+          subscription: {
+            id: 'sub_paid',
+            periodEnd: new Date(86400 * 1000),
+            isPaid: true,
+          },
+        }
+      );
+    });
+
+    it('leaves a subscription the contact has', async () => {
+      contribution.subscriptionId = 'sub_paid';
+
+      await StripeWebhookEventHandler.handleEvent(event);
+
+      expect(retrieveSubscription).not.toHaveBeenCalled();
+      expect(completePaidPaymentFlow).not.toHaveBeenCalled();
+    });
+
+    it('leaves a subscription that was cancelled since', async () => {
+      storeSubscription('canceled');
+
+      await StripeWebhookEventHandler.handleEvent(event);
+
+      expect(completePaidPaymentFlow).not.toHaveBeenCalled();
     });
   });
 

@@ -209,7 +209,8 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
           customerId,
           { ...form, prorate: false },
           params.method,
-          params.token
+          params.token,
+          flowId
         );
         return {
           status: 'complete',
@@ -217,6 +218,7 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
           subscription: {
             id: subscription.id,
             periodEnd: new Date(subscription.current_period_end * 1000),
+            isPaid: intent.status === 'succeeded',
           },
         };
       }

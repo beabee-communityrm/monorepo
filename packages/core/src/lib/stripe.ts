@@ -41,7 +41,8 @@ export const STRIPE_WEBHOOK_EVENTS = [
 const REPLACE_PAYMENT_METHOD_METADATA = {
   'beabee-setup-intent-type': 'replace-payment-method',
 };
-// Where such a setup intent keeps the ID of its payment flow
+// Where such a setup intent, and a subscription a confirmation token pays
+// for, keep the ID of their payment flow
 const PAYMENT_FLOW_ID_METADATA = 'beabee-payment-flow-id';
 
 // Marks the invoice of a one-time payment. One that charges a payment method
@@ -233,13 +234,15 @@ export async function createSubscription(
  * @param form The payment form data
  * @param paymentMethod The payment method the token is for
  * @param token The ID of the confirmation token
+ * @param flowId The ID of the payment flow, which the subscription names
  * @returns The new subscription and the payment the token confirmed
  */
 export async function createSubscriptionWithToken(
   customerId: string,
   form: UpdateContributionForm,
   paymentMethod: PaymentMethod,
-  token: string
+  token: string,
+  flowId: string
 ): Promise<{
   subscription: Stripe.Subscription;
   intent: Stripe.PaymentIntent;
@@ -254,6 +257,7 @@ export async function createSubscriptionWithToken(
       payment_method_types: [paymentMethodToStripeType(paymentMethod)],
       save_default_payment_method: 'on_subscription',
     },
+    metadata: { [PAYMENT_FLOW_ID_METADATA]: flowId },
     expand: ['latest_invoice.payment_intent'],
   });
 
@@ -304,16 +308,16 @@ export async function setupPaymentMethodWithToken(
 }
 
 /**
- * Get the payment flow a setup intent that replaces a payment method
- * belongs to
+ * Get the payment flow that a setup intent which replaces a payment method,
+ * or a subscription a confirmation token pays for, belongs to
  *
- * @param setupIntent The setup intent
- * @returns The ID of the payment flow, if the setup intent names one
+ * @param metadata The metadata of the setup intent or the subscription
+ * @returns The ID of the payment flow, if the metadata names one
  */
 export function getPaymentFlowId(
-  setupIntent: Stripe.SetupIntent
+  metadata: Stripe.Metadata | null | undefined
 ): string | undefined {
-  return setupIntent.metadata?.[PAYMENT_FLOW_ID_METADATA];
+  return metadata?.[PAYMENT_FLOW_ID_METADATA];
 }
 
 /**
