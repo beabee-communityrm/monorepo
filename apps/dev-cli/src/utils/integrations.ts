@@ -13,6 +13,18 @@ export const INTEGRATIONS: Record<string, Integration> = {
     profile: 'stripe',
     paymentMethods: ['s_card', 's_sepa', 's_bacs', 's_paypal'],
   },
+  // The API replaces the newsletter groups with the audience's interests when
+  // it starts. Mailchimp's webhook needs a public URL, so changes made in
+  // Mailchimp don't reach the stack
+  mailchimp: {
+    set: { BEABEE_NEWSLETTER_PROVIDER: 'mailchimp' },
+  },
+  'salesforce-sync': {
+    set: { BEABEE_CONTACTSYNC_PROVIDER: 'salesforce' },
+  },
+  'salesforce-newsletter': {
+    set: { BEABEE_NEWSLETTER_PROVIDER: 'salesforce' },
+  },
   sendgrid: {
     // Test mode validates every email without delivering it
     set: {
@@ -33,6 +45,18 @@ export function parseIntegrations(list: string): string[] {
     throw new Error(
       `Unknown integrations: ${unknown.join(', ')}. Available: ${Object.keys(INTEGRATIONS).join(', ')}`
     );
+  }
+  // Integrations that set the same setting, such as the newsletter
+  // provider, exclude each other
+  const setBy = new Map<string, string>();
+  for (const name of names) {
+    for (const key of Object.keys(INTEGRATIONS[name].set ?? {})) {
+      const other = setBy.get(key);
+      if (other) {
+        throw new Error(`${other} and ${name} both set ${key}: enable one`);
+      }
+      setBy.set(key, name);
+    }
   }
   return names;
 }
