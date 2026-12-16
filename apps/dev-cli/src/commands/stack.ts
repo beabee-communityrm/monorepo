@@ -2,6 +2,7 @@ import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 
 import {
   stackDestroy,
+  stackInfo,
   stackStop,
   stackUp,
   stackUrl,
@@ -65,6 +66,11 @@ export const stackCommand: CommandModule = {
         command: 'destroy',
         describe: "Remove this checkout's stack with its data",
         handler: () => stackDestroy(),
+      })
+      .command({
+        command: 'info',
+        describe: "Print this checkout's stack URLs and login, as stack up does",
+        handler: () => stackInfo(),
       })
       .command(stackUrlCommand)
       .demandCommand(1),
