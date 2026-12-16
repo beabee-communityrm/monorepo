@@ -46,7 +46,6 @@ sequenceDiagram
         A->>S: create customer
         A->>D: contact_payment_account: provider, customerId
     end
-    A->>S: copy the card's billing address to the customer
     alt not a member
         A->>S: create subscription with the token,<br/>charged at once
     else a member
@@ -57,6 +56,7 @@ sequenceDiagram
         opt a member
             A->>S: create subscription with the saved card,<br/>first invoice on the Renewal Date
         end
+        A->>S: copy the card's billing address to the customer
         A->>D: contact_contribution: provider, period, monthlyAmount,<br/>payFee, subscriptionId
         A->>D: contact_role: member until<br/>period end plus grace period
         A-->>B: needs authentication: 400 payment-requires-action<br/>otherwise: 200, the contribution
@@ -113,6 +113,11 @@ invoice as paid (from the code). If it never is, Stripe gives up on the
 subscription after about a day: beabee then removes the membership, the
 subscription and the card from the contact and sends the "contribution didn't
 start" email, see [Changes made at Stripe](./changes-at-stripe.md).
+
+While the payment waits, Stripe charges nothing to the card. A change of the
+amount, the period or the payment method answers 400
+`cant-update-contribution`. The contact can cancel, or start again: the new
+start replaces the waiting subscription and is charged at once.
 
 **Declined.** Nothing of the start stays on the contact: no card, no
 contribution, no membership. A customer that the request created stays on the
