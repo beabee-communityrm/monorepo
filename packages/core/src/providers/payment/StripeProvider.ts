@@ -28,6 +28,7 @@ import { Contact } from '#models/index';
 import optionsService from '#services/OptionsService';
 import {
   CompletedPaymentFlow,
+  PaymentFlowForm,
   PaymentFlowFormCreateOneTimePayment,
   UpdateContributionForm,
   UpdateContributionResult,
@@ -40,12 +41,17 @@ const log = mainLogger.child({ app: 'stripe-payment-provider' });
 
 export class StripeProvider extends PaymentProvider {
   /**
-   * Check if the payment flow can be processed. With Stripe this is always
-   * possible as it handles all the necessary steps internally.
+   * Check if the payment flow can be processed. A payment method that waits
+   * for the member's authentication can't be replaced, the contribution it
+   * was to pay for has to be started again or cancelled
+   * @param form - What the payment is for
    * @returns Whether the payment flow can be processed
    */
-  async canProcessPaymentFlow(): Promise<boolean> {
-    return true;
+  async canProcessPaymentFlow(form: PaymentFlowForm): Promise<boolean> {
+    return (
+      form.action !== 'update-payment-method' ||
+      !(await this.awaitsAuthentication())
+    );
   }
 
   async processPaymentFlow(
@@ -65,15 +71,16 @@ export class StripeProvider extends PaymentProvider {
   }
 
   /**
-   * Checks if a contribution can be changed. With Stripe this is always
-   * possible as it handles all the necessary steps internally.
+   * Checks if a contribution can be changed. Stripe handles all the necessary
+   * steps internally, but needs a payment method it can charge
    * @param form - New contribution details
    * @returns Whether the contribution can be changed
    */
   async canUpdateContribution(form: UpdateContributionForm): Promise<boolean> {
     return (
       !!(this.account.customerId && this.account.mandateId) &&
-      !this.changesAnnualToMonthly(form)
+      !this.changesAnnualToMonthly(form) &&
+      !(await this.awaitsAuthentication())
     );
   }
 
@@ -249,6 +256,17 @@ export class StripeProvider extends PaymentProvider {
   }
 
   /**
+   * Whether the payment method still waits for the member's authentication.
+   * It is not the customer's until then, and Stripe charges nothing to it
+   */
+  private async awaitsAuthentication(): Promise<boolean> {
+    return (
+      !!this.account.mandateId &&
+      !(await stripe.paymentMethods.retrieve(this.account.mandateId)).customer
+    );
+  }
+
+  /**
    * Update the payment method to the one provided in the completed flow.
    * This will also create a Stripe customer if one doesn't exist and detach
    * any existing payment methods. The customer object will be created or updated
@@ -295,7 +313,7 @@ export class StripeProvider extends PaymentProvider {
 
     if (this.account.mandateId) {
       log.info('Detach old payment method ' + this.account.mandateId);
-      await stripe.paymentMethods.detach(this.account.mandateId);
+      await detachPaymentMethod(this.account.mandateId);
     }
 
     this.account.mandateId = flow.mandateId;

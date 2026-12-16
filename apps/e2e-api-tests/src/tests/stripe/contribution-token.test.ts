@@ -20,15 +20,21 @@ import { db } from '#utils/database.ts';
 import { waitForEmailSubject } from '#utils/mail.ts';
 import {
   client,
+  completeContribution,
   createClockContact,
   getContribution,
   getContributionRow,
+  startContribution,
   startContributionWithToken,
+  startPaymentMethodUpdate,
+  updateContribution,
+  updatePaymentMethodWithToken,
   waitForPayments,
 } from '#utils/stripe-contact.ts';
 import {
   DAY,
   advanceTestClock,
+  confirmSetupIntent,
   createConfirmationToken,
   getCustomerCity,
   getCustomerSubscriptions,
@@ -257,6 +263,105 @@ describe.skipIf(!hasStripeKey)(
       );
       await waitForPayments(contactId, [PaymentStatus.Cancelled]);
     });
+
+    it('refuses to change a contribution whose first payment waits for authentication', async () => {
+      const { contactId } = await createClockContact();
+      await expect(
+        startContributionWithToken(
+          contactId,
+          monthly,
+          await createConfirmationToken('pm_card_authenticationRequired')
+        )
+      ).rejects.toMatchObject({ code: ApiErrorCode.PAYMENT_REQUIRES_ACTION });
+      const row = await getContributionRow(contactId);
+
+      const refused = { code: ApiErrorCode.CANT_UPDATE_CONTRIBUTION };
+      await expect(
+        updateContribution(contactId, {
+          amount: 10,
+          period: ContributionPeriod.Monthly,
+        })
+      ).rejects.toMatchObject(refused);
+      await expect(
+        updatePaymentMethodWithToken(
+          contactId,
+          await createConfirmationToken('pm_card_visa')
+        )
+      ).rejects.toMatchObject(refused);
+      await expect(startPaymentMethodUpdate(contactId)).rejects.toMatchObject(
+        refused
+      );
+
+      expect(await getContributionRow(contactId)).toEqual(row);
+      expect(await getSubscriptionStatus(row.subscriptionId!)).toBe(
+        'incomplete'
+      );
+    });
+
+    it.each([
+      [
+        'a token',
+        async (contactId: string) =>
+          await startContributionWithToken(
+            contactId,
+            { amount: 8, period: ContributionPeriod.Monthly },
+            await createConfirmationToken('pm_card_visa')
+          ),
+      ],
+      [
+        'a setup intent',
+        async (contactId: string) =>
+          await completeContribution(
+            contactId,
+            await confirmSetupIntent(
+              await startContribution(contactId, {
+                amount: 8,
+                period: ContributionPeriod.Monthly,
+              }),
+              'pm_card_visa'
+            )
+          ),
+      ],
+    ])(
+      'starts a contribution again with %s while the first payment waits for authentication',
+      async (_, startAgain) => {
+        const { contactId } = await createClockContact();
+        await expect(
+          startContributionWithToken(
+            contactId,
+            monthly,
+            await createConfirmationToken('pm_card_authenticationRequired')
+          )
+        ).rejects.toMatchObject({
+          code: ApiErrorCode.PAYMENT_REQUIRES_ACTION,
+        });
+        const before = await getContributionRow(contactId);
+
+        expect(await startAgain(contactId)).toMatchObject({
+          amount: 8,
+          membershipStatus: MembershipStatus.Active,
+          paymentSource: { method: PaymentMethod.StripeCard, last4: '4242' },
+        });
+
+        // The new subscription is paid for at once, the first one is gone
+        const row = await getContributionRow(contactId);
+        expect(await getSubscriptionStatus(row.subscriptionId!)).toBe('active');
+        expect(await getSubscriptionStatus(before.subscriptionId!)).toBe(
+          'incomplete_expired'
+        );
+        expect(await getPaymentMethodCustomer(row.mandateId!)).toBe(
+          row.customerId
+        );
+        await waitFor('the payment of the new subscription', async () => {
+          const { items } = await client.contact.payment.list(contactId);
+          return items.some(
+            (payment) =>
+              payment.status === PaymentStatus.Successful &&
+              payment.amount === 8
+          );
+        });
+      }
+    );
 
     it('starts a contribution without a first payment when the time already paid for ends', async () => {
       const { contactId, clockId, email, dateExpires } =
