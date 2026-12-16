@@ -11,6 +11,7 @@
     "./database": "./src/database.ts",
     "./personas": "./src/personas.ts",
     "./seed": "./src/seed/index.ts",
+    "./stripe": "./src/stripe.ts",
     "./test-data": "./src/test-data.ts"
   },
   "scripts": {
@@ -25,6 +26,7 @@
     "@beabee/client": "workspace:^",
     "@beabee/core": "workspace:^",
     "reflect-metadata": "^0.2.2",
+    "stripe": "^15.12.0",
     "typeorm": "^1.1.2"
   },
   "devDependencies": {

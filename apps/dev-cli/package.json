@@ -18,6 +18,7 @@
     "generate:index": "yarn start generate-index -p ./src/types ./src/actions ./src/commands --extension ts"
   },
   "dependencies": {
+    "@beabee/client": "workspace:^",
     "@beabee/test-utils": "workspace:^",
     "typescript": "~7.0.2",
     "yargs": "^18.2.0"

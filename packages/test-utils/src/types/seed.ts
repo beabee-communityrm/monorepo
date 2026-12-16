@@ -23,6 +23,8 @@ import type { OptionKey } from '@beabee/core/services/OptionsService';
 
 import type { EntityManager } from 'typeorm';
 
+import type { StripeSeedContext } from './stripe.ts';
+
 /** A contact with a fixed ID and login, so tests and developers can rely on it */
 export interface Persona {
   id: string;
@@ -129,6 +131,8 @@ export type EmailFactoryOptions = Pick<Email, 'subject' | 'body'> &
 /** The stack a scenario is written to, for what lives outside its database */
 export interface SeedStack {
   name: string;
+  /** Whether the stack has Stripe, so the scenario's Stripe step will run */
+  stripe: boolean;
   /** The stack's MinIO, where it keeps its images, as reached from the host */
   storage: {
     endpoint: string;
@@ -187,4 +191,9 @@ export interface Scenario {
   personas: Persona[];
   /** Writes the data; applying it again updates the same rows */
   apply(seed: Seeder): Promise<void>;
+  /**
+   * Creates what Stripe holds, through the running stack's API, after
+   * `apply`; only on a stack with Stripe. Applying it again keeps what exists
+   */
+  stripe?(ctx: StripeSeedContext): Promise<void>;
 }

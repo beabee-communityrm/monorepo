@@ -7,6 +7,7 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +34,6 @@ import {
   getSubscriptionStatus,
   hasStripeKey,
 } from '#utils/stripe.ts';
-import { waitFor } from '#utils/wait.ts';
 
 describe.skipIf(!hasStripeKey)(
   'Stripe contribution ending (needs BEABEE_STRIPE_SECRETKEY)',

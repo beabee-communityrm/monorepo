@@ -1,4 +1,5 @@
 import { ContributionPeriod, PaymentStatus } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 import {
   ActivityEvent,
   ContactRole,
@@ -20,7 +21,6 @@ import {
   hasStripeKey,
   listInvoiceEvents,
 } from '#utils/stripe.ts';
-import { waitFor } from '#utils/wait.ts';
 
 describe.skipIf(!hasStripeKey)(
   'Stripe webhook events out of order (needs BEABEE_STRIPE_SECRETKEY)',

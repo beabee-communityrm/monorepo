@@ -1,153 +1,55 @@
-import Stripe from 'stripe';
+import * as testClock from '@beabee/test-utils/stripe';
+import { createStripe } from '@beabee/test-utils/stripe';
 
-import { waitFor } from './wait.ts';
+import type Stripe from 'stripe';
 
 const secretKey = process.env.BEABEE_STRIPE_SECRETKEY;
 
 export const hasStripeKey = !!secretKey;
 
-export const DAY = 24 * 60 * 60;
+export { DAY, SEPA_IBAN } from '@beabee/test-utils/stripe';
 
 let client: Stripe | undefined;
 
-function stripe(): Stripe {
-  // Secret and restricted keys both carry the mode in their prefix
-  if (!secretKey || !/^[sr]k_test_/.test(secretKey)) {
-    throw new Error('BEABEE_STRIPE_SECRETKEY must be a test mode key');
-  }
-  // Must match the version the stack itself uses
-  client ||= new Stripe(secretKey, { apiVersion: '2024-04-10' });
+export function stripe(): Stripe {
+  client ||= createStripe(secretKey ?? '');
   return client;
 }
 
-/**
- * Create a test clock. Our code reads the real time, so a scenario that needs
- * time to have passed starts its clock in the past and advances it to the
- * present before calling the API
- * @param daysAgo How far in the past the clock starts
- * @returns The ID of the clock
- */
-export async function createTestClock(daysAgo = 0): Promise<string> {
-  const clock = await stripe().testHelpers.testClocks.create({
-    frozen_time: Math.floor(Date.now() / 1000) - daysAgo * DAY,
-    name: 'beabee e2e test',
-  });
-  return clock.id;
-}
+export const createTestClock = (daysAgo = 0): Promise<string> =>
+  testClock.createTestClock(stripe(), 'beabee e2e test', daysAgo);
 
-/**
- * Create a customer whose subscriptions follow a test clock. Stripe only binds
- * a customer to a clock when it is created
- * @returns The ID of the customer
- */
-export async function createTestClockCustomer(
+export const createTestClockCustomer = (
   clockId: string,
   email: string
-): Promise<string> {
-  const customer = await stripe().customers.create({
-    test_clock: clockId,
-    email,
-    metadata: { beabee: 'e2e-test' },
-  });
-  return customer.id;
-}
+): Promise<string> =>
+  testClock.createTestClockCustomer(stripe(), clockId, email);
 
-/**
- * Move a test clock forward and wait until Stripe has processed everything
- * that happened in between
- */
-export async function advanceTestClock(
+export const advanceTestClock = (
   clockId: string,
   seconds: number
-): Promise<void> {
-  const clock = await stripe().testHelpers.testClocks.retrieve(clockId);
-  await advanceTestClockTo(clockId, clock.frozen_time + seconds);
-}
+): Promise<void> => testClock.advanceTestClock(stripe(), clockId, seconds);
 
-/**
- * Move a test clock to the present. Stripe only advances a clock by two
- * billing intervals at a time, so a clock with a monthly subscription takes
- * several steps
- * @param step The longest single advance in seconds
- */
-export async function advanceTestClockToNow(
+export const advanceTestClockToNow = (
   clockId: string,
-  step = 365 * DAY
-): Promise<void> {
-  const now = Math.floor(Date.now() / 1000);
-  let clock = await stripe().testHelpers.testClocks.retrieve(clockId);
-  while (clock.frozen_time < now) {
-    await advanceTestClockTo(clockId, Math.min(now, clock.frozen_time + step));
-    clock = await stripe().testHelpers.testClocks.retrieve(clockId);
-  }
-}
+  step?: number
+): Promise<void> => testClock.advanceTestClockToNow(stripe(), clockId, step);
 
-async function advanceTestClockTo(clockId: string, time: number) {
-  await stripe().testHelpers.testClocks.advance(clockId, { frozen_time: time });
-  await waitFor(
-    'test clock to finish advancing',
-    async () =>
-      (await stripe().testHelpers.testClocks.retrieve(clockId)).status ===
-      'ready'
-  );
-}
+export const deleteTestClock = (clockId: string): Promise<void> =>
+  testClock.deleteTestClock(stripe(), clockId);
 
-/** Delete a test clock along with its customers and their subscriptions */
-export async function deleteTestClock(clockId: string): Promise<void> {
-  await stripe().testHelpers.testClocks.del(clockId);
-}
-
-/**
- * Confirm a setup intent with a test payment method, as Stripe Elements would
- * do in the browser
- * @returns The ID of the setup intent
- */
-export async function confirmSetupIntent(
+export const confirmSetupIntent = (
   clientSecret: string,
   paymentMethod: string
-): Promise<string> {
-  const [id] = clientSecret.split('_secret_');
-  await stripe().setupIntents.confirm(id, { payment_method: paymentMethod });
-  return id;
-}
+): Promise<string> =>
+  testClock.confirmSetupIntent(stripe(), clientSecret, paymentMethod);
 
-/**
- * Stripe's test bank accounts for SEPA Direct Debit. Stripe takes at least
- * three minutes of real time to settle a payment from the slow ones, which
- * leaves time to act while the payment is pending
- */
-export const SEPA_IBAN = {
-  paid: 'DE89370400440532013000',
-  paidSlowly: 'DE08370400440532013003',
-  failed: 'DE62370400440532013001',
-  failedSlowly: 'DE78370400440532013004',
-};
-
-/**
- * Confirm a SEPA setup intent with a test bank account and an online mandate
- * @returns The ID of the setup intent
- */
-export async function confirmSepaSetupIntent(
+export const confirmSepaSetupIntent = (
   clientSecret: string,
   email: string,
-  iban = SEPA_IBAN.paid
-): Promise<string> {
-  const [id] = clientSecret.split('_secret_');
-  await stripe().setupIntents.confirm(id, {
-    payment_method_data: {
-      type: 'sepa_debit',
-      sepa_debit: { iban },
-      billing_details: { name: 'Test Clock', email },
-    },
-    mandate_data: {
-      customer_acceptance: {
-        type: 'online',
-        online: { ip_address: '127.0.0.1', user_agent: 'beabee e2e test' },
-      },
-    },
-  });
-  return id;
-}
+  iban?: string
+): Promise<string> =>
+  testClock.confirmSepaSetupIntent(stripe(), clientSecret, email, iban);
 
 /** The ID of the Stripe customer a payment method is attached to, if any */
 export async function getPaymentMethodCustomer(

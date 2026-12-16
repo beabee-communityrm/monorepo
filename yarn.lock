@@ -810,6 +810,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@beabee/dev-cli@workspace:apps/dev-cli"
   dependencies:
+    "@beabee/client": "workspace:^"
     "@beabee/prettier-config": "workspace:^"
     "@beabee/test-utils": "workspace:^"
     "@beabee/tsconfig": "workspace:^"
@@ -1100,6 +1101,7 @@ __metadata:
     "@types/node": "npm:^26.6.6"
     prettier: "npm:^3.9.10"
     reflect-metadata: "npm:^0.2.2"
+    stripe: "npm:^15.12.0"
     typeorm: "npm:^1.1.2"
     typescript: "npm:~7.0.2"
   languageName: unknown

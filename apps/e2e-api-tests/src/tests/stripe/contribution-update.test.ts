@@ -4,6 +4,7 @@ import {
   PaymentStatus,
   PaymentType,
 } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 
 import { describe, expect, it } from 'vitest';
 
@@ -24,7 +25,6 @@ import {
   confirmSetupIntent,
   hasStripeKey,
 } from '#utils/stripe.ts';
-import { waitFor } from '#utils/wait.ts';
 
 describe.skipIf(!hasStripeKey)(
   'Stripe contribution update (needs BEABEE_STRIPE_SECRETKEY)',
