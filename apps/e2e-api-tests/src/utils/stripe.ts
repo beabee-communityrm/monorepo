@@ -166,6 +166,45 @@ export async function getSubscriptionStatus(
   return (await stripe().subscriptions.retrieve(subscriptionId)).status;
 }
 
+/**
+ * Create a subscription for 5 a month that names a payment flow and pay its
+ * first invoice with a confirmation token, as the API does for a start. The
+ * metadata key is the one beabee reads the flow from
+ * @returns The ID of the subscription
+ */
+export async function createPaidSubscription(
+  customerId: string,
+  flowId: string,
+  token: string
+): Promise<string> {
+  const subscription = await stripe().subscriptions.create({
+    customer: customerId,
+    items: [
+      {
+        price_data: {
+          currency: process.env.BEABEE_CURRENCYCODE ?? 'eur',
+          product: process.env.BEABEE_STRIPE_MEMBERSHIPPRODUCTID ?? '',
+          recurring: { interval: 'month' },
+          unit_amount: 500,
+        },
+      },
+    ],
+    payment_behavior: 'default_incomplete',
+    payment_settings: {
+      payment_method_types: ['card'],
+      save_default_payment_method: 'on_subscription',
+    },
+    metadata: { 'beabee-payment-flow-id': flowId },
+    expand: ['latest_invoice.payment_intent'],
+  });
+  const invoice = subscription.latest_invoice as Stripe.Invoice;
+  const paymentIntent = invoice.payment_intent as Stripe.PaymentIntent;
+  await stripe().paymentIntents.confirm(paymentIntent.id, {
+    confirmation_token: token,
+  });
+  return subscription.id;
+}
+
 /** The IDs of a Stripe customer's subscriptions, whatever their status */
 export async function getCustomerSubscriptions(
   customerId: string

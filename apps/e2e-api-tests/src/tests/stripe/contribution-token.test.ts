@@ -8,15 +8,17 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '@beabee/beabee-common';
+import type { PaymentFlowParamsV2 } from '@beabee/beabee-common';
 import { waitFor } from '@beabee/test-utils';
 import {
   ActivityEvent,
+  PaymentFlow,
   PaymentProviderName,
 } from '@beabee/test-utils/database';
 
 import { describe, expect, it } from 'vitest';
 
-import { db } from '#utils/database.ts';
+import { db, seed } from '#utils/database.ts';
 import { waitForEmailSubject } from '#utils/mail.ts';
 import {
   client,
@@ -36,6 +38,7 @@ import {
   advanceTestClock,
   confirmSetupIntent,
   createConfirmationToken,
+  createPaidSubscription,
   getCustomerCity,
   getCustomerSubscriptions,
   getPaymentMethodCustomer,
@@ -70,6 +73,31 @@ async function createManualContributor() {
   });
 
   return { ...contact, dateExpires };
+}
+
+/**
+ * Leave what a request does that fails after the payment: the flow it took
+ * and a paid subscription that names it
+ * @param date When the request took the flow
+ * @returns The ID of the subscription
+ */
+async function leavePaidStart(customerId: string, date: Date): Promise<string> {
+  const token = await createConfirmationToken('pm_card_visa');
+  const flow = await seed.db
+    .getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow)
+    .save({
+      date,
+      paymentFlowId: '',
+      processing: true,
+      form: {
+        action: 'start-contribution',
+        period: ContributionPeriod.Monthly,
+        monthlyAmount: 5,
+        payFee: false,
+      },
+      params: { method: PaymentMethod.StripeCard, token },
+    });
+  return await createPaidSubscription(customerId, flow.id, token);
 }
 
 describe.skipIf(!hasStripeKey)(
@@ -239,6 +267,41 @@ describe.skipIf(!hasStripeKey)(
         membershipStatus: MembershipStatus.None,
       });
       expect(contribution.paymentSource).toBeUndefined();
+    });
+
+    it('starts the contribution a contact paid for when the request never did', async () => {
+      const { contactId, customerId } = await createClockContact();
+      const subscriptionId = await leavePaidStart(
+        customerId,
+        new Date(Date.now() - HOUR * 1000)
+      );
+
+      // Stripe's event for the paid invoice carries the flow out
+      await waitFor(
+        'the contribution to start',
+        async () =>
+          (await getContributionRow(contactId)).subscriptionId ===
+          subscriptionId
+      );
+      expect(await getContribution(contactId)).toMatchObject({
+        type: ContributionType.Automatic,
+        amount: 5,
+        period: ContributionPeriod.Monthly,
+        membershipStatus: MembershipStatus.Active,
+        paymentSource: { method: PaymentMethod.StripeCard, last4: '4242' },
+      });
+      await waitForPayments(contactId, [PaymentStatus.Successful]);
+    });
+
+    it('leaves a paid start to its request while that can still be running', async () => {
+      const { contactId, customerId } = await createClockContact();
+      await leavePaidStart(customerId, new Date());
+
+      await waitForPayments(contactId, [PaymentStatus.Successful]);
+      expect(await getContributionRow(contactId)).toMatchObject({
+        subscriptionId: null,
+        mandateId: null,
+      });
     });
 
     it('cancels a contribution whose first payment waits for authentication', async () => {
