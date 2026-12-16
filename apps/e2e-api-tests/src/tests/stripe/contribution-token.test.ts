@@ -144,12 +144,19 @@ describe.skipIf(!hasStripeKey)(
         startContributionWithToken(
           contactId,
           monthly,
-          await createConfirmationToken('pm_card_chargeDeclined')
+          await createConfirmationToken({
+            type: 'card',
+            card: { token: 'tok_chargeDeclined' },
+            billing_details: {
+              address: { line1: '1 Test St', city: 'Berlin', country: 'DE' },
+            },
+          })
         )
       ).rejects.toMatchObject({
         code: ApiErrorCode.PAYMENT_FAILED,
         subCode: 'generic_decline',
       });
+      expect(await getCustomerCity(customerId)).toBeNull();
 
       expect(await getContributionRow(contactId)).toMatchObject({
         provider: null,

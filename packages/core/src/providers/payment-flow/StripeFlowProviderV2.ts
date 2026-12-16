@@ -166,7 +166,6 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
     }
 
     const { account, contribution } = this.provider;
-    const token = await stripe.confirmationTokens.retrieve(params.token);
 
     // The customer is stored at once, so that the events of the first
     // payment find the contact
@@ -179,12 +178,6 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
       });
     }
     const customerId = account.customerId;
-
-    await stripe.customers.update(customerId, {
-      address: toCustomerAddress(
-        token.payment_method_preview?.billing_details.address
-      ),
-    });
 
     const isCollecting =
       !!contribution.subscriptionId && !!this.contact.membership?.isActive;
@@ -271,6 +264,7 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
       ) {
         await detachPaymentMethod(previous.mandateId);
       }
+      await this.copyBillingAddress(completedFlow);
 
       return {
         form: { ...form, prorate: false },
@@ -284,12 +278,15 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
 
     if (completedFlow.mandateId) {
       await this.replacePaymentMethod(completedFlow.mandateId);
-      if (form.action === 'start-contribution') {
-        return await this.provider.processUpdateContribution({
-          ...form,
-          prorate: false,
-        });
-      }
+      const result =
+        form.action === 'start-contribution'
+          ? await this.provider.processUpdateContribution({
+              ...form,
+              prorate: false,
+            })
+          : undefined;
+      await this.copyBillingAddress(completedFlow);
+      return result;
     }
   }
 
@@ -334,6 +331,24 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
 
     if (previousMethodId) {
       await detachPaymentMethod(previousMethodId);
+    }
+  }
+
+  /**
+   * Give the customer the billing address of the payment method a flow has
+   * made the one the contact pays with
+   * @param completedFlow - The customer and the payment method
+   */
+  private async copyBillingAddress(
+    completedFlow: CompletedPaymentFlowV2
+  ): Promise<void> {
+    if (completedFlow.customerId && completedFlow.mandateId) {
+      const paymentMethod = await stripe.paymentMethods.retrieve(
+        completedFlow.mandateId
+      );
+      await stripe.customers.update(completedFlow.customerId, {
+        address: toCustomerAddress(paymentMethod.billing_details.address),
+      });
     }
   }
 
