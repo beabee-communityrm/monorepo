@@ -616,27 +616,40 @@ async function createStripePersona(
 
 async function applyDevStripe(ctx: StripeSeedContext): Promise<void> {
   const { db } = ctx.seed;
+  const log = ctx.log ?? (() => {});
   // Stripe only takes SEPA Direct Debit in euros
   const { currencyCode } = await ctx.client.content.get('general');
   const results = await Promise.allSettled(
-    stripePersonas
-      .filter(({ contributor }) => !contributor.iban || currencyCode === 'EUR')
-      .map(async (stripePersona) => {
-        const { id } = stripePersona.persona;
-        if (
-          await db.getRepository(ContactContribution).existsBy({
-            contactId: id,
-            provider: PaymentProviderName.Stripe,
-          })
-        ) {
-          return;
-        }
-        // Left by a run without Stripe
-        if (await db.getRepository(Contact).existsBy({ id })) {
-          await ctx.client.contact.delete(id);
-        }
+    stripePersonas.map(async (stripePersona) => {
+      const { id, email } = stripePersona.persona;
+      const { iban, startedDaysAgo } = stripePersona.contributor;
+      if (iban && currencyCode !== 'EUR') {
+        log(`${email}: skipped, SEPA needs the currency EUR`);
+        return;
+      }
+      if (
+        await db.getRepository(ContactContribution).existsBy({
+          contactId: id,
+          provider: PaymentProviderName.Stripe,
+        })
+      ) {
+        log(`${email}: already contributes through Stripe`);
+        return;
+      }
+      // Left by a run without Stripe
+      if (await db.getRepository(Contact).existsBy({ id })) {
+        await ctx.client.contact.delete(id);
+      }
+      log(`${email}: creating, with ${startedDaysAgo ?? 0} days of payments`);
+      const started = Date.now();
+      try {
         await createStripePersona(ctx, stripePersona);
-      })
+      } catch (error) {
+        log(`${email}: failed`);
+        throw error;
+      }
+      log(`${email}: ready after ${Math.round((Date.now() - started) / 1000)}s`);
+    })
   );
   const errors = results.flatMap((result) =>
     result.status === 'rejected' ? [result.reason] : []

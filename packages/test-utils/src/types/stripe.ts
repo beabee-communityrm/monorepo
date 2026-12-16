@@ -19,6 +19,8 @@ export interface StripeSeedContext {
   clockName: string;
   /** Called with how to remove each thing created, right after creating it */
   onCleanup?: (cleanup: () => Promise<void>) => void;
+  /** Reports progress, such as each persona a scenario creates */
+  log?: (message: string) => void;
 }
 
 /** A contact whose Stripe customer follows a test clock */

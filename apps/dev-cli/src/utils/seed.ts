@@ -85,6 +85,7 @@ export async function applyScenario(
       client,
       seed: createSeeder(db.manager, seedStack),
       clockName: `beabee ${stack.name}`,
+      log: (message) => console.log(`  ${message}`),
     });
   } finally {
     await db.destroy();
