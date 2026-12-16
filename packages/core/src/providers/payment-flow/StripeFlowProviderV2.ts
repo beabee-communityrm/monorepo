@@ -378,12 +378,13 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
   }
 
   /**
-   * Whether the subscription that grants the membership still waits for its
-   * first payment
+   * Whether the subscription that grants the membership is one at Stripe
+   * that still waits for its first payment
    */
   private async hasIncompleteSubscription(): Promise<boolean> {
-    const { subscriptionId } = this.provider.contribution;
+    const { provider, subscriptionId } = this.provider.contribution;
     return (
+      provider === this.provider.account.provider &&
       !!subscriptionId &&
       !!this.contact.membership?.isActive &&
       (await stripe.subscriptions.retrieve(subscriptionId)).status ===

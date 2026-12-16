@@ -8,7 +8,11 @@ import {
   PaymentStatus,
   PaymentType,
 } from '@beabee/beabee-common';
-import { PaymentFlow } from '@beabee/test-utils/database';
+import {
+  ContactContribution,
+  PaymentFlow,
+  PaymentProviderName,
+} from '@beabee/test-utils/database';
 
 import {
   afterAll,
@@ -286,6 +290,38 @@ describe.skipIf(!hasStripeKey)(
       ]);
       expect(await getContributionRow(contactId)).toEqual(before);
       expect(await getContribution(contactId)).toEqual(contribution);
+    });
+
+    it('charges a member whose contribution another provider collects', async () => {
+      const { contactId } = await createClockContact(0, {
+        roles: [{ type: 'member' }],
+        contribution: {
+          provider: PaymentProviderName.GoCardless,
+          period: ContributionPeriod.Monthly,
+          monthlyAmount: 5,
+          payFee: false,
+        },
+      });
+      // The factory writes no subscription, and deleting the contact would
+      // try to cancel this one at GoCardless
+      const contributions = seed.db.getRepository(ContactContribution);
+      await contributions.update(contactId, { subscriptionId: 'SB_TEST' });
+      onTestFinished(async () => {
+        await contributions.update(contactId, { subscriptionId: null });
+      });
+      const before = await getContributionRow(contactId);
+
+      await createPaymentWithToken(
+        contactId,
+        20,
+        await createPaymentToken('pm_card_visa')
+      );
+
+      const [payment] = await waitForPayments(contactId, [
+        PaymentStatus.Successful,
+      ]);
+      expect(payment).toMatchObject({ amount: 20, type: PaymentType.OneTime });
+      expect(await getContributionRow(contactId)).toEqual(before);
     });
   }
 );
