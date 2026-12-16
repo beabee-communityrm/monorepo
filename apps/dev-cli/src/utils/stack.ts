@@ -5,6 +5,7 @@ import { basename, join } from 'node:path';
 
 import type {
   DockerPortBindings,
+  Stack,
   StackLocation,
   StackPorts,
 } from '../types/index.ts';
@@ -97,4 +98,25 @@ export async function findFreePorts(): Promise<StackPorts> {
     if (free.every(Boolean)) return ports;
   }
   throw new Error('No free block of ports is left');
+}
+
+// Meets the app's password rules, which the login form checks too
+export const ADMIN_PASSWORD = 'BeabeeAdmin1';
+
+/** The email of the superadmin that `stack up` creates */
+export function getAdminEmail(stack: StackLocation): string {
+  return `${stack.name}+admin@test.beabee.io`;
+}
+
+/** The stack's URLs and login, one indented line each */
+export function getStackSummary(stack: Stack, integrations: string[]): string {
+  const host = `http://${stack.name}.localhost`;
+  const { ports } = stack;
+  return `  App:         ${host}:${ports.ROUTER_PORT} (new frontend: ${host}:${ports.ROUTER_PORT}/?frontend=new)
+  Superadmin:  ${getAdminEmail(stack)} / ${ADMIN_PASSWORD}
+  Integrations: ${integrations.join(', ') || 'none'}
+  Emails:      ${host}:${ports.MAIL_PORT}/index.html
+  Database:    postgres://membership_system:membership_system@localhost:${ports.DB_PORT}/membership_system
+  MinIO:       ${host}:${ports.BEABEE_MINIO_PORT_CONSOLE}
+  yarn dev:    ${host}:${ports.VITE_DEV_SERVER_PORT}`;
 }

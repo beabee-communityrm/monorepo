@@ -84,6 +84,8 @@ Build follows topological order (deps first).
 - Fresh worktree: `yarn install`, then build `@beabee/beabee-common` + `@beabee/locale` before `yarn workspace @beabee/core check:tsc` (else TS6305/TS2307 on every import)
 - `packages/core` tests: `#*` imports resolve to `dist/` → rebuild core before trusting tests of src changes
 - `yarn generate:index` re-sorts unrelated entries: keep only the lines for files you added | new migrations/models: `yarn workspace @beabee/core generate:class-index`
+- Prettier is per package, with no `yarn prettier` at the root: `yarn workspace @beabee/<pkg> format` for one package, `yarn format` for all
+- `CLAUDE.md` is a symlink to `AGENTS.md`: edit `AGENTS.md`, as `sed -i` replaces the link with a copy
 - `docker-compose.yml` is dev-only; deployments use the helm chart → production rollout steps go in the PR description
 - Hosted IdP testing: your own Zitadel dev instance (`docs/oidc-local-development.md`), never a tenant or demo instance
 
