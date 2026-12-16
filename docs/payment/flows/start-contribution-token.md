@@ -50,15 +50,15 @@ sequenceDiagram
     alt not a member
         A->>S: create subscription with the token,<br/>charged at once
     else a member
-        A->>S: create subscription with the token,<br/>first invoice on the Renewal Date
+        A->>S: save the card with the token
     end
-    alt paid, needs authentication, or not charged yet
+    alt paid, needs authentication, or card saved
         A->>D: contact_payment_account: mandateId, method
+        opt a member
+            A->>S: create subscription with the saved card,<br/>first invoice on the Renewal Date
+        end
         A->>D: contact_contribution: provider, period, monthlyAmount,<br/>payFee, subscriptionId
         A->>D: contact_role: member until<br/>period end plus grace period
-        opt needs authentication
-            A->>D: payment_flow: paymentFlowId, the subscription
-        end
         A-->>B: needs authentication: 400 payment-requires-action<br/>otherwise: 200, the contribution
     else declined
         A->>S: remove subscription
@@ -94,7 +94,11 @@ sequenceDiagram
         Note over W: no contact has this subscription,<br/>nothing written
     else not charged yet
         S->>W: setup_intent.succeeded
-        Note over W: nothing written
+        Note over W: the request has carried the flow out,<br/>nothing written
+        S->>W: invoice.created
+        W->>D: payment: successful, amount 0
+        S->>W: invoice.paid
+        W->>D: contact_role: the same date again
         Note over W,S: no event that changes anything<br/>until the Renewal Date
     end
 ```
@@ -127,11 +131,12 @@ on a trusted origin, and one that has expired. Stripe lets a token expire
 twelve hours after it was created.
 
 **A member** is first charged on the Renewal Date so that time already paid
-for is not paid twice. Stripe saves the card without charging it. A card that
-needs authentication for that is offered to the contact as above, and the
-contribution is already theirs. If they never authenticate, `database clean`
-removes the subscription and the card a day later and sends the "contribution
-didn't start" email. The contact keeps the membership they had.
+for is not paid twice. The token only saves the card, and the subscription is
+created with the saved card. Stripe issues an empty invoice for it at once,
+which beabee stores as a payment of 0. A card that needs authentication to be
+saved is offered to the contact as above, and nothing else is stored: the
+contribution starts when Stripe reports the card as saved (from the code). A
+contact who never authenticates keeps what they had.
 
 **A manual contributor** loses the manual account with the start and gets the
 "manual to automatic" email. One who is a member keeps the Renewal Date and
