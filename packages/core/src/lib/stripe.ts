@@ -217,39 +217,28 @@ export async function createSubscription(
 
 /**
  * Create a new subscription in Stripe that the member pays for in the
- * browser, and confirm it with their confirmation token. The token confirms
- * the first payment, or without one the payment method for the later ones.
- * Either way the subscription keeps the payment method as its own. A
- * subscription that can't be confirmed is removed again
+ * browser, and confirm its first payment with their confirmation token. The
+ * subscription keeps the payment method as its own. A subscription that
+ * can't be confirmed is removed again
  *
  * @param customerId The Stripe customer ID
  * @param form The payment form data
  * @param paymentMethod The payment method the token is for
  * @param token The ID of the confirmation token
- * @param renewalDate The date the subscription should start
- * @returns The new subscription and the intent the token confirmed
+ * @returns The new subscription and the payment the token confirmed
  */
 export async function createSubscriptionWithToken(
   customerId: string,
   form: UpdateContributionForm,
   paymentMethod: PaymentMethod,
-  token: string,
-  renewalDate?: Date
+  token: string
 ): Promise<{
   subscription: Stripe.Subscription;
-  intent: Stripe.PaymentIntent | Stripe.SetupIntent;
+  intent: Stripe.PaymentIntent;
 }> {
-  log.info('Creating subscription to confirm on ' + customerId, {
-    form,
-    renewalDate,
-  });
+  log.info('Creating subscription to confirm on ' + customerId, { form });
   const subscription = await stripe.subscriptions.create({
-    ...getCreateSubscriptionParams(
-      customerId,
-      form,
-      paymentMethod,
-      renewalDate
-    ),
+    ...getCreateSubscriptionParams(customerId, form, paymentMethod),
     payment_behavior: 'default_incomplete',
     payment_settings: {
       // Stripe otherwise offers the account's default types, which leaves
@@ -262,23 +251,12 @@ export async function createSubscriptionWithToken(
 
   try {
     const paymentIntent = getInvoicePaymentIntent(subscription.latest_invoice);
-    if (paymentIntent) {
-      const intent = await stripe.paymentIntents.confirm(paymentIntent.id, {
-        confirmation_token: token,
-      });
-      return { subscription, intent };
+    if (!paymentIntent) {
+      throw new Error(`Subscription ${subscription.id} has nothing to pay`);
     }
-
-    // Stripe prepares a setup intent for a subscription that has nothing to
-    // pay yet
-    const setupIntent = subscription.pending_setup_intent;
-    if (!setupIntent) {
-      throw new Error(`Subscription ${subscription.id} has nothing to confirm`);
-    }
-    const intent = await stripe.setupIntents.confirm(
-      typeof setupIntent === 'string' ? setupIntent : setupIntent.id,
-      { confirmation_token: token }
-    );
+    const intent = await stripe.paymentIntents.confirm(paymentIntent.id, {
+      confirmation_token: token,
+    });
     return { subscription, intent };
   } catch (err) {
     log.info(`Subscription ${subscription.id} was not confirmed, cancelling`);

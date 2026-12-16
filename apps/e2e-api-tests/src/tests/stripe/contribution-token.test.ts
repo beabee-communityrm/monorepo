@@ -11,7 +11,6 @@ import {
 import { waitFor } from '@beabee/test-utils';
 import {
   ActivityEvent,
-  PaymentFlow,
   PaymentProviderName,
 } from '@beabee/test-utils/database';
 
@@ -19,7 +18,6 @@ import { describe, expect, it } from 'vitest';
 
 import { db } from '#utils/database.ts';
 import { waitForEmailSubject } from '#utils/mail.ts';
-import { cleanDatabase } from '#utils/stack.ts';
 import {
   client,
   createClockContact,
@@ -33,6 +31,7 @@ import {
   advanceTestClock,
   createConfirmationToken,
   getCustomerCity,
+  getCustomerSubscriptions,
   getPaymentMethodCustomer,
   getSubscriptionPaymentMethod,
   getSubscriptionStatus,
@@ -273,26 +272,29 @@ describe.skipIf(!hasStripeKey)(
       ).toBeLessThan(1000);
       await waitForEmailSubject(email, 'Your payment was updated');
 
-      // Stripe sets the card on the subscription once its setup succeeded
       const row = await getContributionRow(contactId);
-      await waitFor(
-        'the subscription to get its payment method',
-        async () =>
-          (await getSubscriptionPaymentMethod(row.subscriptionId!)) ===
-          row.mandateId
+      expect(row.nextAmount).toBeNull();
+      expect(await getSubscriptionPaymentMethod(row.subscriptionId!)).toBe(
+        row.mandateId
       );
-      expect((await client.contact.payment.list(contactId)).items).toEqual([]);
+      // Nothing is charged yet, Stripe only issues an empty invoice
+      const [first] = await waitForPayments(contactId, [
+        PaymentStatus.Successful,
+      ]);
+      expect(first.amount).toBe(0);
 
       await advanceTestClock(clockId, 7 * DAY);
 
-      const [payment] = await waitForPayments(contactId, [
+      const payments = await waitForPayments(contactId, [
+        PaymentStatus.Successful,
         PaymentStatus.Successful,
       ]);
-      expect(payment.amount).toBe(8);
+      expect(payments[1].amount).toBe(8);
     });
 
-    it('cancels a start without a first payment that was never authenticated, a day later', async () => {
-      const { contactId, email, dateExpires } = await createManualContributor();
+    it('changes nothing for a member whose time is paid for until the card is authenticated', async () => {
+      const { contactId } = await createManualContributor();
+      const before = await getContribution(contactId);
 
       await expect(
         startContributionWithToken(
@@ -305,43 +307,20 @@ describe.skipIf(!hasStripeKey)(
         clientSecret: expect.stringMatching(/^seti_.+_secret_/),
       });
 
-      const { subscriptionId } = await getContributionRow(contactId);
-      expect(await getSubscriptionStatus(subscriptionId!)).toBe('active');
-
-      // A start made today is left alone
-      await cleanDatabase();
-      expect((await getContributionRow(contactId)).subscriptionId).toBe(
-        subscriptionId
-      );
-
-      await db
-        .getRepository(PaymentFlow)
-        .update(
-          { paymentFlowId: subscriptionId! },
-          { date: new Date(Date.now() - 2 * DAY * 1000) }
-        );
-      await cleanDatabase();
-
-      expect(await getContributionRow(contactId)).toMatchObject({
-        provider: 'stripe',
-        mandateId: null,
+      // Only the customer exists, for the card to be saved to
+      const row = await getContributionRow(contactId);
+      expect(row).toMatchObject({
+        provider: PaymentProviderName.Manual,
         subscriptionId: null,
+        customerId: expect.stringMatching(/^cus_/),
+        mandateId: null,
       });
-      expect(await getSubscriptionStatus(subscriptionId!)).toBe('canceled');
-      await waitForEmailSubject(email, 'Your first payment failed');
-
-      // The membership they had before stays, and the contribution wasn't
-      // cancelled: it never started
-      const contribution = await getContribution(contactId);
-      expect(contribution).toMatchObject({
-        type: ContributionType.Automatic,
-        amount: 8,
-        membershipStatus: MembershipStatus.Active,
+      expect(await getCustomerSubscriptions(row.customerId!)).toEqual([]);
+      expect(await getContribution(contactId)).toEqual(before);
+      expect(before).toMatchObject({
+        type: ContributionType.Manual,
+        amount: 5,
       });
-      expect(
-        Math.abs(+contribution.membershipExpiryDate! - +dateExpires)
-      ).toBeLessThan(1000);
-      expect(contribution.cancellationDate).toBeUndefined();
     });
 
     it('replaces the card and changes the amount when a subscription already pays', async () => {
@@ -400,15 +379,12 @@ describe.skipIf(!hasStripeKey)(
       );
       await waitForPayments(contactId, [PaymentStatus.Successful]);
       const before = await getContributionRow(contactId);
-      const token = await createConfirmationToken(
-        'pm_card_authenticationRequired'
-      );
 
       await expect(
         startContributionWithToken(
           contactId,
           { amount: 10, period: ContributionPeriod.Monthly },
-          token
+          await createConfirmationToken('pm_card_authenticationRequired')
         )
       ).rejects.toMatchObject({
         code: ApiErrorCode.PAYMENT_REQUIRES_ACTION,
@@ -422,22 +398,6 @@ describe.skipIf(!hasStripeKey)(
       });
       expect(await getSubscriptionPaymentMethod(before.subscriptionId!)).toBe(
         before.mandateId
-      );
-
-      // The nightly clean leaves the abandoned authentication alone: the
-      // subscription pays
-      const aged = await db
-        .getRepository(PaymentFlow)
-        .createQueryBuilder()
-        .update()
-        .set({ date: new Date(Date.now() - 2 * DAY * 1000) })
-        .where("params->>'token' = :token", { token })
-        .execute();
-      expect(aged.affected).toBe(1);
-      await cleanDatabase();
-      expect(await getContributionRow(contactId)).toEqual(before);
-      expect(await getSubscriptionStatus(before.subscriptionId!)).toBe(
-        'active'
       );
     });
 

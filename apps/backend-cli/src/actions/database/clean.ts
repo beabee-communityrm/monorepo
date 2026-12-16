@@ -6,7 +6,6 @@ import {
   SignupFlow,
 } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
-import { paymentFlowServiceV2 } from '@beabee/core/services/PaymentFlowServiceV2';
 
 import { subDays } from 'date-fns/subDays';
 import {
@@ -44,7 +43,6 @@ export const cleanDatabase = async (): Promise<void> => {
 
     await clean(ResetSecurityFlow, { date: LessThan(subDays(now, 1)) });
     await clean(SignupFlow, { date: LessThan(subDays(now, 1)) });
-    await paymentFlowServiceV2.cancelAbandonedContributions(subDays(now, 1));
     await clean(PaymentFlow, { date: LessThan(subDays(now, 7)) });
 
     log.info('✅ Database cleanup completed successfully!');

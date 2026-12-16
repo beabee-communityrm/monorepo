@@ -99,13 +99,4 @@ export abstract class PaymentFlowProviderV2 {
   async discardPaymentFlow(
     completedFlow: CompletedPaymentFlowV2
   ): Promise<void> {}
-
-  /**
-   * Cancel a contribution that still waits for the authentication it was
-   * started with, if the provider doesn't expire it itself
-   * @returns Whether the contribution was cancelled
-   */
-  async cancelAbandonedContribution(): Promise<boolean> {
-    return false;
-  }
 }

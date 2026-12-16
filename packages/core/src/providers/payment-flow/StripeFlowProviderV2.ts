@@ -145,8 +145,9 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
   /**
    * Set up a payment flow with the confirmation token the member's browser
    * created. A contribution gets a new subscription that the token pays for.
-   * If a subscription already pays for the membership, or there is no
-   * contribution to start, the token only sets up a new payment method
+   * If the membership is already paid for, by a subscription or up to a later
+   * date, or there is no contribution to start, the token only sets up a new
+   * payment method
    * @param form - What the payment is for
    * @param params - The Stripe params
    * @param flowId - The ID of the payment flow
@@ -185,22 +186,22 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
       ),
     });
 
-    const isIncomplete = await this.hasIncompleteSubscription();
     const isCollecting =
-      !!contribution.subscriptionId &&
-      !!this.contact.membership?.isActive &&
-      !isIncomplete;
+      !!contribution.subscriptionId && !!this.contact.membership?.isActive;
+    const renewalDate = calcRenewalDate(this.contact, contribution);
+    // The membership an incomplete subscription granted was never paid for,
+    // so its replacement charges straight away
+    const isPaidFor =
+      !(await this.hasIncompleteSubscription()) &&
+      (isCollecting || (!!renewalDate && renewalDate > new Date()));
 
     try {
-      if (form.action === 'start-contribution' && !isCollecting) {
+      if (form.action === 'start-contribution' && !isPaidFor) {
         const { subscription, intent } = await createSubscriptionWithToken(
           customerId,
           { ...form, prorate: false },
           params.method,
-          params.token,
-          // The membership an incomplete subscription granted was never paid
-          // for, so its replacement charges straight away
-          isIncomplete ? undefined : calcRenewalDate(this.contact, contribution)
+          params.token
         );
         return {
           status: 'complete',
@@ -334,41 +335,6 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
     if (previousMethodId) {
       await detachPaymentMethod(previousMethodId);
     }
-  }
-
-  /**
-   * Cancel a subscription that started without a first payment and whose
-   * payment method the member never authenticated. Stripe keeps such a
-   * subscription active, while it expires one with an unpaid first invoice
-   * itself
-   * @returns Whether the subscription was cancelled
-   */
-  async cancelAbandonedContribution(): Promise<boolean> {
-    const { account, contribution } = this.provider;
-    const subscriptionId = contribution.subscriptionId;
-    if (!subscriptionId) {
-      return false;
-    }
-
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-    const setupIntent = subscription.pending_setup_intent;
-    if (!setupIntent || subscription.default_payment_method) {
-      return false;
-    }
-
-    log.info(`Cancel subscription ${subscriptionId}, it was never set up`);
-    // The subscription is forgotten first: the event for its cancellation
-    // would otherwise end the contribution. The payment method was never
-    // attached to the customer
-    contribution.subscriptionId = null;
-    account.mandateId = null;
-    await this.provider.save();
-
-    await deleteSubscription(subscriptionId);
-    await stripe.setupIntents.cancel(
-      typeof setupIntent === 'string' ? setupIntent : setupIntent.id
-    );
-    return true;
   }
 
   /**

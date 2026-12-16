@@ -4,8 +4,6 @@ import {
   PaymentMethod,
 } from '@beabee/beabee-common';
 
-import { LessThan } from 'typeorm';
-
 import { getRepository } from '#database';
 import {
   CantUpdateContributionError,
@@ -21,7 +19,6 @@ import {
   PaymentFlowProviderV2,
   StripeFlowProviderV2,
 } from '#providers/payment-flow/index';
-import EmailService from '#services/EmailService';
 import PaymentService from '#services/PaymentService';
 import {
   CompletedPaymentFlowV2,
@@ -31,7 +28,11 @@ import {
 } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
 import { isDuplicateIndex } from '#utils/db';
-import { getPaymentProviderName, isPaymentFlowParamsV2 } from '#utils/payment';
+import {
+  calcRenewalDate,
+  getPaymentProviderName,
+  isPaymentFlowParamsV2,
+} from '#utils/payment';
 
 const log = mainLogger.child({ app: 'payment-flow-service-v2' });
 
@@ -139,12 +140,7 @@ class PaymentFlowServiceV2 {
       flowSetup
     );
 
-    if (flowSetup.clientSecret && flowSetup.subscription) {
-      // cancelAbandonedContributions finds the flow by the subscription it
-      // started, which waits for the member
-      await flowRepository.update(flowId, {
-        paymentFlowId: flowSetup.subscription.id,
-      });
+    if (flowSetup.clientSecret) {
       return {
         status: 'requires-action',
         clientSecret: flowSetup.clientSecret,
@@ -226,8 +222,8 @@ class PaymentFlowServiceV2 {
    * Carry out a payment flow whose new payment method the member
    * authenticated after the request that started it was answered. It is
    * carried out as that request would have done, once: the first call takes
-   * the flow. A contribution that a subscription no longer pays for keeps its
-   * amount and only gets the payment method
+   * the flow. A contribution whose membership is no longer paid for is not
+   * started or changed, and the contact only gets the payment method
    *
    * @param contact The contact
    * @param flowId The ID of the payment flow
@@ -264,22 +260,26 @@ class PaymentFlowServiceV2 {
       form: flow.form,
     });
 
-    // The contribution can have changed while the member was away
+    // The contribution can have changed while the member was away. Nobody
+    // is there to authenticate a payment now, so a contribution only starts
+    // if the membership is still paid for
     let form = flow.form;
-    if (
-      form.action === 'start-contribution' &&
-      !(
-        PaymentService.isCollecting(
-          contact,
-          await PaymentService.getContribution(contact)
-        ) && (await PaymentService.canProcessPaymentFlow(contact, form, method))
-      )
-    ) {
-      log.info(
-        `No subscription pays for contact ${contact.id} any more, dropping the change to their contribution`,
-        { form }
-      );
-      form = { action: 'update-payment-method' };
+    if (form.action === 'start-contribution') {
+      const contribution = await PaymentService.getContribution(contact);
+      const renewalDate = calcRenewalDate(contact, contribution);
+      const isPaidFor =
+        PaymentService.isCollecting(contact, contribution) ||
+        (!!renewalDate && renewalDate > new Date());
+      if (
+        !isPaidFor ||
+        !(await PaymentService.canProcessPaymentFlow(contact, form, method))
+      ) {
+        log.info(
+          `The membership of contact ${contact.id} is no longer paid for, dropping the change to their contribution`,
+          { form }
+        );
+        form = { action: 'update-payment-method' };
+      }
     }
 
     const flowProvider = await this.getFlowProvider(contact, method);
@@ -302,40 +302,6 @@ class PaymentFlowServiceV2 {
       completedFlow
     );
     return true;
-  }
-
-  /**
-   * Cancel the contributions whose start a member never authenticated and
-   * that their provider doesn't expire itself, and tell the contacts. The
-   * membership a contact already had is left as it is
-   *
-   * @param before When a start must have been made to count as abandoned
-   */
-  async cancelAbandonedContributions(before: Date): Promise<void> {
-    const flows = await getRepository<
-      PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>
-    >(PaymentFlow).findBy({ date: LessThan(before) });
-
-    for (const flow of flows) {
-      // Only a flow that waits for authentication points at a subscription
-      if (!isPaymentFlowParamsV2(flow.params) || !flow.paymentFlowId) continue;
-      const contact = await PaymentService.getContactBySubscription(
-        flow.paymentFlowId
-      );
-      if (!contact) continue;
-
-      const flowProvider = await this.getFlowProvider(
-        contact,
-        flow.params.method
-      );
-      if (await flowProvider.cancelAbandonedContribution()) {
-        log.info('Cancelled abandoned contribution for contact ' + contact.id);
-        await EmailService.sendTemplateToContact(
-          'contribution-didnt-start',
-          contact
-        );
-      }
-    }
   }
 
   /**

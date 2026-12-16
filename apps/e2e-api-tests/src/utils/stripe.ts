@@ -158,6 +158,17 @@ export async function getSubscriptionStatus(
   return (await stripe().subscriptions.retrieve(subscriptionId)).status;
 }
 
+/** The IDs of a Stripe customer's subscriptions, whatever their status */
+export async function getCustomerSubscriptions(
+  customerId: string
+): Promise<string[]> {
+  const { data } = await stripe().subscriptions.list({
+    customer: customerId,
+    status: 'all',
+  });
+  return data.map((subscription) => subscription.id);
+}
+
 /**
  * The events Stripe created for an invoice, oldest first
  * @param since When the test started, in milliseconds

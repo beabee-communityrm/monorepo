@@ -150,7 +150,7 @@ describe('PaymentFlowServiceV2.completeAuthenticatedPaymentFlow', () => {
     );
   });
 
-  it('only replaces the payment method when no subscription pays any more', async () => {
+  it('starts a contribution no subscription pays for yet while the membership is paid for', async () => {
     storeFlow(startForm);
     getContribution.mockResolvedValue(
       createContribution({ subscriptionId: null })
@@ -158,6 +158,21 @@ describe('PaymentFlowServiceV2.completeAuthenticatedPaymentFlow', () => {
 
     await PaymentFlowServiceV2.completeAuthenticatedPaymentFlow(
       createContact(true),
+      'flow-1',
+      completedFlow
+    );
+
+    expect(processPaymentFlow).toHaveBeenCalledExactlyOnceWith(
+      startForm,
+      completedFlow
+    );
+  });
+
+  it('only replaces the payment method when the membership is no longer paid for', async () => {
+    storeFlow(startForm);
+
+    await PaymentFlowServiceV2.completeAuthenticatedPaymentFlow(
+      createContact(false),
       'flow-1',
       completedFlow
     );
