@@ -6,7 +6,7 @@ export const superadmin = {
   email: 'api_test@beabee.io',
   firstname: 'Alex',
   lastname: 'Morgan',
-  password: 'playWRIGHT09',
+  password: 'playWRIGHT09!',
   apiKey: 'e987c4eddb30e70e_f849e415db77a2057930e546ac5d0ce50cc1cc7f0a075a3b',
 } satisfies Persona;
 
@@ -16,5 +16,5 @@ export const member = {
   email: 'api_ratelimittest@beabee.io',
   firstname: 'Jamie',
   lastname: 'Fischer',
-  password: 'playWRIGHT09',
+  password: 'playWRIGHT09!',
 } satisfies Persona;

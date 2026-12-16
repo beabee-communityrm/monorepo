@@ -187,8 +187,8 @@ export interface DevCallout extends Required<
 /** A named set of data that `seed apply` writes to a stack's database */
 export interface Scenario {
   description: string;
-  /** The personas it creates, listed by `seed list` */
-  personas: Persona[];
+  /** The personas it creates on the named stack, listed by `seed list` */
+  personas(stack: string): Persona[];
   /** Writes the data; applying it again updates the same rows */
   apply(seed: Seeder): Promise<void>;
   /**

@@ -101,7 +101,15 @@ export async function findFreePorts(): Promise<StackPorts> {
 }
 
 // Meets the app's password rules, which the login form checks too
-export const ADMIN_PASSWORD = 'BeabeeAdmin1';
+export const ADMIN_PASSWORD = 'BeabeeAdmin1!';
+
+/**
+ * The start of the stack's contacts' emails, by which `stack destroy` finds
+ * them in the integrations' accounts
+ */
+export function getEmailPrefix(stack: StackLocation): string {
+  return `${stack.name}+`;
+}
 
 /** The email of the superadmin that `stack up` creates */
 export function getAdminEmail(stack: StackLocation): string {
@@ -115,6 +123,7 @@ export function getStackSummary(stack: Stack, integrations: string[]): string {
   return `  App:         ${host}:${ports.ROUTER_PORT} (new frontend: ${host}:${ports.ROUTER_PORT}/?frontend=new)
   Superadmin:  ${getAdminEmail(stack)} / ${ADMIN_PASSWORD}
   Integrations: ${integrations.join(', ') || 'none'}
+  Test emails: ${stack.name}+<anything>@test.beabee.io, deleted from the integrations' accounts by stack destroy
   Emails:      ${host}:${ports.MAIL_PORT}/index.html
   Database:    postgres://membership_system:membership_system@localhost:${ports.DB_PORT}/membership_system
   MinIO:       ${host}:${ports.BEABEE_MINIO_PORT_CONSOLE}

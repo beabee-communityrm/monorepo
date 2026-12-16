@@ -1,8 +1,9 @@
 import type { StackUpArgs } from '../types/index.ts';
+import { removeProviderObjects } from '../utils/cleanup.ts';
 import { defaultLocalFile, readStackEnv, writeStackEnv } from '../utils/env.ts';
 import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
 import { compose } from '../utils/run.ts';
-import { applyScenario, getScenarioLogins } from '../utils/seed.ts';
+import { applyScenario, getScenarioPersonas } from '../utils/seed.ts';
 import {
   ADMIN_PASSWORD,
   findFreePorts,
@@ -26,6 +27,10 @@ export async function stackUp({
     : await findFreePorts();
   const stack = { ...location, ports };
   const integrations = parseIntegrations(list ?? env?.STACK_INTEGRATIONS ?? '');
+  // With the integrations of the last run, which created the objects
+  if (fresh && env && !(await removeProviderObjects(stack, env, false))) {
+    return;
+  }
   await writeStackEnv(stack, integrations, envLocal);
 
   if (fresh) {
@@ -68,12 +73,16 @@ export async function stackUp({
     await applyScenario(stack, scenario);
   }
 
-  const logins = [
-    { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
-    ...(await getScenarioLogins(scenario)),
-  ];
+  const personas = await getScenarioPersonas(stack, scenario);
+  const seeded = {
+    logins: [
+      { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
+      ...personas,
+    ],
+    personaIds: personas.map(({ id }) => id),
+  };
   for (const name of integrations) {
-    await INTEGRATIONS[name].seeded?.(ctx, logins);
+    await INTEGRATIONS[name].seeded?.(ctx, seeded);
   }
 
   console.log(`

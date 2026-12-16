@@ -49,3 +49,13 @@ export interface StackLogin {
   email: string;
   password: string;
 }
+
+/** A scenario's persona on a stack */
+export interface StackPersona extends StackLogin {
+  id: string;
+}
+
+export interface StackDestroyArgs {
+  /** Delete the stack's objects in the providers' accounts without asking */
+  yes: boolean;
+}
