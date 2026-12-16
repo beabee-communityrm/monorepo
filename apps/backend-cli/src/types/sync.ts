@@ -38,6 +38,11 @@ export interface SyncSegmentsArgs {
   danger: boolean;
 }
 
+export interface SyncNewsletterPushArgs {
+  contactIds: string[];
+  danger: boolean;
+}
+
 export interface SyncContactSyncServicePushArgs {
   contactIds: string[] | undefined;
   danger: boolean;
