@@ -380,7 +380,7 @@ const disableMfa = async () => {
     return false;
   }
   isEnabled.value = false;
-  props.mfaQuery.refresh();
+  await props.mfaQuery.refresh();
   return true;
 };
 
@@ -392,7 +392,7 @@ const enableMfaAndNotify = async () => {
   }
 
   isEnabled.value = true;
-  props.mfaQuery.refresh();
+  await props.mfaQuery.refresh();
   closeEnableModal();
   addNotification({
     title: t('accountPage.mfa.enabledNotification'),

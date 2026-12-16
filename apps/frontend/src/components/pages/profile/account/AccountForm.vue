@@ -334,7 +334,7 @@ const { submit: handleSave } = useApiSubmit(
       },
     });
     Object.assign(savedData, data);
-    props.profileQuery.refresh();
+    await props.profileQuery.refresh();
   },
   { successMessage: () => t('form.saved') }
 );
