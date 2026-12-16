@@ -15,6 +15,7 @@ import {
   chargeOneTimePayment,
   createSubscription,
   deleteSubscription,
+  detachPaymentMethod,
   ensureCustomerAndAttachPayment,
   getFailedFirstPaymentCode,
   getRequiresActionClientSecret,
@@ -177,7 +178,8 @@ export class StripeProvider extends PaymentProvider {
    */
   async cancelContribution(keepMandate: boolean): Promise<void> {
     if (this.account.mandateId && !keepMandate) {
-      await stripe.paymentMethods.detach(this.account.mandateId);
+      // A payment method that still waits for authentication isn't attached
+      await detachPaymentMethod(this.account.mandateId);
       this.account.mandateId = null;
     }
     if (this.contribution.subscriptionId) {

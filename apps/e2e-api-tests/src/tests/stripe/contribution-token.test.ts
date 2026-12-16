@@ -229,6 +229,29 @@ describe.skipIf(!hasStripeKey)(
       expect(contribution.paymentSource).toBeUndefined();
     });
 
+    it('cancels a contribution whose first payment waits for authentication', async () => {
+      const { contactId } = await createClockContact();
+      await expect(
+        startContributionWithToken(
+          contactId,
+          monthly,
+          await createConfirmationToken('pm_card_authenticationRequired')
+        )
+      ).rejects.toMatchObject({ code: ApiErrorCode.PAYMENT_REQUIRES_ACTION });
+      const { subscriptionId } = await getContributionRow(contactId);
+
+      await client.contact.contribution.cancel(contactId);
+
+      expect(await getContributionRow(contactId)).toMatchObject({
+        subscriptionId: null,
+        mandateId: null,
+      });
+      expect(await getSubscriptionStatus(subscriptionId!)).toBe(
+        'incomplete_expired'
+      );
+      await waitForPayments(contactId, [PaymentStatus.Cancelled]);
+    });
+
     it('starts a contribution without a first payment when the time already paid for ends', async () => {
       const { contactId, clockId, email, dateExpires } =
         await createManualContributor();
