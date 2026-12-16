@@ -8,6 +8,7 @@ import {
   PaymentStatus,
   PaymentType,
 } from '@beabee/beabee-common';
+import { waitFor } from '@beabee/test-utils';
 import {
   ContactContribution,
   PaymentFlow,
@@ -147,13 +148,16 @@ describe.skipIf(!hasStripeKey)(
       expect(payment).toMatchObject({ amount: 20, type: PaymentType.OneTime });
       expect(await getCustomerPaymentMethods(customerId!)).toEqual([]);
 
-      // The failure is recorded twice
-      const { items } = await client.contact.listActivity(contactId);
-      expect(
-        items.filter(
-          (event) => event.eventType === ActivityEventType.ContactPaymentFailed
-        )
-      ).toHaveLength(2);
+      // The failure is recorded twice, by two events
+      await waitFor('the failure to be recorded twice', async () => {
+        const { items } = await client.contact.listActivity(contactId);
+        return (
+          items.filter(
+            (event) =>
+              event.eventType === ActivityEventType.ContactPaymentFailed
+          ).length === 2
+        );
+      });
 
       // The member has seen the payment fail, so no email tells them
       expect(
