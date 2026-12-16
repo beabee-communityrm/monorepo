@@ -1,4 +1,5 @@
 import {
+  CreatePaymentV2Data,
   PaymentFlowParams,
   PaymentMethod,
   PaymentStatus,
@@ -43,7 +44,7 @@ export class CreatePaymentDto extends StartPaymentFlowDto {
   paymentMethod!: PaymentFlowParams['paymentMethod'];
 }
 
-export class CreatePaymentV2Dto {
+export class CreatePaymentV2Dto implements CreatePaymentV2Data {
   @IsInt()
   @Min(1)
   amount!: number;

@@ -1,5 +1,6 @@
 import type {
   CreatePaymentData,
+  CreatePaymentV2Data,
   GetPaymentData,
   GetPaymentsQuery,
   Paginated,
@@ -34,17 +35,33 @@ export class ContactPaymentClient extends BaseClient {
   async create(
     id: string,
     dataIn: CreatePaymentData
-  ): Promise<PaymentFlowResult> {
-    const { data } = await this.fetch.post<Serial<PaymentFlowResult>>(
+  ): Promise<PaymentFlowResult>;
+  /**
+   * Take a one-time payment that a `payment` object pays for
+   * @param id - The contact ID, or `me` for the current user
+   * @returns Nothing once the payment is taken, or where the provider sends
+   * the contact first
+   */
+  async create(
+    id: string,
+    dataIn: CreatePaymentV2Data
+  ): Promise<PaymentFlowResult | undefined>;
+  async create(
+    id: string,
+    dataIn: CreatePaymentData | CreatePaymentV2Data
+  ): Promise<PaymentFlowResult | undefined> {
+    const { data } = await this.fetch.post<Serial<PaymentFlowResult> | null>(
       `/${id}/payment`,
-      {
-        amount: dataIn.amount,
-        payFee: dataIn.payFee,
-        paymentMethod: dataIn.paymentMethod,
-        completeUrl: dataIn.completeUrl,
-      }
+      'payment' in dataIn
+        ? dataIn
+        : {
+            amount: dataIn.amount,
+            payFee: dataIn.payFee,
+            paymentMethod: dataIn.paymentMethod,
+            completeUrl: dataIn.completeUrl,
+          }
     );
-    return data;
+    return data ?? undefined;
   }
 
   /**

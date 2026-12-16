@@ -121,6 +121,7 @@ export type * from './create-contact-mfa-data.js';
 export type * from './create-email-data.js';
 export type * from './create-notice-data.js';
 export type * from './create-payment-data.js';
+export type * from './create-payment-v2-data.js';
 export type * from './create-reset-device-data.js';
 export type * from './create-reset-password-data.js';
 export type * from './create-segment-data.js';
