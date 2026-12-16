@@ -1,6 +1,8 @@
 import type {
+  CompletePaymentFlowV2Data,
   ContactContributionData,
   PaymentFlowResult,
+  UpdatePaymentMethodV2Data,
 } from '@beabee/beabee-common';
 
 import type { BaseClientOptions } from '../types/index.js';
@@ -36,28 +38,50 @@ export class ContactPaymentMethodClient extends BaseClient {
     id: string,
     completeUrl: string,
     paymentMethod?: string
-  ): Promise<PaymentFlowResult> {
-    const { data } = await this.fetch.put(`/${id}/payment-method`, {
-      completeUrl,
-      paymentMethod,
-    });
-    return data;
+  ): Promise<PaymentFlowResult>;
+  /**
+   * Replaces a contact's payment method with the one a `payment` object names
+   * @param id - The contact ID, or `me` for the current user
+   * @param updateData - The `payment` object
+   * @returns The contribution, unless the provider sends the contact away
+   * first
+   */
+  async update(
+    id: string,
+    updateData: UpdatePaymentMethodV2Data
+  ): Promise<PaymentFlowResult | ContactContributionData>;
+  async update(
+    id: string,
+    completeUrlOrData: string | UpdatePaymentMethodV2Data,
+    paymentMethod?: string
+  ): Promise<PaymentFlowResult | ContactContributionData> {
+    const { data } = await this.fetch.put(
+      `/${id}/payment-method`,
+      typeof completeUrlOrData === 'string'
+        ? { completeUrl: completeUrlOrData, paymentMethod }
+        : completeUrlOrData
+    );
+    return ContactContributionClient.deserializeFlowResult(data);
   }
 
   /**
    * Completes a payment method update flow
    * Called after the payment provider redirects back to the application
    * @param id - The contact ID, or `me` for the current user
-   * @param paymentFlowId - The ID of the payment flow to complete
+   * @param paymentFlow - The ID of the payment flow to complete, or the
+   * `payment` object of one that was started with a `payment` object
    * @returns Updated contribution information
    */
   async completeUpdate(
     id: string,
-    paymentFlowId: string
+    paymentFlow: string | CompletePaymentFlowV2Data
   ): Promise<ContactContributionData> {
-    const { data } = await this.fetch.post(`/${id}/payment-method/complete`, {
-      paymentFlowId,
-    });
+    const { data } = await this.fetch.post(
+      `/${id}/payment-method/complete`,
+      typeof paymentFlow === 'string'
+        ? { paymentFlowId: paymentFlow }
+        : paymentFlow
+    );
     return ContactContributionClient.deserialize(data);
   }
 }

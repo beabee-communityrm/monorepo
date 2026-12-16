@@ -1,4 +1,5 @@
 import {
+  CompletePaymentFlowV2Data,
   PaymentFlowParams,
   PaymentFlowResult,
   PaymentMethod,
@@ -46,7 +47,7 @@ export class CompletePaymentFlowParamsV2Dto {
   id!: string;
 }
 
-export class CompletePaymentFlowV2Dto {
+export class CompletePaymentFlowV2Dto implements CompletePaymentFlowV2Data {
   @ValidateNested()
   @Type(() => CompletePaymentFlowParamsV2Dto)
   payment!: CompletePaymentFlowParamsV2Dto;

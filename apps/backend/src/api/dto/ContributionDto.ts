@@ -2,7 +2,9 @@ import {
   ContributionPeriod,
   PaymentFlowParams,
   PaymentMethod,
+  StartContributionV2Data,
   StartManualContributionData,
+  UpdatePaymentMethodV2Data,
 } from '@beabee/beabee-common';
 import PaymentFlowServiceV2 from '@beabee/core/services/PaymentFlowServiceV2';
 
@@ -74,7 +76,7 @@ function isMemberFlow(data: object): boolean {
   return !PaymentFlowServiceV2.needsAdmin(payment?.method);
 }
 
-export class StartContributionV2Dto {
+export class StartContributionV2Dto implements StartContributionV2Data {
   @IsValidContributionAmount(undefined, isMemberFlow)
   amount!: number;
 
@@ -90,7 +92,7 @@ export class StartContributionV2Dto {
   payment!: PaymentFlowParamsV2Dto;
 }
 
-export class UpdatePaymentMethodV2Dto {
+export class UpdatePaymentMethodV2Dto implements UpdatePaymentMethodV2Data {
   @ValidateNested()
   @Type(() => Object, paymentFlowParamsV2Type)
   payment!: PaymentFlowParamsV2Dto;
