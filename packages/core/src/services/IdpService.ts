@@ -119,9 +119,11 @@ class IdpService {
 
   /**
    * Apply the IdP-side settings beabee owns, then push the branding
+   * @param skipEmail Leave the IdP's email provider as it is, e.g. when it
+   * can't reach beabee's mail server
    * @returns Whether everything was applied
    */
-  async setup(): Promise<boolean> {
+  async setup(skipEmail = false): Promise<boolean> {
     if (!this.isEnabled) return false;
     log.info('Set up IdP');
     try {
@@ -135,7 +137,7 @@ class IdpService {
             postLogoutRedirectUris: [POST_LOGOUT_REDIRECT_URI],
           },
         }),
-        email: emailService.getSmtpSettings(),
+        ...(!skipEmail && { email: emailService.getSmtpSettings() }),
         texts: getLoginTexts(),
       });
     } catch (err) {

@@ -138,10 +138,17 @@ export const setupCommand: CommandModule = {
               command: 'idp',
               describe:
                 'Apply the login policy, notification policy and branding to the identity provider',
-              handler: async () => {
+              builder: (yargs) =>
+                yargs.option('skip-email', {
+                  type: 'boolean',
+                  description:
+                    "Leave the identity provider's email provider as it is, e.g. when it can't reach the mail server",
+                  default: false,
+                }),
+              handler: async (argv) => {
                 const { setupIdp } =
                   await import('../actions/setup/integrations.js');
-                return setupIdp();
+                return setupIdp(argv.skipEmail);
               },
             })
             .demandCommand(1);
