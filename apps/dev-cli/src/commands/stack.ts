@@ -69,7 +69,8 @@ export const stackCommand: CommandModule = {
       })
       .command({
         command: 'info',
-        describe: "Print this checkout's stack URLs and login, as stack up does",
+        describe:
+          "Print this checkout's stack URLs and login, as stack up does",
         handler: () => stackInfo(),
       })
       .command(stackUrlCommand)
