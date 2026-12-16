@@ -6,6 +6,7 @@ import ContactsService from '@beabee/core/services/ContactsService';
 import NewsletterService from '@beabee/core/services/NewsletterService';
 import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { wrapAsync } from '@beabee/core/utils/express';
+import { maskEmail } from '@beabee/core/utils/log';
 
 import bodyParser from 'body-parser';
 import express, {
@@ -181,7 +182,9 @@ async function handleUpdateEmail(data: MCUpdateEmailData) {
   const oldEmail = normalizeEmailAddress(data.old_email);
   const newEmail = normalizeEmailAddress(data.new_email);
 
-  log.info(`Update email from ${oldEmail} to ${newEmail}`);
+  log.info(
+    `Update email from ${maskEmail(oldEmail)} to ${maskEmail(newEmail)}`
+  );
 
   const contact = await ContactsService.findOneBy({ email: oldEmail });
   if (contact) {
@@ -192,7 +195,10 @@ async function handleUpdateEmail(data: MCUpdateEmailData) {
       { sync: false }
     );
   } else {
-    log.error('Old email not found in Mailchimp update email hook', data);
+    log.error(
+      'Old email not found in Mailchimp update email hook: ' +
+        maskEmail(oldEmail)
+    );
   }
 }
 
@@ -247,7 +253,7 @@ async function handleSubscribe(data: MCProfileData) {
 async function handleUnsubscribe(data: MCProfileData) {
   const email = normalizeEmailAddress(data.email);
 
-  log.info('Unsubscribe ' + email);
+  log.info('Unsubscribe ' + maskEmail(email));
 
   const contact = await ContactsService.findOneBy({ email });
   if (contact) {
@@ -268,7 +274,7 @@ async function handleUnsubscribe(data: MCProfileData) {
 async function handleCleaned(data: MCCleanedEmailData) {
   const email = normalizeEmailAddress(data.email);
 
-  log.info('Cleaned ' + email);
+  log.info('Cleaned ' + maskEmail(email));
 
   const contact = await ContactsService.findOneBy({ email });
   if (contact) {
@@ -289,7 +295,7 @@ async function handleCleaned(data: MCCleanedEmailData) {
 async function handleUpdateProfile(data: MCProfileData) {
   const email = normalizeEmailAddress(data.email);
 
-  log.info('Update profile for ' + email);
+  log.info('Update profile for ' + maskEmail(email));
 
   const contact = await ContactsService.findOneBy({ email });
   if (contact) {
@@ -303,7 +309,7 @@ async function handleUpdateProfile(data: MCProfileData) {
       groups: nlContact?.groups || [],
     });
   } else {
-    log.info('Contact not found for ' + email);
+    log.info('Contact not found for ' + maskEmail(email));
   }
 }
 

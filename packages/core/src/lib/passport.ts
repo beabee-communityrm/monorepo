@@ -14,6 +14,7 @@ import passportLocal from 'passport-local';
 
 import type { LoginData, PassportLocalDoneCallback } from '#type';
 import { normalizeEmailAddress } from '#utils/email';
+import { maskEmail } from '#utils/log';
 
 const log = mainLogger.child({ app: 'passport-lib' });
 
@@ -41,7 +42,7 @@ passport.use(
       // Check if contact for email exists
       if (contact) {
         log.info(
-          `Login attempted for "${email}". Contact ${contact.id} found.`
+          `Login attempted for "${maskEmail(email)}". Contact ${contact.id} found.`
         );
         code = await isValidPassword(contact.password, password);
 
@@ -59,10 +60,14 @@ passport.use(
           await ContactsService.incrementPasswordTries(contact);
         }
       } else {
-        log.info(`Login attempted for "${email}". Failed to find contact.`);
+        log.info(
+          `Login attempted for "${maskEmail(email)}". Failed to find contact.`
+        );
       }
 
-      log.info(`Login attempted failed for ${email} with code ${code}`);
+      log.info(
+        `Login attempt failed for ${maskEmail(email)} with code ${code}`
+      );
 
       // Delay by 1 second to slow down password guessing
       await new Promise((resolve) => setTimeout(resolve, 1000));

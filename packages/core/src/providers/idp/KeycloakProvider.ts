@@ -8,6 +8,7 @@ import type { KeycloakIdpConfig } from '#config/config';
 import { log as mainLogger } from '#logging';
 import type { Contact } from '#models/index';
 import type { IdpLoginAction, IdpProvider } from '#type/index';
+import { maskEmail } from '#utils/log';
 
 const log = mainLogger.child({ app: 'keycloak-idp-provider' });
 
@@ -99,7 +100,7 @@ export class KeycloakProvider implements IdpProvider {
   }
 
   async createContact(contact: Contact): Promise<string> {
-    log.info(`Create user for ${contact.email}`);
+    log.info(`Create user for ${maskEmail(contact.email)}`);
     // Keycloak returns an empty 201 with the new user's URL in Location
     const resp = await this.request('POST', '/users', {
       username: contact.email,

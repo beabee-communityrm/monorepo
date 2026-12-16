@@ -21,7 +21,7 @@ import {
 } from '#type/index';
 import { normalizeEmailAddress } from '#utils/email';
 import { extractJsonArchive } from '#utils/file';
-import { truncateForLog } from '#utils/log';
+import { maskEmail, truncateForLog } from '#utils/log';
 
 const log = mainLogger.child({ app: 'mailchimp' });
 
@@ -237,11 +237,13 @@ export function createInstance(
             results.push(result);
           }
         } catch (err) {
-          log.error(
-            `Error in operation ${operation.operation_id}`,
-            err,
-            operation
-          );
+          log.error(`Error in operation ${operation.operation_id}`, {
+            error: err,
+            operation: {
+              ...operation,
+              body: operation.body && JSON.parse(operation.body),
+            },
+          });
         }
       }
       return results;
@@ -336,7 +338,9 @@ export function nlContactToMCMember(
   nlContact: UpdateNewsletterContact
 ): Partial<MCMember> {
   if (nlContact.status === NewsletterStatus.None) {
-    throw new Error('NewsletterStatus = None for ' + nlContact.email);
+    throw new Error(
+      'NewsletterStatus = None for ' + maskEmail(nlContact.email)
+    );
   }
 
   return {
