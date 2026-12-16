@@ -43,3 +43,9 @@ export interface StackUrlArgs {
   /** Print the `yarn dev` server's URL instead of the router's */
   vite: boolean;
 }
+
+/** An email and password that log in to a stack */
+export interface StackLogin {
+  email: string;
+  password: string;
+}

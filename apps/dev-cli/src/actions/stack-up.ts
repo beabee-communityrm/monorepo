@@ -1,8 +1,9 @@
 import type { StackUpArgs } from '../types/index.ts';
 import { defaultLocalFile, readStackEnv, writeStackEnv } from '../utils/env.ts';
 import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
+import { setKeycloakPasswords } from '../utils/keycloak.ts';
 import { compose } from '../utils/run.ts';
-import { applyScenario } from '../utils/seed.ts';
+import { applyScenario, getScenarioLogins } from '../utils/seed.ts';
 import {
   ADMIN_PASSWORD,
   findFreePorts,
@@ -59,6 +60,12 @@ export async function stackUp({
     );
   }
 
+  if (integrations.includes('zitadel')) {
+    // Registers the stack's login callback; the hosted instance can't reach
+    // the stack's mail server
+    await backendCli('setup', 'integrations', 'idp', '--skip-email');
+  }
+
   // Sets the join form's payment methods to the enabled integrations' only
   await backendCli(
     'setup',
@@ -69,6 +76,16 @@ export async function stackUp({
 
   if (scenario !== 'none') {
     await applyScenario(stack, scenario);
+  }
+
+  if (integrations.includes('keycloak')) {
+    // Seeded contacts have no Keycloak user yet; Keycloak starts slowest
+    await compose(stack, 'up', '--detach', '--wait', 'auth');
+    await backendCli('user', 'provision');
+    await setKeycloakPasswords(stack, [
+      { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
+      ...(await getScenarioLogins(scenario)),
+    ]);
   }
 
   console.log(`

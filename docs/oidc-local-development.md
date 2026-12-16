@@ -3,18 +3,24 @@
 ## Keycloak
 
 The docker-compose stack includes a Keycloak identity provider (the `auth`
-service) for testing IdP Provisioning and OIDC Login locally. It always
-runs but is unused until `BEABEE_IDP_PROVIDER=keycloak` is set. Production
-instances use Zitadel (see [OIDC login](./oidc-login/README.md)); to test against
-the real provider, use the hosted dev instance described at the end of this
-page.
+service, Compose profile `keycloak`) for testing IdP Provisioning and OIDC
+Login locally. Production instances use Zitadel (see
+[OIDC login](./oidc-login/README.md)); to test against the real provider, use
+the hosted dev instance described at the end of this page.
 
-Keycloak is addressed as `http://auth.localhost:3080` everywhere: browsers
-resolve `*.localhost` to loopback by themselves, and the compose network
-carries the same name as an alias for the containers, so no hosts entry is
-needed.
+Keycloak is addressed as `http://auth.localhost:3080` everywhere, or
+`http://auth.<stack>.localhost:<port>` on a `dev-cli` stack, as browsers share
+cookies across ports: browsers resolve `*.localhost` to loopback by
+themselves, and the compose network carries the same name as an alias for the
+containers, so no hosts entry is needed.
 
 ### Setup
+
+`yarn dev-cli stack up --integrations keycloak` does all of the below: it
+enables provisioning and OIDC login, provisions the stack's contacts and gives
+their Keycloak accounts the stack's passwords (see `apps/dev-cli/README.md`).
+
+Without `dev-cli`:
 
 1. **Enable the env block**: uncomment the "Identity Provider" section in your
    `.env` (see `.env.example`). `KEYCLOAK_PORT` is required for the stack to
@@ -38,8 +44,12 @@ needed.
   how the production IdP is meant to behave
 - No accounts: they are created by beabee when contacts are provisioned
 
-The realm is re-imported from the JSON file whenever the container is
-recreated; changes made in the admin console are not persisted.
+Keycloak keeps its data in the `auth_data` volume, as long as the contacts
+that link to its accounts. The realm is imported from the JSON file only
+into an empty volume: after changing the file, remove the volume (or run
+`stack up --fresh`). The redirect URIs come from `BEABEE_AUDIENCE`, and the
+provisioning client needs the `kc-admin-api` scope, without which Keycloak's
+admin API refuses its tokens.
 
 ### Testing provisioning
 
@@ -59,7 +69,7 @@ console (Users → Credentials).
 ### Testing login
 
 The realm also contains a public login client `beabee-login` (PKCE, no
-secret) with the router's callback URL (`:3002`); the `:3000` entry only
+secret) with the router's callback URL (`BEABEE_AUDIENCE`); the `:3000` entry only
 matters when `BEABEE_LOGIN_SETTINGS_REDIRECTURI` points at the bare
 backend. Uncomment the "Login Configuration" block in `.env`
 (`BEABEE_LOGIN_PROVIDER=oidc`) and recreate the containers so they pick up
@@ -95,7 +105,9 @@ does in production.
 ### Local configuration
 
 Ask a beabee operator for an instance; the onboarding script prints the
-block to paste into `.env`. The values are:
+block to paste into `.env`, or into the `[zitadel]` section of `dev-cli`'s
+`env.local` (`stack up --integrations zitadel`, see
+`apps/dev-cli/README.md`). The values are:
 
 ```sh
 BEABEE_IDP_PROVIDER=zitadel

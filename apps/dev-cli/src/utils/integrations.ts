@@ -1,4 +1,4 @@
-import type { Integration } from '../types/index.ts';
+import type { Integration, Stack } from '../types/index.ts';
 
 export const INTEGRATIONS: Record<string, Integration> = {
   maptiler: {},
@@ -25,6 +25,31 @@ export const INTEGRATIONS: Record<string, Integration> = {
   'salesforce-newsletter': {
     set: { BEABEE_NEWSLETTER_PROVIDER: 'salesforce' },
   },
+  // The bundled Keycloak with the dev clients from
+  // packages/docker/keycloak/realm.json. Its own host per stack, as browsers
+  // share cookies across ports
+  keycloak: {
+    profile: 'keycloak',
+    set: ({ name, ports }) => {
+      const host = `auth.${name}.localhost`;
+      const url = `http://${host}:${ports.KEYCLOAK_PORT}`;
+      return {
+        KEYCLOAK_HOST: host,
+        BEABEE_IDP_PROVIDER: 'keycloak',
+        BEABEE_IDP_SETTINGS_URL: url,
+        BEABEE_IDP_SETTINGS_REALM: 'beabee',
+        BEABEE_IDP_SETTINGS_CLIENTID: 'beabee-provisioning',
+        BEABEE_IDP_SETTINGS_CLIENTSECRET: 'beabee-dev-secret',
+        BEABEE_LOGIN_PROVIDER: 'oidc',
+        BEABEE_LOGIN_SETTINGS_ISSUER: `${url}/realms/beabee`,
+        BEABEE_LOGIN_SETTINGS_CLIENTID: 'beabee-login',
+      };
+    },
+  },
+  // The developer's own dev instance, see docs/oidc-local-development.md
+  zitadel: {
+    set: { BEABEE_IDP_PROVIDER: 'zitadel', BEABEE_LOGIN_PROVIDER: 'oidc' },
+  },
   sendgrid: {
     // Test mode validates every email without delivering it
     set: {
@@ -46,17 +71,31 @@ export function parseIntegrations(list: string): string[] {
       `Unknown integrations: ${unknown.join(', ')}. Available: ${Object.keys(INTEGRATIONS).join(', ')}`
     );
   }
-  // Integrations that set the same setting, such as the newsletter
-  // provider, exclude each other
+  return names;
+}
+
+/**
+ * The fixed settings of the enabled integrations. Integrations that set the
+ * same setting, such as the newsletter provider, exclude each other
+ */
+export function getIntegrationSettings(
+  stack: Stack,
+  integrations: string[]
+): Record<string, string> {
   const setBy = new Map<string, string>();
-  for (const name of names) {
-    for (const key of Object.keys(INTEGRATIONS[name].set ?? {})) {
+  const settings: Record<string, string> = {};
+  for (const name of integrations) {
+    const { set = {} } = INTEGRATIONS[name];
+    for (const [key, value] of Object.entries(
+      typeof set === 'function' ? set(stack) : set
+    )) {
       const other = setBy.get(key);
       if (other) {
         throw new Error(`${other} and ${name} both set ${key}: enable one`);
       }
       setBy.set(key, name);
+      settings[key] = value;
     }
   }
-  return names;
+  return settings;
 }

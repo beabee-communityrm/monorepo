@@ -179,15 +179,19 @@ services:
       # network alias below), so the container port has to match the
       # published host port
       KC_HTTP_PORT: ${KEYCLOAK_PORT}
-      KC_HOSTNAME: http://auth.localhost:${KEYCLOAK_PORT}
+      KC_HOSTNAME: http://${KEYCLOAK_HOST:-auth.localhost}:${KEYCLOAK_PORT}
       KC_HEALTH_ENABLED: 'true'
+      # The login client's redirect URIs in realm.json
+      BEABEE_AUDIENCE: ${BEABEE_AUDIENCE}
     networks:
       default:
         aliases:
-          - auth.localhost
+          - ${KEYCLOAK_HOST:-auth.localhost}
     ports:
       - ${KEYCLOAK_PORT}:${KEYCLOAK_PORT}
     volumes:
+      # Users live as long as the contacts that link to them
+      - auth_data:/opt/keycloak/data
       - ./packages/docker/keycloak:/opt/keycloak/data/import:ro
     healthcheck:
       # The image has no curl/wget, probe the management port with bash
@@ -203,6 +207,7 @@ services:
       retries: 12
 
 volumes:
+  auth_data:
   db_data:
   minio_data:
   # Temporary storage for old uploads
