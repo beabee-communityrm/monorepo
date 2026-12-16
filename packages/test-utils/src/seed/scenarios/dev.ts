@@ -648,7 +648,9 @@ async function applyDevStripe(ctx: StripeSeedContext): Promise<void> {
         log(`${email}: failed`);
         throw error;
       }
-      log(`${email}: ready after ${Math.round((Date.now() - started) / 1000)}s`);
+      log(
+        `${email}: ready after ${Math.round((Date.now() - started) / 1000)}s`
+      );
     })
   );
   const errors = results.flatMap((result) =>
