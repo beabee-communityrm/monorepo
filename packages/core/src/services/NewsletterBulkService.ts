@@ -5,12 +5,13 @@ import { Contact, ContactNewsletter } from '#models';
 import {
   MailchimpBulkProvider,
   NoneBulkProvider,
+  SalesforceBulkProvider,
 } from '#providers/newsletter-bulk/index';
 import {
   NewsletterBulkProvider,
+  NewsletterBulkUpdate,
   NewsletterContact,
   NewsletterFetchContactsOpts,
-  UpdateNewsletterContact,
 } from '#type';
 import { convertContactToNlUpdate } from '#utils/newsletter';
 
@@ -23,20 +24,26 @@ const log = mainLogger.child({ app: 'newsletter-bulk-service' });
  * @param contacts The list of contacts
  * @returns A list of valid newsletter updates
  */
-function getValidNlUpdates(contacts: Contact[]): UpdateNewsletterContact[] {
-  return contacts
-    .map((c) => convertContactToNlUpdate(c, c.contribution))
-    .filter((c) => c !== undefined);
+function getValidNlUpdates(contacts: Contact[]): NewsletterBulkUpdate[] {
+  return contacts.flatMap((c) => {
+    const update = convertContactToNlUpdate(c, c.contribution);
+    return update ? [{ ...update, contactId: c.id }] : [];
+  });
 }
 
 class NewsletterBulkService {
   private readonly provider: NewsletterBulkProvider =
     config.newsletter.provider === 'mailchimp'
       ? new MailchimpBulkProvider(config.newsletter.settings)
-      : new NoneBulkProvider();
+      : config.newsletter.provider === 'salesforce'
+        ? new SalesforceBulkProvider(config.newsletter.settings)
+        : new NoneBulkProvider();
 
   get isEnabled(): boolean {
-    return config.newsletter.provider === 'mailchimp';
+    return (
+      config.newsletter.provider === 'mailchimp' ||
+      config.newsletter.provider === 'salesforce'
+    );
   }
 
   /**
@@ -59,9 +66,7 @@ class NewsletterBulkService {
    */
   async archiveContacts(contacts: Contact[]): Promise<void> {
     log.info(`Archive ${contacts.length} contacts`);
-    await this.provider.archiveContacts(
-      getValidNlUpdates(contacts).map((m) => m.email)
-    );
+    await this.provider.archiveContacts(getValidNlUpdates(contacts));
   }
 
   /**

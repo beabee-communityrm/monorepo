@@ -10,6 +10,7 @@ import {
   MCMemberList,
   MCOperation,
   NewsletterBulkProvider,
+  NewsletterBulkUpdate,
   NewsletterContact,
   NewsletterFetchContactsOpts,
   UpdateNewsletterContact,
@@ -140,12 +141,14 @@ export class MailchimpBulkProvider implements NewsletterBulkProvider {
   }
 
   /**
-   * Archive the list of contact emails, ignoring any not found errors
+   * Archive the list of contacts by email, ignoring any not found errors
    *
-   * @param emails The list of email addresses to archive
+   * @param contacts The contacts to archive
    */
-  async archiveContacts(emails: string[]): Promise<void> {
-    const operations: MCOperation[] = emails.map((email) => ({
+  async archiveContacts(
+    contacts: Pick<NewsletterBulkUpdate, 'email'>[]
+  ): Promise<void> {
+    const operations: MCOperation[] = contacts.map(({ email }) => ({
       path: getMCMemberUrl(this.listId, email),
       method: 'DELETE',
       operation_id: `delete_${email}`,

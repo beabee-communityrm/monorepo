@@ -1,7 +1,7 @@
 import {
   NewsletterBulkProvider,
+  NewsletterBulkUpdate,
   NewsletterContact,
-  UpdateNewsletterContact,
 } from '#type';
 
 export class NoneBulkProvider implements NewsletterBulkProvider {
@@ -9,6 +9,8 @@ export class NoneBulkProvider implements NewsletterBulkProvider {
   async fetchContacts(): Promise<NewsletterContact[]> {
     return [];
   }
-  async upsertContacts(contacts: UpdateNewsletterContact[]): Promise<void> {}
-  async archiveContacts(emails: string[]): Promise<void> {}
+  async upsertContacts(contacts: NewsletterBulkUpdate[]): Promise<void> {}
+  async archiveContacts(
+    contacts: Pick<NewsletterBulkUpdate, 'contactId' | 'email'>[]
+  ): Promise<void> {}
 }

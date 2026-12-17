@@ -1,11 +1,25 @@
-import type { ContactOriginData } from '@beabee/beabee-common';
+import {
+  type ContactOriginData,
+  NewsletterStatus,
+} from '@beabee/beabee-common';
 
 import axios, { AxiosInstance } from 'axios';
 
 import { SalesforceContactSyncConfig, config } from '#config/config';
+import { CantUpdateNewsletterGroupsError } from '#errors/index';
 import { log as mainLogger } from '#logging';
 import type { Contact, ContactProfile } from '#models/index';
-import type { SFTokenResponse } from '#type/index';
+import type {
+  ContactSyncFailure,
+  NewsletterContact,
+  SFCollectionResult,
+  SFNewsletterProfile,
+  SFProfileId,
+  SFProfileUpsert,
+  SFQueryResult,
+  SFTokenResponse,
+  UpdateNewsletterContact,
+} from '#type/index';
 import { truncateForLog } from '#utils/log';
 
 const log = mainLogger.child({ app: 'salesforce' });
@@ -181,5 +195,215 @@ export function identityFields(
     EMail_bee__c: contact.email,
     FirstName_bee__c: contact.firstname.slice(0, 40),
     LastName_bee__c: contact.lastname.slice(0, 50),
+  };
+}
+
+/** The most records one sObject Collections request accepts */
+const COLLECTION_SIZE = 200;
+
+/**
+ * A SOQL string literal
+ *
+ * @param value The string
+ * @returns The quoted and escaped literal
+ */
+export function soqlString(value: string): string {
+  return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+}
+
+/**
+ * Run a SOQL query
+ *
+ * @param api The Salesforce client
+ * @param soql The query
+ * @returns The records of all its result pages
+ */
+export async function queryAll<T>(
+  api: AxiosInstance,
+  soql: string
+): Promise<T[]> {
+  let resp = await api.get<SFQueryResult<T>>('query', { params: { q: soql } });
+  const records = resp.data.records;
+  while (resp.data.nextRecordsUrl) {
+    // The URL starts at the instance root, the client's base URL already
+    // includes the API path
+    resp = await api.get<SFQueryResult<T>>(
+      resp.data.nextRecordsUrl.replace(/^\/services\/data\/[^/]+\//, '')
+    );
+    records.push(...resp.data.records);
+  }
+  return records;
+}
+
+/**
+ * Create or update contacts' profiles, addressed by the beabee contact ID,
+ * through sObject Collections, 200 per request
+ *
+ * @param api The Salesforce client
+ * @param profiles The contacts' profile fields
+ * @returns The contacts whose profiles Salesforce refused
+ */
+export async function upsertProfiles(
+  api: AxiosInstance,
+  profiles: SFProfileUpsert[]
+): Promise<ContactSyncFailure[]> {
+  const failures: ContactSyncFailure[] = [];
+  for (let i = 0; i < profiles.length; i += COLLECTION_SIZE) {
+    const batch = profiles.slice(i, i + COLLECTION_SIZE);
+    const resp = await api.patch<SFCollectionResult[]>(
+      `composite/sobjects/${PROFILE_OBJECT}/${PROFILE_ID_FIELD}`,
+      {
+        allOrNone: false,
+        records: batch.map(({ contactId, fields }) => ({
+          attributes: { type: PROFILE_OBJECT },
+          [PROFILE_ID_FIELD]: contactId,
+          ...fields,
+        })),
+      }
+    );
+    failures.push(...collectionFailures(resp.data, batch));
+  }
+  return failures;
+}
+
+/**
+ * Delete contacts' profiles through sObject Collections, 200 per request.
+ * Contacts without a profile are skipped
+ *
+ * @param api The Salesforce client
+ * @param contactIds The beabee contact IDs
+ * @returns The contacts whose profiles Salesforce refused to delete
+ */
+export async function deleteProfiles(
+  api: AxiosInstance,
+  contactIds: string[]
+): Promise<ContactSyncFailure[]> {
+  const failures: ContactSyncFailure[] = [];
+  for (let i = 0; i < contactIds.length; i += COLLECTION_SIZE) {
+    const batch = contactIds.slice(i, i + COLLECTION_SIZE).map(soqlString);
+    // Collections delete by record ID only, not by external ID
+    const profiles = await queryAll<SFProfileId>(
+      api,
+      `SELECT Id, ${PROFILE_ID_FIELD} FROM ${PROFILE_OBJECT} WHERE ${PROFILE_ID_FIELD} IN (${batch.join(', ')})`
+    );
+    if (profiles.length === 0) continue;
+
+    const resp = await api.delete<SFCollectionResult[]>('composite/sobjects', {
+      params: { ids: profiles.map((p) => p.Id).join(','), allOrNone: false },
+    });
+    failures.push(
+      ...collectionFailures(
+        resp.data,
+        profiles.map((p) => ({ contactId: p.beabeeID_bee__c }))
+      )
+    );
+  }
+  return failures;
+}
+
+/** The refused records of a Collections response, in request order */
+function collectionFailures(
+  results: SFCollectionResult[],
+  batch: { contactId: string }[]
+): ContactSyncFailure[] {
+  return results.flatMap((result, j) =>
+    result.success
+      ? []
+      : [
+          {
+            contactId: batch[j].contactId,
+            error: result.errors.map((e) => e.message).join('; '),
+          },
+        ]
+  );
+}
+
+/** The newsletter groups, each backed by a checkbox on the profile */
+export const NEWSLETTER_GROUPS = [
+  { id: 'spotlight', label: 'Spotlight', field: 'Spotlight_bee__c' },
+  { id: 'updates', label: 'Updates', field: 'Receive_Updates__c' },
+] as const;
+
+/**
+ * The contact's groups after the update is applied to their previous groups
+ *
+ * @param contact The newsletter update
+ * @returns The group IDs
+ */
+export function applyGroupChange(contact: UpdateNewsletterContact): string[] {
+  const current = contact.previous?.groups ?? [];
+  const groups = contact.groups;
+  if (!groups) return current;
+
+  const unknown = groups.filter(
+    (id) => !NEWSLETTER_GROUPS.some((g) => g.id === id)
+  );
+  if (unknown.length > 0) {
+    throw new CantUpdateNewsletterGroupsError(
+      `Unknown newsletter groups: ${unknown.join(', ')}`
+    );
+  }
+
+  switch (contact.newsletterGroupChange) {
+    case 'add':
+      return [...new Set([...current, ...groups])];
+    case 'remove':
+      return current.filter((id) => !groups.includes(id));
+    default:
+      return groups;
+  }
+}
+
+/**
+ * Map a newsletter update to its beabee_Profile__c fields. The double opt-in
+ * date is set when the update changes the status to subscribed.
+ *
+ * @param contact The newsletter update
+ * @param groups The contact's groups after the update
+ * @returns A record of Salesforce field API names to values
+ */
+export function nlContactToProfileFields(
+  contact: UpdateNewsletterContact,
+  groups: string[]
+): Record<string, unknown> {
+  const newlySubscribed =
+    contact.status === NewsletterStatus.Subscribed &&
+    contact.previous?.status !== NewsletterStatus.Subscribed;
+  return {
+    ...identityFields(contact),
+    ...Object.fromEntries(
+      NEWSLETTER_GROUPS.map((g) => [g.field, groups.includes(g.id)])
+    ),
+    ...(newlySubscribed && {
+      DOIDate_bee__c: new Date().toISOString().slice(0, 10),
+    }),
+    // The flow linking profiles to contacts only runs on this status
+    Sync_Status__c: 'Updated',
+  };
+}
+
+/**
+ * Map a profile to a newsletter contact. The contact is subscribed when the
+ * double opt-in date is set.
+ *
+ * @param profile The profile's newsletter fields
+ * @returns The newsletter contact
+ */
+export function profileToNlContact(
+  profile: SFNewsletterProfile
+): NewsletterContact {
+  return {
+    email: profile.EMail_bee__c,
+    firstname: profile.FirstName_bee__c ?? '',
+    lastname: profile.LastName_bee__c ?? '',
+    status: profile.DOIDate_bee__c
+      ? NewsletterStatus.Subscribed
+      : NewsletterStatus.None,
+    groups: NEWSLETTER_GROUPS.filter((g) => profile[g.field]).map((g) => g.id),
+    joined: new Date(profile.CreatedDate),
+    tags: [],
+    fields: {},
+    isActiveMember: false,
+    isActiveUser: false,
   };
 }
