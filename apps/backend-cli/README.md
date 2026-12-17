@@ -19,14 +19,7 @@ yarn backend-cli <command> <subcommand> --help
 ```
 
 An unknown or missing command exits with a non-zero code. Commands that change
-data or write a dump only report what they would do unless you pass `--danger`.
-
-## Database dumps
-
-`database export` writes a SQL dump in which each pair of lines is a SQL
-statement followed by a JSON array of its parameters (or an empty line).
-`database import` reads that format. Save dumps in `exports/` at the monorepo
-root, which is git-ignored.
+data only report what they would do unless you pass `--danger`.
 
 ## License
 

@@ -30,7 +30,6 @@
     "axios": "^1.21.1",
     "body-parser": "^2.4.0",
     "bootstrap-sass": "^3.4.3",
-    "chance": "^1.1.13",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "clean-deep": "^3.4.0",
@@ -64,7 +63,6 @@
   "devDependencies": {
     "@beabee/prettier-config": "workspace:^",
     "@beabee/tsconfig": "workspace:^",
-    "@types/chance": "^1.1.8",
     "@types/connect-busboy": "^1.0.3",
     "@types/connect-pg-simple": "^7.0.3",
     "@types/cors": "^2.8.19",

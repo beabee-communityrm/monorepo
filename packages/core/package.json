@@ -164,10 +164,6 @@
     "./utils/*": {
       "types": "./src/utils/*.ts",
       "default": "./dist/utils/*.js"
-    },
-    "./tools/*": {
-      "types": "./src/tools/*.ts",
-      "default": "./dist/tools/*.js"
     }
   },
   "dependencies": {
