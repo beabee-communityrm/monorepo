@@ -38,8 +38,20 @@ const stackUpCommand: CommandModule<object, StackUpArgs> = {
       })
       .option('scenario', {
         type: 'string',
-        describe: 'Write this scenario to the database, see seed list, or none',
-        default: 'dev',
+        describe:
+          'Write this scenario to the database, see seed list, or none; dev if not given',
+      })
+      .option('fromSource', {
+        alias: 'from-source',
+        type: 'boolean',
+        default: false,
+        describe:
+          "Replace the stack's data with the database in SOURCE_DATABASE_URL, anonymised",
+      })
+      .option('fromDump', {
+        alias: 'from-dump',
+        type: 'string',
+        describe: "Replace the stack's data with this dump",
       }),
   handler: (argv: ArgumentsCamelCase<StackUpArgs>) => stackUp(argv),
 };

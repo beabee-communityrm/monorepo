@@ -35,8 +35,12 @@ export interface StackUpArgs {
   integrations?: string;
   /** The developer's settings, `~/.config/beabee/env.local` if not given */
   envLocal?: string;
-  /** The scenario to write to the database once the stack is up, or `none` */
-  scenario: string;
+  /** The scenario to write to the database once the stack is up, or `none`; `dev` if not given */
+  scenario?: string;
+  /** Load the database in `SOURCE_DATABASE_URL`, anonymised, instead of a scenario */
+  fromSource: boolean;
+  /** Load this dump instead of a scenario */
+  fromDump?: string;
 }
 
 export interface StackUrlArgs {

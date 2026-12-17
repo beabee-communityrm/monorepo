@@ -23,7 +23,7 @@ Run this checkout's stack. Each checkout, worktrees included, gets its own stack
 `stack up` is a thin layer over Docker Compose, so a change to `docker-compose.yml` needs no change here. It lists no services and works around nothing in the Compose file: an optional service gets a Compose profile there. Building stays with the developer. A setup step it runs must be safe to repeat in the command itself, as backend-cli's `user create` skips an existing email, rather than checked from here.
 
 ```bash
-yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid] [--env-local <file>] [--scenario dev|test|none]
+yarn dev-cli stack up [--fresh] [--integrations maptiler,sendgrid] [--env-local <file>] [--scenario dev|test|none] [--from-source | --from-dump <file>]
 yarn dev-cli stack stop
 yarn dev-cli stack destroy
 yarn dev-cli stack info
@@ -35,6 +35,12 @@ yarn dev-cli stack url [--vite]
 1. Writes `.env`: `.env.example`, overridden by `~/.config/beabee/env.local`, overridden by the enabled integrations' fixed settings and the stack's ports and URLs. A new stack takes the first block of 10 free ports from 20000; later runs keep the ports in `.env`. It refuses to overwrite a `.env` it didn't write
 2. Runs `docker compose up -d`, which starts the services without a profile and those of the enabled integrations' profiles, and runs the migrations
 3. Sets up the stack with backend-cli: creates the superadmin `<name>+admin@test.beabee.io` with the password `BeabeeAdmin1!` unless it exists, runs the enabled integrations' setup and sets the join form's payment methods to theirs. Then it prints the URLs
+
+`--from-source` replaces the stack's data with the database in `SOURCE_DATABASE_URL`, exported as `source export` does and loaded without a file; `--from-dump` loads a dump that `source export` wrote. Loading empties the stack's database, runs this checkout's migrations up to the dump's last one, inserts the rows, then runs the remaining migrations on them, so the checkout must have the dump's last migration (`source check` tells). Then the stack restarts and is set up as usual. A loaded stack takes no scenario and no integrations, so its contacts reach no provider: pass `--integrations none` if earlier runs enabled some. Its contacts have no passwords, so the superadmin is the way in, and uploaded images and files stay in the source's storage, so their links are broken.
+
+```bash
+SOURCE_DATABASE_URL=postgres://… yarn dev-cli stack up --from-source --integrations none
+```
 
 `--integrations` enables integrations, comma-separated, or `none`; later runs without it keep the last selection (`STACK_INTEGRATIONS` in `.env`). Each integration has its own section in `env.local`, so integrations that share a key, such as an API key, keep their own values:
 
@@ -81,7 +87,7 @@ A section only reaches `.env` when its integration is enabled; otherwise the sta
 
 `--fresh` removes the stack's data first. `stack stop` stops the stack and keeps its data and containers, so no other stack takes its ports in the meantime; `stack destroy` also removes its data and its `.env`, so the next `stack up` starts over with new ports and no integrations. `stack info` prints the URLs and login that `stack up` ends with. `stack url` prints the stack's URL, or with `--vite` the `yarn dev` server's, for scripts that open it.
 
-With integrations, `stack up` brings the seeded contacts into the providers through the backend's sync commands: every contact into Keycloak or Zitadel (`user provision`), with the stack's passwords for the superadmin and the personas, every contact into the Salesforce contact sync (`sync contact-sync-service push`), and the subscribed and pending ones into the newsletter provider (`sync newsletter-service reconcile --fix new-contacts`). `stack destroy` and `stack up --fresh` first delete what the stack created in the enabled integrations' accounts, after listing it and asking for the stack's name (`--yes` skips the question): the Stripe test clocks named `beabee <name>`, and the stack's contacts in the newsletter provider (archived in Mailchimp, so the next `stack up` can add them again), the Salesforce contact sync and Zitadel, which `sync remove-contacts` removes in the stack's backend, contacts made by hand included.
+With integrations, `stack up` brings the seeded contacts into the providers through the backend's sync commands: every contact into Keycloak or Zitadel (`user provision`), with the stack's passwords for the superadmin and the personas, every contact into the Salesforce contact sync (`sync contact-sync-service push`), and the subscribed and pending ones into the newsletter provider (`sync newsletter-service reconcile --fix new-contacts`). `stack destroy`, `stack up --fresh` and a load first delete what the stack created in the enabled integrations' accounts, after listing it and asking for the stack's name (`--yes` skips the question): the Stripe test clocks named `beabee <name>`, and the stack's contacts in the newsletter provider (archived in Mailchimp, so the next `stack up` can add them again), the Salesforce contact sync and Zitadel, which `sync remove-contacts` removes in the stack's backend, contacts made by hand included.
 
 Building is up to you: the backend containers run your `yarn build`, and Compose builds the images it doesn't have yet (`docker compose up -d --build` rebuilds them). `yarn dev` isn't started either: file watching in every checkout is too heavy, so run it in the one you're working in. Optional services start with their Compose profile: an integration enables its own, others need it at the top of `env.local`, e.g. `COMPOSE_PROFILES=keycloak`. A service keeps running after its integration is disabled, until `stack stop`.
 
