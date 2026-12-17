@@ -32,8 +32,10 @@ import {
   CompletedPaymentFlowData,
   FinalizedSignup,
   PaymentFlowForm,
+  PaymentFlowResultV2,
+  TakenPaymentFlow,
 } from '#type/index';
-import { isPaymentFlowParamsV2 } from '#utils/payment';
+import { isPaymentFlowParamsV2, isPaymentFlowV2 } from '#utils/payment';
 
 import ResetSecurityFlowService from './ResetSecurityFlowService.js';
 
@@ -48,13 +50,6 @@ interface SignupData {
   newsletterGroups: string[] | null;
   firstname: string | null;
   lastname: string | null;
-}
-
-/** Whether a payment flow is one of PaymentFlowServiceV2, going by its params */
-function isPaymentFlowV2(
-  flow: PaymentFlow<PaymentFlowParams> | PaymentFlow<PaymentFlowParamsV2>
-): flow is PaymentFlow<PaymentFlowParamsV2> {
-  return isPaymentFlowParamsV2(flow.params);
 }
 
 /** The result of a flow that has been finalized, if it has */
@@ -114,29 +109,34 @@ class SignupService {
 
   /**
    * Starts a signup flow whose request names how it is paid. The payment
-   * flow is stored and the confirmation email sent. A contribution starts
-   * when the email address is confirmed, a one-time payment is taken at
-   * once, for a contact that is created or found for it
+   * flow is stored. A provider that sends the member away has the signup go
+   * on at completeSignupWithPaymentV2, any other gets the confirmation email
+   * sent now. A contribution starts when the email address is confirmed, a
+   * one-time payment is taken at once, for a contact that is created or
+   * found for it
    * @param signupData - User signup information
    * @param form - What the payment is for
    * @param params - How it is paid
-   * @returns The client secret of a one-time payment the member still has to
-   * authenticate
+   * @returns Where to send the member, or the client secret of a one-time
+   * payment they still have to authenticate
    * @throws PaymentFailedError if a one-time payment fails
    */
   async startSignupWithPaymentV2(
     signupData: SignupData,
     form: PaymentFlowForm,
     params: PaymentFlowParamsV2
-  ): Promise<string | undefined> {
-    const paymentFlowId = await PaymentFlowServiceV2.storePaymentFlow(
+  ): Promise<PaymentFlowResultV2> {
+    const storedFlow = await PaymentFlowServiceV2.storePaymentFlow(
       form,
       params
     );
     const { id } = await getRepository(SignupFlow).save({
       ...signupData,
-      paymentFlowId,
+      paymentFlowId: storedFlow.id,
     });
+    if (storedFlow.redirectUrl) {
+      return { status: 'redirect', redirectUrl: storedFlow.redirectUrl };
+    }
 
     const finalized =
       form.action === 'create-one-time-payment'
@@ -149,7 +149,31 @@ class SignupService {
         relations: { paymentFlow: true },
       })
     );
-    return finalized?.clientSecret;
+    return finalized?.clientSecret
+      ? { status: 'requires-action', clientSecret: finalized.clientSecret }
+      : { status: 'done' };
+  }
+
+  /**
+   * Goes on with a signup whose member has returned from the redirect their
+   * payment provider sent them on: the confirmation email is sent. The
+   * provider is asked for what they set up once the email address is
+   * confirmed
+   * @param paymentFlowId - The provider's ID for the redirect
+   */
+  async completeSignupWithPaymentV2(paymentFlowId: string): Promise<void> {
+    // A flow that didn't send the member away has no ID to return with
+    const signupFlow = paymentFlowId
+      ? await getRepository(SignupFlow).findOne({
+          where: { paymentFlow: { paymentFlowId } },
+          relations: { paymentFlow: true },
+        })
+      : null;
+    if (!signupFlow?.paymentFlow || !isPaymentFlowV2(signupFlow.paymentFlow)) {
+      throw new NotFoundError();
+    }
+
+    await this.sendConfirmationEmail(signupFlow);
   }
 
   /**
@@ -354,6 +378,18 @@ class SignupService {
       return;
     }
 
+    let takenFlow: TakenPaymentFlow | undefined;
+    let paymentError: FinalizedSignup['paymentError'];
+    if (paymentFlowV2) {
+      try {
+        takenFlow = await PaymentFlowServiceV2.takeStoredPaymentFlow(
+          paymentFlowV2.id
+        );
+      } catch (err) {
+        paymentError = this.getPaymentError(err, paymentFlowV2.form);
+      }
+    }
+
     const newsletterGroups = this.getKnownNewsletterGroups(signupFlow);
 
     // A signup changes none of an existing contact's details, and only an
@@ -373,18 +409,22 @@ class SignupService {
       (await this.createContactFromSignup(
         signupFlow,
         newsletterGroups,
-        paymentFlowV2
-          ? await PaymentFlowServiceV2.getContactData(paymentFlowV2)
-          : completedFlow?.data
+        takenFlow?.contactData ?? completedFlow?.data
       ));
 
     let clientSecret: string | undefined;
-    let paymentError: FinalizedSignup['paymentError'];
-    if (paymentFlowV2) {
-      ({ clientSecret, paymentError } = await this.startStoredPaymentFlow(
-        contact,
-        paymentFlowV2
-      ));
+    if (takenFlow) {
+      try {
+        const result = await PaymentFlowServiceV2.startTakenPaymentFlow(
+          contact,
+          takenFlow
+        );
+        if (result.status === 'requires-action') {
+          clientSecret = result.clientSecret;
+        }
+      } catch (err) {
+        paymentError = this.getPaymentError(err, takenFlow.flow.form);
+      }
     } else if (completedFlow) {
       clientSecret = (
         await PaymentFlowService.processCompletedFlow(
@@ -424,42 +464,26 @@ class SignupService {
   }
 
   /**
-   * Starts the stored payment flow of a signup for its contact. A
-   * contribution whose payment fails leaves the signup to finish without it.
-   * A one-time payment is taken in the request that asked for it, so its
-   * failure is that request's error
-   * @param contact - The contact of the signup
-   * @param paymentFlow - The stored payment flow
-   * @returns The client secret of a payment the member still has to
-   * authenticate, or why the contribution was not started
+   * Tells why the payment of a signup failed. A contribution whose payment
+   * fails leaves the signup to finish without it. A one-time payment is taken
+   * in the request that asked for it, so its failure is that request's error
+   * @param err - What the payment flow threw
+   * @param form - What the payment is for
+   * @returns Why the contribution was not started
+   * @throws The error, unless it is a contribution's failed payment
    */
-  private async startStoredPaymentFlow(
-    contact: Contact,
-    paymentFlow: PaymentFlow<PaymentFlowParamsV2>
-  ): Promise<Pick<FinalizedSignup, 'clientSecret' | 'paymentError'>> {
-    try {
-      const result = await PaymentFlowServiceV2.startStoredPaymentFlow(
-        contact,
-        paymentFlow.id
-      );
-      return result.status === 'requires-action'
-        ? { clientSecret: result.clientSecret }
-        : {};
-    } catch (err) {
-      if (
-        err instanceof PaymentFailedError &&
-        paymentFlow.form.action === 'start-contribution'
-      ) {
-        log.info(
-          `Payment of signup for contact ${contact.id} failed with ${err.subCode}`
-        );
-        return {
-          paymentError:
-            err.subCode === TOKEN_EXPIRED_SUBCODE ? 'expired' : 'failed',
-        };
-      }
-      throw err;
+  private getPaymentError(
+    err: unknown,
+    form: PaymentFlowForm
+  ): NonNullable<FinalizedSignup['paymentError']> {
+    if (
+      err instanceof PaymentFailedError &&
+      form.action === 'start-contribution'
+    ) {
+      log.info(`Payment of a signup failed with ${err.subCode}`);
+      return err.subCode === TOKEN_EXPIRED_SUBCODE ? 'expired' : 'failed';
     }
+    throw err;
   }
 
   /**

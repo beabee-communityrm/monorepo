@@ -7,6 +7,7 @@ import {
   CompletedPaymentFlowData,
   CompletedPaymentFlowV2,
   PaymentFlowForm,
+  PaymentFlowRedirectV2,
   PaymentFlowSetupV2,
   UpdateContributionResult,
 } from '#type/index';
@@ -56,13 +57,43 @@ export abstract class PaymentFlowProviderV2 {
   }
 
   /**
+   * Create the redirect a member sets a payment flow up on. Only a provider
+   * that sends the member away has one
+   * @param params - How the payment is paid
+   * @param flowId - The ID a flow is recognised by when the member returns
+   * @returns The redirect, if the provider has one
+   */
+  static async redirectPaymentFlow(
+    params: PaymentFlowParamsV2,
+    flowId: string
+  ): Promise<PaymentFlowRedirectV2 | undefined> {
+    return undefined;
+  }
+
+  /**
+   * Pick up a payment flow the member returns from a redirect for. Only a
+   * provider that redirects has one
+   * @param flow - The flow as it was stored when the member was sent away
+   * @returns What the flow runs on
+   * @throws PaymentFailedError if the member did not set the payment up
+   */
+  static async completePaymentFlow(
+    flow: PaymentFlow<PaymentFlowParamsV2>
+  ): Promise<CompletedPaymentFlowV2> {
+    throw new Error(`Payment flow ${flow.id} has no redirect to return from`);
+  }
+
+  /**
    * Get what the provider knows about the person behind a stored payment
    * flow, for the contact that is created for them
    * @param flow - The stored flow
+   * @param completedFlow - What the flow runs on, if the member set it up on
+   * a redirect
    * @returns The details the provider has
    */
   static async getContactData(
-    flow: PaymentFlow<PaymentFlowParamsV2>
+    flow: PaymentFlow<PaymentFlowParamsV2>,
+    completedFlow?: CompletedPaymentFlowV2
   ): Promise<Partial<CompletedPaymentFlowData>> {
     return {};
   }
@@ -82,18 +113,6 @@ export abstract class PaymentFlowProviderV2 {
     params: PaymentFlowParamsV2,
     flowId: string
   ): Promise<PaymentFlowSetupV2>;
-
-  /**
-   * Pick up a payment flow the member returns from a redirect for. Only a
-   * provider that redirects has one
-   * @param flow - The flow as it was stored when the member was sent away
-   * @returns What the flow runs on
-   */
-  async completePaymentFlow(
-    flow: PaymentFlow<PaymentFlowParamsV2>
-  ): Promise<CompletedPaymentFlowV2> {
-    throw new Error(`Payment flow ${flow.id} has no redirect to return from`);
-  }
 
   /**
    * Carry out a payment flow: store what it runs on and do what it is for

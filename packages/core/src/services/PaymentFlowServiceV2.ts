@@ -30,10 +30,11 @@ import {
 import EmailService from '#services/EmailService';
 import PaymentService from '#services/PaymentService';
 import {
-  CompletedPaymentFlowData,
   CompletedPaymentFlowV2,
   PaymentFlowForm,
   PaymentFlowResultV2,
+  StoredPaymentFlow,
+  TakenPaymentFlow,
   UpdateContributionResult,
 } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
@@ -42,6 +43,7 @@ import {
   calcRenewalDate,
   getPaymentProviderName,
   isPaymentFlowParamsV2,
+  isPaymentFlowV2,
 } from '#utils/payment';
 
 const log = mainLogger.child({ app: 'payment-flow-service-v2' });
@@ -98,43 +100,54 @@ class PaymentFlowServiceV2 {
 
   /**
    * Store a payment flow for someone who is not a contact yet. It is checked
-   * as far as that goes without one, and nothing is set up at the provider
-   * until startStoredPaymentFlow
+   * as far as that goes without one. A provider that sends the member away
+   * gets its redirect created, nothing else is set up at the provider until
+   * startTakenPaymentFlow
    *
    * @param form What the payment is for
    * @param params How it is paid
-   * @returns The ID of the payment flow
+   * @returns The stored flow
    */
   async storePaymentFlow(
     form: PaymentFlowForm,
     params: PaymentFlowParamsV2
-  ): Promise<string> {
+  ): Promise<StoredPaymentFlow> {
     log.info('Store payment flow', { form });
-    return await this.insertPaymentFlow(form, params, false);
+    const id = await this.insertPaymentFlow(form, params, false);
+
+    const providerName = getPaymentProviderName(params.method);
+    const redirect = await PaymentFlowProvidersV2[
+      providerName
+    ].redirectPaymentFlow(params, id);
+    if (!redirect) {
+      return { id };
+    }
+    await getRepository(PaymentFlow).update(id, { paymentFlowId: redirect.id });
+    return { id, redirectUrl: redirect.redirectUrl };
   }
 
   /**
-   * Start a stored payment flow for the contact its member has become, as
-   * startPaymentFlow does. The first call takes the flow
+   * Take a stored payment flow for the person who is about to become a
+   * contact. A flow the member set up on a redirect is picked up from there.
+   * Only the first call gets the flow
    *
-   * @param contact The contact
    * @param flowId The ID of the payment flow
-   * @returns How the flow went
+   * @returns The flow with what its provider knows about the person, or
+   * nothing if the flow is taken already
+   * @throws PaymentFailedError if the member did not set the payment up
    */
-  async startStoredPaymentFlow(
-    contact: Contact,
+  async takeStoredPaymentFlow(
     flowId: string
-  ): Promise<PaymentFlowResultV2> {
+  ): Promise<TakenPaymentFlow | undefined> {
     const flowRepository =
       getRepository<PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>>(
         PaymentFlow
       );
     const flow = await flowRepository.findOneBy({ id: flowId });
     // The table also holds the flows of PaymentFlowService
-    if (!flow || !isPaymentFlowParamsV2(flow.params)) {
+    if (!flow || !isPaymentFlowV2(flow)) {
       throw new NotFoundError();
     }
-    const { form, params } = flow;
 
     // The flow's date becomes the time it was taken: completePaidPaymentFlow
     // tells by it whether this request can still be running
@@ -143,10 +156,47 @@ class PaymentFlowServiceV2 {
       { processing: true, date: new Date() }
     );
     if (lock.affected === 0) {
-      return { status: 'done' };
+      return;
     }
 
-    log.info('Start stored payment flow for contact ' + contact.id, { form });
+    const FlowProvider =
+      PaymentFlowProvidersV2[getPaymentProviderName(flow.params.method)];
+    // Only a flow that sent the member away has the provider's ID for it
+    const completedFlow = flow.paymentFlowId
+      ? await FlowProvider.completePaymentFlow(flow)
+      : undefined;
+    return {
+      flow,
+      ...(completedFlow && { completedFlow }),
+      contactData: await FlowProvider.getContactData(flow, completedFlow),
+    };
+  }
+
+  /**
+   * Start a taken payment flow for the contact its member has become. A flow
+   * that was set up on a redirect is carried out, any other goes on as
+   * startPaymentFlow does
+   *
+   * @param contact The contact
+   * @param takenFlow The flow as takeStoredPaymentFlow returned it
+   * @returns How the flow went
+   */
+  async startTakenPaymentFlow(
+    contact: Contact,
+    takenFlow: TakenPaymentFlow
+  ): Promise<PaymentFlowResultV2> {
+    const { flow, completedFlow } = takenFlow;
+    const { form, params } = flow;
+    log.info('Start taken payment flow for contact ' + contact.id, { form });
+
+    if (completedFlow) {
+      return await this.processCompletedPaymentFlow(
+        contact,
+        form,
+        params.method,
+        completedFlow
+      );
+    }
 
     if (!(await this.canStartPaymentFlow(contact, form, params.method))) {
       throw new CantUpdateContributionError();
@@ -165,20 +215,6 @@ class PaymentFlowServiceV2 {
       params,
       flow.id
     );
-  }
-
-  /**
-   * Get what a stored payment flow's provider knows about the person behind
-   * it, for the contact that is created for them
-   *
-   * @param flow The stored flow
-   * @returns The details the provider has
-   */
-  async getContactData(
-    flow: PaymentFlow<PaymentFlowParamsV2>
-  ): Promise<Partial<CompletedPaymentFlowData>> {
-    const providerName = getPaymentProviderName(flow.params.method);
-    return await PaymentFlowProvidersV2[providerName].getContactData(flow);
   }
 
   /**
@@ -324,20 +360,37 @@ class PaymentFlowServiceV2 {
       throw new CantUpdateContributionError();
     }
 
-    const flowProvider = await this.getFlowProvider(contact, params.method);
-    const completedFlow = await flowProvider.completePaymentFlow(flow);
+    const providerName = getPaymentProviderName(params.method);
+    return await this.processCompletedPaymentFlow(
+      contact,
+      form,
+      params.method,
+      await PaymentFlowProvidersV2[providerName].completePaymentFlow(flow)
+    );
+  }
 
-    if (
-      !(await PaymentService.canProcessPaymentFlow(
-        contact,
-        form,
-        params.method
-      ))
-    ) {
+  /**
+   * Carry out a payment flow the member set up on a redirect. What they set
+   * up is removed again if the contact's providers no longer take the flow
+   *
+   * @param contact The contact
+   * @param form What the payment is for
+   * @param method The payment method it is paid with
+   * @param completedFlow What the flow runs on
+   * @returns How the flow went
+   */
+  private async processCompletedPaymentFlow(
+    contact: Contact,
+    form: PaymentFlowForm,
+    method: PaymentMethod,
+    completedFlow: CompletedPaymentFlowV2
+  ): Promise<PaymentFlowResultV2> {
+    const flowProvider = await this.getFlowProvider(contact, method);
+    if (!(await PaymentService.canProcessPaymentFlow(contact, form, method))) {
       await this.discardUnusedPaymentFlow(
         contact,
         form,
-        params.method,
+        method,
         flowProvider,
         completedFlow
       );
@@ -347,7 +400,7 @@ class PaymentFlowServiceV2 {
     const result = await this.processPaymentFlow(
       contact,
       form,
-      params.method,
+      method,
       flowProvider,
       completedFlow
     );

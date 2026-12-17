@@ -21,6 +21,7 @@ import {
   Contact,
   ContactContribution,
   ContactPaymentAccount,
+  PaymentFlow,
 } from '#models/index';
 import { PaymentFlowForm, UpdateContributionForm } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
@@ -36,6 +37,21 @@ export function isPaymentFlowParamsV2(
   params: PaymentFlowParams | PaymentFlowParamsV2
 ): params is PaymentFlowParamsV2 {
   return 'method' in params;
+}
+
+/**
+ * Whether a stored payment flow is one of PaymentFlowServiceV2, going by its
+ * params
+ *
+ * @param flow A stored payment flow
+ */
+export function isPaymentFlowV2(
+  flow:
+    | PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>
+    | PaymentFlow<PaymentFlowParams>
+    | PaymentFlow<PaymentFlowParamsV2>
+): flow is PaymentFlow<PaymentFlowParamsV2> {
+  return isPaymentFlowParamsV2(flow.params);
 }
 
 /**

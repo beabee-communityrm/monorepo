@@ -52,6 +52,8 @@ export * from './payment-bulk-provider.js';
 export * from './payment-flow-form.js';
 export * from './payment-flow-result-v2.js';
 export * from './payment-flow-setup-v2.js';
+export * from './stored-payment-flow.js';
+export * from './taken-payment-flow.js';
 export * from './payment-flow-setup.js';
 export * from './payment-provider-name.js';
 export * from './payment-record.js';
