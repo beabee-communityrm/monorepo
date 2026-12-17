@@ -119,8 +119,7 @@ class IdpService {
 
   /**
    * Apply the IdP-side settings beabee owns, then push the branding
-   * @param skipEmail Leave the IdP's email provider as it is, e.g. when it
-   * can't reach beabee's mail server
+   * @param skipEmail Leave the IdP's email settings as they are
    * @returns Whether everything was applied
    */
   async setup(skipEmail = false): Promise<boolean> {

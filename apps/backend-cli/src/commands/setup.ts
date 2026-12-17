@@ -142,7 +142,7 @@ export const setupCommand: CommandModule = {
                 yargs.option('skip-email', {
                   type: 'boolean',
                   description:
-                    "Leave the identity provider's email provider as it is, e.g. when it can't reach the mail server",
+                    "Leave the identity provider's email settings as they are",
                   default: false,
                 }),
               handler: async (argv) => {
