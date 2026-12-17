@@ -1,4 +1,9 @@
-import { ContactOriginData, NewsletterStatus } from '@beabee/beabee-common';
+import {
+  ContactOriginData,
+  NewsletterStatus,
+  PaymentFlowParams,
+  PaymentFlowParamsV2,
+} from '@beabee/beabee-common';
 
 import {
   Column,
@@ -40,7 +45,8 @@ export class SignupFlow {
   paymentFlowId!: string | null;
   @OneToOne(() => PaymentFlow, { nullable: true })
   @JoinColumn()
-  paymentFlow!: PaymentFlow | null;
+  paymentFlow!:
+    PaymentFlow<PaymentFlowParams> | PaymentFlow<PaymentFlowParamsV2> | null;
 
   @Column({ type: String, nullable: true })
   contactId!: string | null;

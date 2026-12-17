@@ -5,6 +5,7 @@ import {
   type PaymentFlowResult,
   type Serial,
   type SignupData,
+  type SignupV2Data,
 } from '@beabee/beabee-common';
 
 import type { BaseClientOptions } from '../types/index.js';
@@ -34,10 +35,16 @@ export class SignupClient extends BaseClient {
 
   /**
    * Initiates the signup process for a new user
-   * @param data - The signup data including email and contribution details
+   * @param data - The signup data including email and contribution details.
+   * A contribution or one-time payment with a `payment` object names how it
+   * is paid, and the signup then has nothing to complete
    * @returns Payment flow parameters for completing signup
    */
-  async start(data: SignupData): Promise<PaymentFlowResult | undefined> {
+  async start(data: SignupData): Promise<PaymentFlowResult | undefined>;
+  async start(data: SignupV2Data): Promise<undefined>;
+  async start(
+    data: SignupData | SignupV2Data
+  ): Promise<PaymentFlowResult | undefined> {
     const { data: responseData } = await this.fetch.post<
       Serial<PaymentFlowResult> | undefined
     >('', data);

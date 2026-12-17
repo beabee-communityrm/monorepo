@@ -1,3 +1,5 @@
+import type { ConfirmSignupResult } from '@beabee/beabee-common';
+
 import type { Contact } from '#models/index';
 
 export interface FinalizedSignup {
@@ -9,4 +11,6 @@ export interface FinalizedSignup {
   loginOnConfirm: boolean;
   /** Set when the first payment still needs authenticating */
   clientSecret?: string;
+  /** Set when the signup was finalized without the contribution it was for */
+  paymentError?: ConfirmSignupResult['paymentError'];
 }
