@@ -115,7 +115,7 @@ export function getStackSummary(stack: Stack, integrations: string[]): string {
   return `  App:         ${host}:${ports.ROUTER_PORT} (new frontend: ${host}:${ports.ROUTER_PORT}/?frontend=new)
   Superadmin:  ${getAdminEmail(stack)} / ${ADMIN_PASSWORD}
   Integrations: ${integrations.join(', ') || 'none'}
-  Emails:      ${host}:${ports.MAIL_PORT}/index.html
+  Emails:      ${host}:${ports.MAIL_PORT}
   Database:    postgres://membership_system:membership_system@localhost:${ports.DB_PORT}/membership_system
   MinIO:       ${host}:${ports.BEABEE_MINIO_PORT_CONSOLE}
   yarn dev:    ${host}:${ports.VITE_DEV_SERVER_PORT}`;
