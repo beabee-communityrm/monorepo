@@ -65,16 +65,11 @@ test("Join Flow", async ({ page, browserName }) => {
     ).toBeEnabled();
     await page.getByRole("button", { name: /continue/i }).click();
 
-    await page.waitForRequest(
-      (request) =>
-        request.method() === "POST" &&
-        request.url().includes("/signup/complete"),
-      { timeout: 30000 },
-    );
+    // The signup is sent with the card's confirmation token and taken at once
     await page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
-        response.request().url().includes("/signup/complete") &&
+        /\/signup\/?$/.test(new URL(response.url()).pathname) &&
         response.status() === 204,
       { timeout: 30000 },
     );

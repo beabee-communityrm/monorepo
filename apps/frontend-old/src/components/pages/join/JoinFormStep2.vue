@@ -30,10 +30,25 @@
     </p>
 
     <StripePaymentForm
+      v-if="stripeClientSecret"
       :client-secret="stripeClientSecret"
       :public-key="paymentContent.stripePublicKey"
       :payment-data="data"
       :return-url="client.signup.completeUrl"
+      show-name-fields
+      :show-vat-number="joinContent.showVatNumber"
+      @submit="trackMatomoEvent('Join', 'Pay')"
+    />
+    <StripePaymentFormV2
+      v-else-if="isStripeTokenMethod(data.paymentMethod)"
+      :public-key="paymentContent.stripePublicKey"
+      :payment-data="{
+        ...data,
+        amount: totalAmount,
+        paymentMethod: data.paymentMethod,
+      }"
+      :return-url="returnUrl"
+      :start-payment="startPayment"
       show-name-fields
       :show-vat-number="joinContent.showVatNumber"
       @submit="trackMatomoEvent('Join', 'Pay')"
@@ -59,10 +74,13 @@ import { useI18n } from 'vue-i18n';
 
 import AuthBox from '#components/AuthBox.vue';
 import StripePaymentForm from '#components/forms/StripePaymentForm.vue';
+import StripePaymentFormV2 from '#components/forms/StripePaymentFormV2.vue';
+import env from '#env';
 import { trackMatomoEvent } from '#lib/matomo';
 import type { JoinFormData } from '#type/join-form-data';
+import type { StripePaymentV2 } from '#type/stripe-payment-v2';
 import { client } from '#utils/api';
-import { calcJoinFormTotalAmount } from '#utils/payment';
+import { calcJoinFormTotalAmount, isStripeTokenMethod } from '#utils/payment';
 
 const { n, t } = useI18n();
 
@@ -70,8 +88,18 @@ defineEmits<{ (e: 'back'): void }>();
 const props = defineProps<{
   joinContent: ContentJoinData;
   paymentContent: ContentPaymentData;
+  /**
+   * The client secret of a payment that was set up before this step. Without
+   * one the member's details become a confirmation token for startPayment
+   */
   stripeClientSecret: string;
+  /** Starts the signup with the confirmation token of the member's details */
+  startPayment: (payment: StripePaymentV2) => Promise<void>;
 }>();
+
+// A payment that sends the member away is authenticated after their email
+// address is confirmed, when they are logged in
+const returnUrl = env.appUrl + '/profile';
 
 const data = defineModel<JoinFormData>({ required: true });
 
@@ -81,24 +109,23 @@ const activeTaxRate = computed(() => {
     : props.paymentContent.taxRateRecurring;
 });
 
-const notificationText = computed(() => {
-  const totalAmount = calcJoinFormTotalAmount(
-    data.value,
-    props.paymentContent.stripeCountry
-  );
+const totalAmount = computed(() =>
+  calcJoinFormTotalAmount(data.value, props.paymentContent.stripeCountry)
+);
 
+const notificationText = computed(() => {
   switch (data.value.period) {
     case ContributionPeriod.Monthly:
     case ContributionPeriod.Annually:
       return t('joinPayment.willBeContributing', {
         contribution: t('join.contribution.' + data.value.period, {
-          amount: n(totalAmount, 'currency'),
+          amount: n(totalAmount.value, 'currency'),
         }),
       });
 
     case 'one-time':
       return t('joinPayment.willBeDonating', {
-        amount: n(totalAmount, 'currency'),
+        amount: n(totalAmount.value, 'currency'),
       });
 
     // Prevent vue/return-in-computed-property-warning

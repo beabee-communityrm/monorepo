@@ -1,4 +1,9 @@
-import { type StripeFeeCountry, calcPaymentFee } from '@beabee/beabee-common';
+import {
+  type PaymentFlowParamsV2Stripe,
+  PaymentMethod,
+  type StripeFeeCountry,
+  calcPaymentFee,
+} from '@beabee/beabee-common';
 
 import { loadStripe } from '@stripe/stripe-js/pure';
 
@@ -17,6 +22,21 @@ export function calcJoinFormTotalAmount(
   const totalAmount =
     data.amount + (data.payFee ? calcPaymentFee(data, country) : 0);
   return totalAmount;
+}
+
+/**
+ * Whether a payment method is one the member sets up with Stripe in the
+ * browser, as a confirmation token for the V2 payment flow
+ * @param method The payment method
+ */
+export function isStripeTokenMethod(
+  method: PaymentMethod
+): method is PaymentFlowParamsV2Stripe['method'] {
+  return (
+    method === PaymentMethod.StripeCard ||
+    method === PaymentMethod.StripeSEPA ||
+    method === PaymentMethod.StripePayPal
+  );
 }
 
 /**

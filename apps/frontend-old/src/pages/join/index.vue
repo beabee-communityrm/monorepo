@@ -9,7 +9,7 @@ meta:
 </route>
 <template>
   <JoinFormStep1
-    v-if="!stripeClientSecret"
+    v-if="!stripeClientSecret && !showTokenForm"
     v-model="formData"
     :join-content="joinContent"
     :payment-content="paymentContent"
@@ -22,7 +22,8 @@ meta:
     :join-content="joinContent"
     :payment-content="paymentContent"
     :stripe-client-secret="stripeClientSecret"
-    @back="stripeClientSecret = ''"
+    :start-payment="startTokenSignup"
+    @back="goBack"
   />
 </template>
 
@@ -32,12 +33,19 @@ import {
   type ContentJoinData,
   type ContentPaymentData,
   ContributionPeriod,
+  type PaymentFlowParamsV2,
   PaymentMethod,
   type SignupData,
+  type SignupV2Data,
 } from '@beabee/beabee-common';
-import { TooManyRequestsError } from '@beabee/client';
+import {
+  PaymentRequiresActionError,
+  TooManyRequestsError,
+} from '@beabee/client';
+import { addNotification } from '@beabee/vue/store/notifications';
 
 import { computed, onBeforeMount, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { type LocationQueryValue, useRoute, useRouter } from 'vue-router';
 
 import JoinFormStep1 from '#components/pages/join/JoinFormStep1.vue';
@@ -45,13 +53,24 @@ import JoinFormStep2 from '#components/pages/join/JoinFormStep2.vue';
 import { trackMatomoEvent } from '#lib/matomo';
 import { generalContent, isEmbed } from '#store';
 import type { JoinFormData } from '#type/join-form-data';
+import type { StripePaymentV2 } from '#type/stripe-payment-v2';
 import { client } from '#utils/api';
-import { notifyRateLimited } from '#utils/api-error';
+import { extractErrorText, notifyRateLimited } from '#utils/api-error';
+import { handlePaymentNextAction, isStripeTokenMethod } from '#utils/payment';
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
 const stripeClientSecret = ref('');
+// Whether the member is setting up a payment that becomes a confirmation
+// token: there is nothing to start at the API before they have
+const showTokenForm = ref(false);
+
+function goBack() {
+  stripeClientSecret.value = '';
+  showTokenForm.value = false;
+}
 
 function trackContinue() {
   if (generalContent.value.hideContribution) {
@@ -113,49 +132,94 @@ const formData = reactive<JoinFormData>({
   noContribution: false,
 });
 
-async function submitStep1() {
-  try {
-    const clientData: SignupData = {
-      email: formData.email,
-      origin: origin.value,
-      ...(formData.noContribution
-        ? {}
-        : formData.period === 'one-time'
-          ? {
-              oneTimePayment: {
-                amount: formData.amount,
-                paymentMethod: formData.paymentMethod,
-                payFee: formData.payFee,
-                completeUrl: client.signup.completeUrl,
-              },
-            }
-          : {
-              contribution: {
-                amount: formData.amount,
-                period: formData.period,
-                paymentMethod: formData.paymentMethod,
-                payFee:
-                  formData.period === ContributionPeriod.Monthly &&
-                  formData.payFee,
-                prorate: false,
-                completeUrl: client.signup.completeUrl,
-              },
-            }),
-    };
+function goToConfirmEmailPage() {
+  if (isEmbed) {
+    (window.top || window).location.href = '/join/confirm-email';
+  } else {
+    router.push({ path: '/join/confirm-email' });
+  }
+}
 
-    const data = await client.signup.start(clientData);
+/** The signup with its contribution or one-time payment paid as `payment` says */
+function getSignupV2Data(payment: PaymentFlowParamsV2): SignupV2Data {
+  return {
+    email: formData.email,
+    origin: origin.value,
+    ...(formData.period === 'one-time'
+      ? {
+          oneTimePayment: {
+            amount: formData.amount,
+            payFee: formData.payFee,
+            payment,
+          },
+        }
+      : {
+          contribution: {
+            amount: formData.amount,
+            period: formData.period,
+            payFee:
+              formData.period === ContributionPeriod.Monthly && formData.payFee,
+            payment,
+          },
+        }),
+  };
+}
+
+/** The signup as the payment flow without a payment object takes it */
+function getSignupData(): SignupData {
+  return {
+    email: formData.email,
+    origin: origin.value,
+    ...(formData.noContribution
+      ? {}
+      : formData.period === 'one-time'
+        ? {
+            oneTimePayment: {
+              amount: formData.amount,
+              paymentMethod: formData.paymentMethod,
+              payFee: formData.payFee,
+              completeUrl: client.signup.completeUrl,
+            },
+          }
+        : {
+            contribution: {
+              amount: formData.amount,
+              period: formData.period,
+              paymentMethod: formData.paymentMethod,
+              payFee:
+                formData.period === ContributionPeriod.Monthly &&
+                formData.payFee,
+              prorate: false,
+              completeUrl: client.signup.completeUrl,
+            },
+          }),
+  };
+}
+
+async function submitStep1() {
+  if (!formData.noContribution && isStripeTokenMethod(formData.paymentMethod)) {
     trackContinue();
-    const topWindow = window.top || window;
+    showTokenForm.value = true;
+    return;
+  }
+
+  try {
+    const data = await client.signup.start(
+      !formData.noContribution &&
+        formData.paymentMethod === PaymentMethod.GoCardlessDirectDebit
+        ? getSignupV2Data({
+            method: formData.paymentMethod,
+            returnUrl: client.signup.completeUrl,
+          })
+        : getSignupData()
+    );
+    trackContinue();
     if (data?.redirectUrl) {
-      topWindow.location.href = data.redirectUrl;
+      (window.top || window).location.href = data.redirectUrl;
     } else if (data?.clientSecret) {
       stripeClientSecret.value = data.clientSecret;
     } else {
-      if (isEmbed) {
-        topWindow.location.href = '/join/confirm-email';
-      } else {
-        router.push({ path: '/join/confirm-email' });
-      }
+      goToConfirmEmailPage();
     }
   } catch (err) {
     if (err instanceof TooManyRequestsError) {
@@ -166,8 +230,50 @@ async function submitStep1() {
   }
 }
 
+/**
+ * Start the signup with the confirmation token of the member's payment
+ * details. A failed payment is left to the payment form to show
+ */
+async function startTokenSignup({
+  firstName,
+  lastName,
+  ...payment
+}: StripePaymentV2) {
+  try {
+    await client.signup.start({
+      ...getSignupV2Data(payment),
+      ...(firstName && { firstname: firstName }),
+      ...(lastName && { lastname: lastName }),
+    });
+  } catch (err) {
+    if (err instanceof TooManyRequestsError) {
+      notifyRateLimited(err);
+      return;
+    }
+    if (!(err instanceof PaymentRequiresActionError)) {
+      throw err;
+    }
+    // A one-time payment is taken at once and its bank asks for the member
+    try {
+      await handlePaymentNextAction(
+        err.clientSecret,
+        paymentContent.value.stripePublicKey
+      );
+    } catch (actionError) {
+      addNotification({
+        variant: 'error',
+        title: extractErrorText(actionError, {
+          unknown: t('form.errorMessages.api.payment-failed'),
+        }),
+      });
+      return;
+    }
+  }
+  goToConfirmEmailPage();
+}
+
 onBeforeMount(async () => {
-  stripeClientSecret.value = '';
+  goBack();
 
   joinContent.value = await client.content.get('join');
 
