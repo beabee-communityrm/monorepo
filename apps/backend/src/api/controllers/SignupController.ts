@@ -1,6 +1,7 @@
 import { BadRequestError, NotFoundError } from '@beabee/core/errors';
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
 import SignupService from '@beabee/core/services/SignupService';
+import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
 import { plainToInstance } from 'class-transformer';
@@ -48,7 +49,8 @@ export class SignupController {
     }
 
     const signupForm = {
-      email: data.email,
+      // Contacts are stored and found by their normalized address
+      email: normalizeEmailAddress(data.email),
       loginUrl: data.loginUrl ?? null,
       postConfirmUrl: data.postConfirmUrl ?? null,
       origin: data.origin || null,
