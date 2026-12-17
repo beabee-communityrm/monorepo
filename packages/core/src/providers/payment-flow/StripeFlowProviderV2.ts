@@ -1,4 +1,8 @@
-import { PaymentFlowParamsV2, PaymentMethod } from '@beabee/beabee-common';
+import {
+  PaymentFlowParamsV2,
+  PaymentMethod,
+  paymentMethodToStripeType,
+} from '@beabee/beabee-common';
 
 import { add } from 'date-fns/add';
 import { subHours } from 'date-fns/subHours';
@@ -18,7 +22,6 @@ import {
   createSubscriptionWithToken,
   deleteSubscription,
   detachPaymentMethod,
-  paymentMethodToStripeType,
   setupPaymentMethodWithToken,
   stripe,
   voidUnauthenticatedOneTimePayment,

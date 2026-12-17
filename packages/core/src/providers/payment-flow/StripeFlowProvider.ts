@@ -1,8 +1,12 @@
-import { PaymentFlowParamsStripe, PaymentMethod } from '@beabee/beabee-common';
+import {
+  PaymentFlowParamsStripe,
+  PaymentMethod,
+  paymentMethodToStripeType,
+} from '@beabee/beabee-common';
 
 import { BadRequestError } from '#errors/BadRequestError';
 import { PaymentFailedError } from '#errors/PaymentFailedError';
-import { Stripe, paymentMethodToStripeType, stripe } from '#lib/stripe';
+import { Stripe, stripe } from '#lib/stripe';
 import { log as mainLogger } from '#logging';
 import { PaymentFlow } from '#models/index';
 import {
