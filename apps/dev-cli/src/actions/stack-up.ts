@@ -73,16 +73,12 @@ export async function stackUp({
     await applyScenario(stack, scenario);
   }
 
-  const personas = await getScenarioPersonas(stack, scenario);
-  const seeded = {
-    logins: [
-      { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
-      ...personas,
-    ],
-    personaIds: personas.map(({ id }) => id),
-  };
+  const logins = [
+    { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
+    ...(await getScenarioPersonas(stack, scenario)),
+  ];
   for (const name of integrations) {
-    await INTEGRATIONS[name].seeded?.(ctx, seeded);
+    await INTEGRATIONS[name].seeded?.(ctx, logins);
   }
 
   console.log(`

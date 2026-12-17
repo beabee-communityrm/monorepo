@@ -106,30 +106,6 @@ export const syncCommand: CommandModule = {
               },
             })
             .command({
-              command: 'push',
-              describe:
-                "Push the given contacts' newsletter state to the newsletter service, one at a time",
-              builder: (yargs) =>
-                yargs
-                  .option('contactIds', {
-                    type: 'array',
-                    string: true,
-                    demandOption: true,
-                    description: 'The contact IDs to push',
-                  })
-                  .option('danger', {
-                    type: 'boolean',
-                    description:
-                      'Make the changes; without this flag the command only reports what it would do',
-                    default: false,
-                  }),
-              handler: async (argv) => {
-                const { pushNewsletterContacts } =
-                  await import('../actions/sync/newsletters/push.js');
-                return pushNewsletterContacts(argv);
-              },
-            })
-            .command({
               command: 'refresh-cached-groups',
               describe:
                 'Refresh the newsletter groups cached in the database from the newsletter service',

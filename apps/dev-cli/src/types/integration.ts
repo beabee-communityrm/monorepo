@@ -12,20 +12,12 @@ export interface Integration {
   /** Sets the stack up for it, before the scenario is written */
   setup?(ctx: IntegrationContext): Promise<void>;
   /** Brings the seeded data into it, after the scenario is written */
-  seeded?(ctx: IntegrationContext, seeded: SeededData): Promise<void>;
+  seeded?(ctx: IntegrationContext, logins: StackLogin[]): Promise<void>;
   /** What the stack created in its account, which other stacks may share */
   findObjects?(
     stack: StackLocation,
     env: NodeJS.Dict<string>
   ): Promise<ProviderObject[]>;
-}
-
-/** What the scenario seeded, for the integrations to bring in */
-export interface SeededData {
-  /** The superadmin's and the personas' logins */
-  logins: StackLogin[];
-  /** The personas, which the providers get; not every seeded contact */
-  personaIds: string[];
 }
 
 /** What an integration's steps in `stack up` work with */

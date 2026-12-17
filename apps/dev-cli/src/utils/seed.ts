@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import type { StackLocation, StackPersona } from '../types/index.ts';
+import type { StackLocation, StackLogin } from '../types/index.ts';
 import { readStackEnv } from './env.ts';
 import { parseIntegrations } from './integrations.ts';
 import { compose } from './run.ts';
@@ -109,7 +109,7 @@ export async function applyScenario(
 export async function getScenarioPersonas(
   stack: StackLocation,
   name: string
-): Promise<StackPersona[]> {
+): Promise<StackLogin[]> {
   const { scenarios } = await import('@beabee/test-utils/seed');
   return scenarios[name]?.personas(stack.name) ?? [];
 }

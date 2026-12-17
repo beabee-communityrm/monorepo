@@ -1,9 +1,4 @@
-import type {
-  Integration,
-  IntegrationContext,
-  SeededData,
-  Stack,
-} from '../types/index.ts';
+import type { Integration, IntegrationContext, Stack } from '../types/index.ts';
 import { setKeycloakPasswords } from './keycloak.ts';
 import { findMailchimpMembers } from './mailchimp.ts';
 import { compose } from './run.ts';
@@ -11,22 +6,18 @@ import { findSalesforceRecords } from './salesforce.ts';
 import { findStripeClocks } from './stripe.ts';
 import { findZitadelUsers, setZitadelPasswords } from './zitadel.ts';
 
-/** The personas reach the newsletter provider as a signup's contact would */
-const pushNewsletter = async (
-  { backendCli }: IntegrationContext,
-  { personaIds }: SeededData
-): Promise<void> => {
-  if (personaIds.length) {
-    await backendCli(
-      'sync',
-      'newsletter-service',
-      'push',
-      '--danger',
-      '--contactIds',
-      ...personaIds
-    );
-  }
-};
+/** The subscribed and pending contacts, which the newsletter provider lacks */
+const uploadNewsletterContacts = ({
+  backendCli,
+}: IntegrationContext): Promise<void> =>
+  backendCli(
+    'sync',
+    'newsletter-service',
+    'reconcile',
+    '--fix',
+    'new-contacts',
+    '--danger'
+  );
 
 export const INTEGRATIONS: Record<string, Integration> = {
   maptiler: {},
@@ -56,29 +47,19 @@ export const INTEGRATIONS: Record<string, Integration> = {
   // Mailchimp don't reach the stack
   mailchimp: {
     set: { BEABEE_NEWSLETTER_PROVIDER: 'mailchimp' },
-    seeded: pushNewsletter,
+    seeded: uploadNewsletterContacts,
     findObjects: findMailchimpMembers,
   },
   'salesforce-sync': {
     set: { BEABEE_CONTACTSYNC_PROVIDER: 'salesforce' },
-    seeded: async ({ backendCli }, { personaIds }) => {
-      if (personaIds.length) {
-        await backendCli(
-          'sync',
-          'contact-sync-service',
-          'push',
-          '--danger',
-          '--contactIds',
-          ...personaIds
-        );
-      }
-    },
+    seeded: ({ backendCli }) =>
+      backendCli('sync', 'contact-sync-service', 'push', '--danger'),
     findObjects: (stack, env) =>
       findSalesforceRecords(stack, env, 'CONTACTSYNC'),
   },
   'salesforce-newsletter': {
     set: { BEABEE_NEWSLETTER_PROVIDER: 'salesforce' },
-    seeded: pushNewsletter,
+    seeded: uploadNewsletterContacts,
     findObjects: (stack, env) =>
       findSalesforceRecords(stack, env, 'NEWSLETTER'),
   },
@@ -103,7 +84,7 @@ export const INTEGRATIONS: Record<string, Integration> = {
       };
     },
     // Seeded contacts have no Keycloak user yet; Keycloak starts slowest
-    seeded: async ({ stack, backendCli }, { logins }) => {
+    seeded: async ({ stack, backendCli }, logins) => {
       await compose(stack, 'up', '--detach', '--wait', 'auth');
       await backendCli('user', 'provision');
       await setKeycloakPasswords(stack, logins);
@@ -116,7 +97,7 @@ export const INTEGRATIONS: Record<string, Integration> = {
     // the stack's mail server
     setup: ({ backendCli }) =>
       backendCli('setup', 'integrations', 'idp', '--skip-email'),
-    seeded: async ({ env, backendCli }, { logins }) => {
+    seeded: async ({ env, backendCli }, logins) => {
       await backendCli('user', 'provision');
       await setZitadelPasswords(env, logins);
     },
