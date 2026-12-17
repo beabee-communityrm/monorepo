@@ -276,12 +276,16 @@ describe.skipIf(!hasStripeKey)(
         new Date(Date.now() - HOUR * 1000)
       );
 
-      // Stripe's event for the paid invoice carries the flow out
+      // Stripe's event for the paid invoice carries the flow out. The
+      // membership is the last thing it writes
       await waitFor(
         'the contribution to start',
         async () =>
-          (await getContributionRow(contactId)).subscriptionId ===
-          subscriptionId
+          (await getContribution(contactId)).membershipStatus ===
+          MembershipStatus.Active
+      );
+      expect((await getContributionRow(contactId)).subscriptionId).toBe(
+        subscriptionId
       );
       expect(await getContribution(contactId)).toMatchObject({
         type: ContributionType.Automatic,
