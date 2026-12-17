@@ -50,7 +50,9 @@ export class SalesforceBulkProvider implements NewsletterBulkProvider {
     this.api = createInstance(settings);
   }
 
-  async updateContactTags(): Promise<void> {}
+  async updateContactTags(): Promise<number> {
+    return 0;
+  }
 
   /**
    * Read the newsletter state of the profiles that have one: an opt-in date or
@@ -91,8 +93,8 @@ export class SalesforceBulkProvider implements NewsletterBulkProvider {
     return contacts;
   }
 
-  async upsertContacts(contacts: NewsletterBulkUpdate[]): Promise<void> {
-    logFailures(
+  async upsertContacts(contacts: NewsletterBulkUpdate[]): Promise<number> {
+    return logFailures(
       'Upsert',
       await upsertProfiles(
         this.api,
@@ -111,9 +113,9 @@ export class SalesforceBulkProvider implements NewsletterBulkProvider {
    */
   async archiveContacts(
     contacts: Pick<NewsletterBulkUpdate, 'contactId' | 'email'>[]
-  ): Promise<void> {
-    if (!this.ownsProfile) return;
-    logFailures(
+  ): Promise<number> {
+    if (!this.ownsProfile) return 0;
+    return logFailures(
       'Delete',
       await deleteProfiles(
         this.api,
@@ -123,10 +125,12 @@ export class SalesforceBulkProvider implements NewsletterBulkProvider {
   }
 }
 
-function logFailures(action: string, failures: ContactSyncFailure[]): void {
+/** Log the failures and return how many there are */
+function logFailures(action: string, failures: ContactSyncFailure[]): number {
   for (const { contactId, error } of failures) {
     log.error(`${action} failed for contact ${contactId}: ${error}`);
   }
+  return failures.length;
 }
 
 /** SOQL datetime literals take no fractional seconds */

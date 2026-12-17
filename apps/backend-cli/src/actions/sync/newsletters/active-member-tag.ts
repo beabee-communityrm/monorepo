@@ -56,13 +56,18 @@ export const syncActiveMemberTag = async (
       log.info(`  • ${contact.email}`);
     }
 
-    if (args.danger) {
-      await newsletterBulkService.removeTagFromContacts(
-        inactiveContacts,
-        activeMemberTag
-      );
-    }
+    const failed = args.danger
+      ? await newsletterBulkService.removeTagFromContacts(
+          inactiveContacts,
+          activeMemberTag
+        )
+      : 0;
 
-    log.info('✅ Done removing active member tag.');
+    if (failed > 0) {
+      log.error(`❌ Removing active member tag failed for ${failed} contacts`);
+      process.exitCode = 1;
+    } else {
+      log.info('✅ Done removing active member tag.');
+    }
   });
 };

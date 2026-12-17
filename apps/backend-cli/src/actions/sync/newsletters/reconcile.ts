@@ -52,8 +52,8 @@ interface MismatchTest {
   /** Returns a string representation of the mismatch */
   print: (contact: Contact, nlContact: NewsletterContact) => string;
 
-  /** Reconciles the mismatched data */
-  reconcile: (mismatches: Mismatch[]) => Promise<void>;
+  /** Reconciles the mismatched data, returns how many contacts failed */
+  reconcile: (mismatches: Mismatch[]) => Promise<number>;
 }
 
 /**
@@ -78,6 +78,7 @@ const mismatchTests: Record<SyncNewsletterMismatchTestId, MismatchTest> = {
           updates: { status: nlContact.status },
         }))
       );
+      return 0;
     },
   },
   /**
@@ -98,6 +99,7 @@ const mismatchTests: Record<SyncNewsletterMismatchTestId, MismatchTest> = {
           updates: { groups: nlContact.groups },
         }))
       );
+      return 0;
     },
   },
   /**
@@ -117,7 +119,7 @@ const mismatchTests: Record<SyncNewsletterMismatchTestId, MismatchTest> = {
       const activeMemberTag = optionsService.getText(
         'newsletter-active-member-tag'
       );
-      await newsletterBulkService.updateContactTags(
+      return await newsletterBulkService.updateContactTags(
         mismatches.map(([c]) => ({
           email: c.email,
           tags: [{ name: activeMemberTag, active: !!c.membership?.isActive }],
@@ -141,7 +143,7 @@ const mismatchTests: Record<SyncNewsletterMismatchTestId, MismatchTest> = {
       const activeUserTag = optionsService.getText(
         'newsletter-active-user-tag'
       );
-      await newsletterBulkService.updateContactTags(
+      return await newsletterBulkService.updateContactTags(
         mismatches.map(([c]) => ({
           email: c.email,
           tags: [{ name: activeUserTag, active: !!c.password.hash }],
@@ -329,14 +331,13 @@ async function importNlContacts(
  *
  * @param contacts The contacts to upload
  * @param danger Make the changes; otherwise only report what would be done
+ * @returns The number of contacts that failed
  */
 async function uploadNew(contacts: Contact[], danger: boolean) {
   log.info(
     `📤 Uploading ${contacts.length} new contacts to newsletter service...`
   );
-  if (danger) {
-    await newsletterBulkService.upsertContacts(contacts);
-  }
+  return danger ? await newsletterBulkService.upsertContacts(contacts) : 0;
 }
 
 /**
@@ -345,12 +346,14 @@ async function uploadNew(contacts: Contact[], danger: boolean) {
  * @param mismatches The list of mismatches
  * @param testIds The list of test IDs to fix
  * @param danger Make the changes; otherwise only report what would be done
+ * @returns The number of contacts that failed
  */
 async function runMismatchFixes(
   mismatches: Mismatch[],
   testIds: SyncNewsletterMismatchTestId[],
   danger: boolean
 ) {
+  let failed = 0;
   for (const testId of testIds) {
     const mismatchesForTest = mismatches.filter(([, , m]) =>
       m.includes(testId)
@@ -359,9 +362,10 @@ async function runMismatchFixes(
       `️🛠️ Fixing ${mismatchesForTest.length} mismatched contacts for test "${testId}"...`
     );
     if (mismatchesForTest.length > 0 && danger) {
-      await mismatchTests[testId].reconcile(mismatchesForTest);
+      failed += await mismatchTests[testId].reconcile(mismatchesForTest);
     }
   }
+  return failed;
 }
 
 /**
@@ -411,15 +415,20 @@ export async function reconcile(
     if (argv.fix.includes('missing-contacts')) {
       await importNlContacts(data.nlContactsToImport, argv.danger);
     }
-    await runMismatchFixes(
+    let failed = await runMismatchFixes(
       data.mismatchesToFix,
       argv.fix.filter(isMismatchTestId),
       argv.danger
     );
     if (argv.fix.includes('new-contacts')) {
-      await uploadNew(data.contactsToUpload, argv.danger);
+      failed += await uploadNew(data.contactsToUpload, argv.danger);
     }
 
-    log.info('✅ Newsletter reconciliation completed successfully!');
+    if (failed > 0) {
+      log.error(`❌ Newsletter reconciliation failed for ${failed} contacts`);
+      process.exitCode = 1;
+    } else {
+      log.info('✅ Newsletter reconciliation completed successfully!');
+    }
   });
 }

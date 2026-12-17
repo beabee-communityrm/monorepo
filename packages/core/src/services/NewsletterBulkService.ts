@@ -53,20 +53,22 @@ class NewsletterBulkService {
    * separately.
    *
    * @param contacts The contacts to upsert
+   * @returns The number of contacts that failed
    */
-  async upsertContacts(contacts: Contact[]): Promise<void> {
+  async upsertContacts(contacts: Contact[]): Promise<number> {
     log.info(`Upsert ${contacts.length} contacts`);
-    await this.provider.upsertContacts(getValidNlUpdates(contacts));
+    return await this.provider.upsertContacts(getValidNlUpdates(contacts));
   }
 
   /**
    * Archive a list of contacts in the newsletter provider
    *
    * @param contacts The contacts to archive
+   * @returns The number of contacts that failed
    */
-  async archiveContacts(contacts: Contact[]): Promise<void> {
+  async archiveContacts(contacts: Contact[]): Promise<number> {
     log.info(`Archive ${contacts.length} contacts`);
-    await this.provider.archiveContacts(getValidNlUpdates(contacts));
+    return await this.provider.archiveContacts(getValidNlUpdates(contacts));
   }
 
   /**
@@ -83,9 +85,9 @@ class NewsletterBulkService {
 
   async updateContactTags(
     updates: { email: string; tags: { name: string; active: boolean }[] }[]
-  ): Promise<void> {
+  ): Promise<number> {
     log.info(`Update tags for ${updates.length} contacts`);
-    await this.provider.updateContactTags(updates);
+    return await this.provider.updateContactTags(updates);
   }
 
   /**
@@ -93,10 +95,11 @@ class NewsletterBulkService {
    *
    * @param contacts List of contacts
    * @param tag The tag to add
+   * @returns The number of contacts that failed
    */
-  async addTagToContacts(contacts: Contact[], tag: string): Promise<void> {
+  async addTagToContacts(contacts: Contact[], tag: string): Promise<number> {
     log.info(`Add tag ${tag} to ${contacts.length} contacts`);
-    await this.updateContactTags(
+    return await this.updateContactTags(
       getValidNlUpdates(contacts).map((m) => ({
         email: m.email,
         tags: [{ name: tag, active: true }],
@@ -110,10 +113,14 @@ class NewsletterBulkService {
    *
    * @param contacts  List of contacts
    * @param tag The tag to remove
+   * @returns The number of contacts that failed
    */
-  async removeTagFromContacts(contacts: Contact[], tag: string): Promise<void> {
+  async removeTagFromContacts(
+    contacts: Contact[],
+    tag: string
+  ): Promise<number> {
     log.info(`Remove tag ${tag} from ${contacts.length} contacts`);
-    await this.updateContactTags(
+    return await this.updateContactTags(
       getValidNlUpdates(contacts).map((m) => ({
         email: m.email,
         tags: [{ name: tag, active: false }],
