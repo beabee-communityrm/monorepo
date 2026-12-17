@@ -1,4 +1,5 @@
 import {
+  type CompletePaymentFlowV2Data,
   type CompleteSignupData,
   type ConfirmSignupResult,
   ContributionPeriod,
@@ -37,11 +38,10 @@ export class SignupClient extends BaseClient {
    * Initiates the signup process for a new user
    * @param data - The signup data including email and contribution details.
    * A contribution or one-time payment with a `payment` object names how it
-   * is paid, and the signup then has nothing to complete
+   * is paid. Only a provider that sends the member away then leaves the
+   * signup to complete
    * @returns Payment flow parameters for completing signup
    */
-  async start(data: SignupData): Promise<PaymentFlowResult | undefined>;
-  async start(data: SignupV2Data): Promise<undefined>;
   async start(
     data: SignupData | SignupV2Data
   ): Promise<PaymentFlowResult | undefined> {
@@ -53,15 +53,23 @@ export class SignupClient extends BaseClient {
 
   /**
    * Completes the signup process with user details
-   * @param data - The completion data including name and payment details
+   * @param data - The completion data including name and payment details,
+   * or the `payment` object of a signup that was started with one
    */
-  async complete(data: CompleteSignupData): Promise<void> {
-    await this.fetch.post('/complete', {
-      paymentFlowId: data.paymentFlowId,
-      firstname: data.firstname,
-      lastname: data.lastname,
-      vatNumber: data.vatNumber,
-    });
+  async complete(
+    data: CompleteSignupData | CompletePaymentFlowV2Data
+  ): Promise<void> {
+    await this.fetch.post(
+      '/complete',
+      'payment' in data
+        ? data
+        : {
+            paymentFlowId: data.paymentFlowId,
+            firstname: data.firstname,
+            lastname: data.lastname,
+            vatNumber: data.vatNumber,
+          }
+    );
   }
 
   /**

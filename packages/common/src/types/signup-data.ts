@@ -20,10 +20,7 @@ export interface SignupData {
   postConfirmUrl?: string;
 }
 
-/**
- * A signup whose contribution or one-time payment names how it is paid. A
- * signup takes a payment the member has set up in the browser
- */
+/** A signup whose contribution or one-time payment names how it is paid */
 export interface SignupV2Data extends Omit<
   SignupData,
   'contribution' | 'oneTimePayment'

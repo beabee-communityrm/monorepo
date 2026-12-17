@@ -352,20 +352,6 @@ describe.skipIf(!hasStripeKey)(
         startContributionSignup(email, await createPaymentToken('pm_card_visa'))
       ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
 
-      // A signup can't wait for a payment that sends the member away
-      await expect(
-        guest.signup.start({
-          email,
-          contribution: {
-            ...contribution,
-            payment: {
-              method: PaymentMethod.GoCardlessDirectDebit,
-              returnUrl: guest.signup.completeUrl,
-            },
-          },
-        })
-      ).rejects.toMatchObject({ httpCode: 400 });
-
       // The existing payment flow's fields don't go with a payment object.
       // The client has no call for this request, so it is sent raw
       const token = await createConfirmationToken('pm_card_visa');
