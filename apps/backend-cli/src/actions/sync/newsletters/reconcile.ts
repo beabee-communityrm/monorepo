@@ -1,4 +1,5 @@
 import { NewsletterStatus } from '@beabee/beabee-common';
+import { config } from '@beabee/core/config';
 import { log as mainLogger } from '@beabee/core/logging';
 import { Contact } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
@@ -367,6 +368,18 @@ export async function reconcile(
   if (!newsletterBulkService.isEnabled) {
     log.info('No bulk newsletter provider is configured, nothing to sync');
     return;
+  }
+  // beabee is the source of the profile's newsletter state, so only uploading
+  // what's missing applies; without it the command stops before any API call
+  if (config.newsletter.provider === 'salesforce') {
+    const skipped = [...argv.fix, ...(argv.importNew ? ['importNew'] : [])];
+    if (skipped.length) {
+      log.info(
+        `Salesforce only takes --uploadNew, skipping: ${skipped.join(', ')}`
+      );
+    }
+    if (!argv.uploadNew) return;
+    argv = { ...argv, fix: [], importNew: false };
   }
 
   await runApp(async () => {

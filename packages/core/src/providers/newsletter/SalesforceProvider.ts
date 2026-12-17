@@ -1,21 +1,20 @@
 import {
   ApiHealthStatus,
   BaseNewsletterGroupData,
-  NewsletterStatus,
   SalesforceNewsletterIntegrationData,
 } from '@beabee/beabee-common';
 
 import axios from 'axios';
 
 import { SalesforceNewsletterConfig, config } from '#config/config';
+import { CantUpdateNewsletterContactError } from '#errors/index';
 import {
-  CantUpdateNewsletterContactError,
-  CantUpdateNewsletterGroupsError,
-} from '#errors/index';
-import {
+  NEWSLETTER_GROUPS,
   PROFILE_OBJECT,
+  applyGroupChange,
   createInstance,
-  identityFields,
+  nlContactToProfileFields,
+  profileToNlContact,
   profileUrl,
 } from '#lib/salesforce';
 import { log as mainLogger } from '#logging';
@@ -24,16 +23,11 @@ import OptionsService from '#services/OptionsService';
 import {
   NewsletterContact,
   NewsletterProvider,
+  SFNewsletterProfile,
   UpdateNewsletterContact,
 } from '#type/index';
 
 const log = mainLogger.child({ app: 'salesforce-newsletter-provider' });
-
-/** The newsletter groups, each backed by a checkbox on the profile */
-const GROUPS = [
-  { id: 'spotlight', label: 'Spotlight', field: 'Spotlight_bee__c' },
-  { id: 'updates', label: 'Updates', field: 'Receive_Updates__c' },
-];
 
 /**
  * Writes newsletter state to the contact's beabee_Profile__c record, addressed
@@ -57,21 +51,8 @@ export class SalesforceProvider implements NewsletterProvider {
 
   async getContact(key: string): Promise<NewsletterContact | undefined> {
     try {
-      const resp = await this.api.get(profileUrl(key));
-      return {
-        email: resp.data.EMail_bee__c,
-        firstname: resp.data.FirstName_bee__c ?? '',
-        lastname: resp.data.LastName_bee__c ?? '',
-        status: resp.data.DOIDate_bee__c
-          ? NewsletterStatus.Subscribed
-          : NewsletterStatus.None,
-        groups: GROUPS.filter((g) => resp.data[g.field]).map((g) => g.id),
-        joined: new Date(resp.data.CreatedDate),
-        tags: [],
-        fields: {},
-        isActiveMember: false,
-        isActiveUser: false,
-      };
+      const resp = await this.api.get<SFNewsletterProfile>(profileUrl(key));
+      return profileToNlContact(resp.data);
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 404) {
         return undefined;
@@ -86,26 +67,16 @@ export class SalesforceProvider implements NewsletterProvider {
     oldKey = key
   ): Promise<NewsletterContact> {
     const groups = applyGroupChange(contact);
-    const newlySubscribed =
-      contact.status === NewsletterStatus.Subscribed &&
-      contact.previous?.status !== NewsletterStatus.Subscribed;
     log.info('Upsert contact ' + key, {
       status: contact.status,
       previousStatus: contact.previous?.status,
       groups,
     });
     try {
-      await this.api.patch(profileUrl(key), {
-        ...identityFields(contact),
-        ...Object.fromEntries(
-          GROUPS.map((g) => [g.field, groups.includes(g.id)])
-        ),
-        ...(newlySubscribed && {
-          DOIDate_bee__c: new Date().toISOString().slice(0, 10),
-        }),
-        // The flow linking profiles to contacts only runs on this status
-        Sync_Status__c: 'Updated',
-      });
+      await this.api.patch(
+        profileUrl(key),
+        nlContactToProfileFields(contact, groups)
+      );
     } catch (err) {
       if (!axios.isAxiosError(err)) throw err;
       throw new CantUpdateNewsletterContactError(
@@ -154,7 +125,7 @@ export class SalesforceProvider implements NewsletterProvider {
   }
 
   async getGroups(): Promise<BaseNewsletterGroupData[]> {
-    return GROUPS.map(({ id, label }) => ({ id, label }));
+    return NEWSLETTER_GROUPS.map(({ id, label }) => ({ id, label }));
   }
 
   private async getHealthStatus(): Promise<ApiHealthStatus> {
@@ -166,28 +137,5 @@ export class SalesforceProvider implements NewsletterProvider {
       log.error('Salesforce health check failed', err);
       return ApiHealthStatus.UNHEALTHY;
     }
-  }
-}
-
-/** The contact's groups after the update is applied to their previous groups */
-function applyGroupChange(contact: UpdateNewsletterContact): string[] {
-  const current = contact.previous?.groups ?? [];
-  const groups = contact.groups;
-  if (!groups) return current;
-
-  const unknown = groups.filter((id) => !GROUPS.some((g) => g.id === id));
-  if (unknown.length > 0) {
-    throw new CantUpdateNewsletterGroupsError(
-      `Unknown newsletter groups: ${unknown.join(', ')}`
-    );
-  }
-
-  switch (contact.newsletterGroupChange) {
-    case 'add':
-      return [...new Set([...current, ...groups])];
-    case 'remove':
-      return current.filter((id) => !groups.includes(id));
-    default:
-      return groups;
   }
 }

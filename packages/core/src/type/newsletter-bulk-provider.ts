@@ -1,6 +1,6 @@
+import { NewsletterBulkUpdate } from './newsletter-bulk-update.js';
 import { NewsletterContact } from './newsletter-contact.js';
 import { NewsletterFetchContactsOpts } from './newsletter-fetch-contact-opts.js';
-import { UpdateNewsletterContact } from './update-newsletter-contact.js';
 
 export interface NewsletterBulkProvider {
   updateContactTags(
@@ -9,6 +9,8 @@ export interface NewsletterBulkProvider {
   fetchContacts(
     opts?: NewsletterFetchContactsOpts
   ): Promise<NewsletterContact[]>;
-  upsertContacts(contacts: UpdateNewsletterContact[]): Promise<void>;
-  archiveContacts(emails: string[]): Promise<void>;
+  upsertContacts(contacts: NewsletterBulkUpdate[]): Promise<void>;
+  archiveContacts(
+    contacts: Pick<NewsletterBulkUpdate, 'contactId' | 'email'>[]
+  ): Promise<void>;
 }
