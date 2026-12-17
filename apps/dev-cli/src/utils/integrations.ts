@@ -1,10 +1,8 @@
 import type { Integration, IntegrationContext, Stack } from '../types/index.ts';
 import { setKeycloakPasswords } from './keycloak.ts';
-import { findMailchimpMembers } from './mailchimp.ts';
 import { compose } from './run.ts';
-import { findSalesforceRecords } from './salesforce.ts';
 import { findStripeClocks } from './stripe.ts';
-import { findZitadelUsers, setZitadelPasswords } from './zitadel.ts';
+import { setZitadelPasswords } from './zitadel.ts';
 
 /** The subscribed and pending contacts, which the newsletter provider lacks */
 const uploadNewsletterContacts = ({
@@ -48,20 +46,18 @@ export const INTEGRATIONS: Record<string, Integration> = {
   mailchimp: {
     set: { BEABEE_NEWSLETTER_PROVIDER: 'mailchimp' },
     seeded: uploadNewsletterContacts,
-    findObjects: findMailchimpMembers,
+    removeContactsFrom: 'newsletter-service',
   },
   'salesforce-sync': {
     set: { BEABEE_CONTACTSYNC_PROVIDER: 'salesforce' },
     seeded: ({ backendCli }) =>
       backendCli('sync', 'contact-sync-service', 'push', '--danger'),
-    findObjects: (stack, env) =>
-      findSalesforceRecords(stack, env, 'CONTACTSYNC'),
+    removeContactsFrom: 'contact-sync-service',
   },
   'salesforce-newsletter': {
     set: { BEABEE_NEWSLETTER_PROVIDER: 'salesforce' },
     seeded: uploadNewsletterContacts,
-    findObjects: (stack, env) =>
-      findSalesforceRecords(stack, env, 'NEWSLETTER'),
+    removeContactsFrom: 'newsletter-service',
   },
   // The bundled Keycloak with the dev clients from
   // packages/docker/keycloak/realm.json. Its own host per stack, as browsers
@@ -101,7 +97,7 @@ export const INTEGRATIONS: Record<string, Integration> = {
       await backendCli('user', 'provision');
       await setZitadelPasswords(env, logins);
     },
-    findObjects: findZitadelUsers,
+    removeContactsFrom: 'idp',
   },
   sendgrid: {
     // Test mode validates every email without delivering it

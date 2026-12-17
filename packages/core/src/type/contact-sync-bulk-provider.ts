@@ -13,4 +13,11 @@ export interface ContactSyncBulkProvider {
    * @returns The contacts the external system refused
    */
   upsertContacts(contacts: Contact[]): Promise<ContactSyncFailure[]>;
+
+  /**
+   * Delete the external records of many contacts; one never synced is skipped
+   * @param contactIds The beabee contact IDs
+   * @returns The contacts whose records the external system refused to delete
+   */
+  deleteContacts(contactIds: string[]): Promise<ContactSyncFailure[]>;
 }

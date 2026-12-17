@@ -7,4 +7,8 @@ export class NoneBulkProvider implements ContactSyncBulkProvider {
   async upsertContacts(): Promise<ContactSyncFailure[]> {
     return [];
   }
+
+  async deleteContacts(): Promise<ContactSyncFailure[]> {
+    return [];
+  }
 }

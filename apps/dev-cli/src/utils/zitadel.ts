@@ -1,12 +1,4 @@
-import type {
-  ProviderObject,
-  StackLocation,
-  StackLogin,
-  ZitadelUserList,
-  ZitadelUserSearch,
-} from '../types/index.ts';
-import { expectRemoved } from './provider.ts';
-import { getEmailPrefix } from './stack.ts';
+import type { StackLogin, ZitadelUserSearch } from '../types/index.ts';
 
 /**
  * Give the users in the stack's Zitadel instance the passwords of their
@@ -47,45 +39,4 @@ export async function setZitadelPasswords(
       }
     }
   }
-}
-
-/** The instance's users with the stack's emails */
-export async function findZitadelUsers(
-  stack: StackLocation,
-  env: NodeJS.Dict<string>
-): Promise<ProviderObject[]> {
-  const prefix = getEmailPrefix(stack);
-  const url = env.BEABEE_IDP_SETTINGS_URL ?? '';
-  const headers = {
-    authorization: `Bearer ${env.BEABEE_IDP_SETTINGS_PAT ?? ''}`,
-    'content-type': 'application/json',
-  };
-  const response = await fetch(`${url}/v2/users`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      query: { limit: 1000 },
-      queries: [
-        {
-          emailQuery: {
-            emailAddress: prefix,
-            method: 'TEXT_QUERY_METHOD_STARTS_WITH',
-          },
-        },
-      ],
-    }),
-  });
-  if (!response.ok) {
-    throw new Error(`Zitadel listed no users: ${response.status}`);
-  }
-  const list: ZitadelUserList = await response.json();
-  return (list.result ?? []).map(({ userId, human }) => ({
-    provider: 'Zitadel',
-    label: human?.email?.email ?? userId,
-    remove: async () =>
-      expectRemoved(
-        await fetch(`${url}/v2/users/${userId}`, { method: 'DELETE', headers }),
-        userId
-      ),
-  }));
 }

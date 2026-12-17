@@ -14,3 +14,9 @@ export const SYNC_PAYMENT_SERVICE_RECONCILE_TESTS = [
   'mandates',
   'customers',
 ] as const;
+
+export const SYNC_REMOVE_CONTACTS_SERVICES = [
+  'newsletter-service',
+  'contact-sync-service',
+  'idp',
+] as const;

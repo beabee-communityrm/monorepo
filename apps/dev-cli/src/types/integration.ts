@@ -1,6 +1,10 @@
 import type { ProviderObject } from './cleanup.ts';
 import type { Stack, StackLocation, StackLogin } from './stack.ts';
 
+/** A backend service with a provider account that holds contacts */
+export type ContactService =
+  'newsletter-service' | 'contact-sync-service' | 'idp';
+
 /** An integration that `stack up --integrations` enables */
 export interface Integration {
   /** The Compose profile of the services it needs */
@@ -13,6 +17,11 @@ export interface Integration {
   setup?(ctx: IntegrationContext): Promise<void>;
   /** Brings the seeded data into it, after the scenario is written */
   seeded?(ctx: IntegrationContext, logins: StackLogin[]): Promise<void>;
+  /**
+   * The backend service whose provider account holds the stack's contacts,
+   * which `sync remove-contacts` removes them from
+   */
+  removeContactsFrom?: ContactService;
   /** What the stack created in its account, which other stacks may share */
   findObjects?(
     stack: StackLocation,

@@ -2,14 +2,16 @@ import { SalesforceContactSyncConfig } from '#config/config';
 import {
   contactToProfileFields,
   createInstance,
+  deleteProfiles,
   upsertProfiles,
 } from '#lib/salesforce';
 import type { Contact } from '#models/index';
 import type { ContactSyncBulkProvider, ContactSyncFailure } from '#type/index';
 
 /**
- * Upserts beabee_Profile__c records through the sObject Collections resource,
- * which takes up to 200 records per request and counts as one API call.
+ * Upserts and deletes beabee_Profile__c records through the sObject
+ * Collections resource, which takes up to 200 records per request and counts
+ * as one API call.
  */
 export class SalesforceBulkProvider implements ContactSyncBulkProvider {
   private readonly api;
@@ -26,5 +28,9 @@ export class SalesforceBulkProvider implements ContactSyncBulkProvider {
         fields: contactToProfileFields(contact),
       }))
     );
+  }
+
+  async deleteContacts(contactIds: string[]): Promise<ContactSyncFailure[]> {
+    return deleteProfiles(this.api, contactIds);
   }
 }
