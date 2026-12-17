@@ -15,11 +15,15 @@ export interface SyncNewsletterActiveMemberTagArgs {
 export type SyncNewsletterReconcileTestId =
   (typeof SYNC_NEWSLETTER_RECONCILE_TESTS)[number];
 
+/** The tests that compare contacts both sides have */
+export type SyncNewsletterMismatchTestId = Exclude<
+  SyncNewsletterReconcileTestId,
+  'missing-contacts' | 'new-contacts'
+>;
+
 export interface SyncNewsletterReconcileArgs {
   danger: boolean;
   report: boolean;
-  importNew: boolean;
-  uploadNew: boolean;
   fix: SyncNewsletterReconcileTestId[];
   since: Date | undefined;
   until: Date | undefined;

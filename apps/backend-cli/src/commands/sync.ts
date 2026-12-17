@@ -64,21 +64,9 @@ export const syncCommand: CommandModule = {
                     description: 'Generate a report of the differences found',
                     default: false,
                   })
-                  .option('importNew', {
-                    type: 'boolean',
-                    description:
-                      'Import new contacts from the newsletter service',
-                    default: false,
-                  })
-                  .option('uploadNew', {
-                    type: 'boolean',
-                    description:
-                      'Upload new contacts to the newsletter service',
-                    default: false,
-                  })
                   .option('fix', {
                     type: 'array',
-                    description: 'The tests to run and fix',
+                    description: 'The data to check and fix',
                     choices: SYNC_NEWSLETTER_RECONCILE_TESTS,
                     demandOption: true,
                   })

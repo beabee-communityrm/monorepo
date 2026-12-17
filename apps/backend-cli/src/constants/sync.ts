@@ -3,6 +3,8 @@ export const SYNC_NEWSLETTER_RECONCILE_TESTS = [
   'groups',
   'active-member-tag',
   'active-user-tag',
+  'missing-contacts',
+  'new-contacts',
 ] as const;
 
 export const SYNC_PAYMENT_SERVICE_RECONCILE_TESTS = [

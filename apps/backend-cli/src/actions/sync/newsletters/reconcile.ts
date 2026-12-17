@@ -11,6 +11,7 @@ import {
 import { NewsletterContact } from '@beabee/core/type';
 
 import {
+  SyncNewsletterMismatchTestId,
   SyncNewsletterReconcileArgs,
   SyncNewsletterReconcileTestId,
 } from '../../../types/sync.js';
@@ -38,7 +39,7 @@ function groupsList(groups: string[]): string {
 }
 
 /** A contact, newsletter contact and a list of their mismatched tests */
-type Mismatch = [Contact, NewsletterContact, SyncNewsletterReconcileTestId[]];
+type Mismatch = [Contact, NewsletterContact, SyncNewsletterMismatchTestId[]];
 
 /**
  * A test for a specific type of mismatch between local contact data and
@@ -58,7 +59,7 @@ interface MismatchTest {
 /**
  * The list of tests to check for mismatched contact data.
  */
-const mismatchTests: Record<SyncNewsletterReconcileTestId, MismatchTest> = {
+const mismatchTests: Record<SyncNewsletterMismatchTestId, MismatchTest> = {
   /**
    * Fix mismatched newsletter statuses
    *
@@ -150,6 +151,12 @@ const mismatchTests: Record<SyncNewsletterReconcileTestId, MismatchTest> = {
   },
 };
 
+function isMismatchTestId(
+  id: SyncNewsletterReconcileTestId
+): id is SyncNewsletterMismatchTestId {
+  return id in mismatchTests;
+}
+
 /**
  * Fetch the list of contacts from both local database and newsletter service,
  * and categorize them into:
@@ -189,6 +196,7 @@ async function fetchContacts(
 
   const contactsToUpload: Contact[] = [],
     mismatchesToFix: Mismatch[] = [];
+  const testIds = argv.fix.filter(isMismatchTestId);
 
   for (const contact of contacts) {
     const i = nlContacts.findIndex((nc) => nc.email === contact.email);
@@ -198,14 +206,14 @@ async function fetchContacts(
     const nlContact = i !== -1 ? nlContacts.splice(i, 1)[0] : undefined;
 
     if (nlContact) {
-      const matchedTestIds = argv.fix.filter((id) =>
+      const matchedTestIds = testIds.filter((id) =>
         mismatchTests[id].test(contact, nlContact)
       );
       if (matchedTestIds.length > 0) {
         mismatchesToFix.push([contact, nlContact, matchedTestIds]);
       }
     } else if (
-      argv.uploadNew &&
+      argv.fix.includes('new-contacts') &&
       // Only consider active statuses for upload
       (contact.newsletter.status === NewsletterStatus.Subscribed ||
         contact.newsletter.status === NewsletterStatus.Pending)
@@ -226,7 +234,7 @@ async function fetchContacts(
  * reconciliation process.
  *
  * @param data The reconciliation data
- * @param uploadNew Whether we will be updating the newsletter service
+ * @param argv The command line arguments
  */
 function printReport(
   data: ReconciliationData,
@@ -235,8 +243,8 @@ function printReport(
   log.info('');
   log.info('============ Reconciliation Report ============');
 
-  if (argv.importNew) {
-    log.info('📥 Contacts to import from newsletter service:');
+  if (argv.fix.includes('missing-contacts')) {
+    log.info('📥 Contacts missing from our database:');
     if (data.nlContactsToImport.length === 0) {
       log.info('  • (none)');
     }
@@ -257,7 +265,7 @@ function printReport(
     );
   }
 
-  if (argv.uploadNew) {
+  if (argv.fix.includes('new-contacts')) {
     log.info('📤 New contacts to upload to newsletter service:');
     if (data.contactsToUpload.length === 0) {
       log.info('  • (none)');
@@ -340,7 +348,7 @@ async function uploadNew(contacts: Contact[], danger: boolean) {
  */
 async function runMismatchFixes(
   mismatches: Mismatch[],
-  testIds: SyncNewsletterReconcileTestId[],
+  testIds: SyncNewsletterMismatchTestId[],
   danger: boolean
 ) {
   for (const testId of testIds) {
@@ -372,21 +380,21 @@ export async function reconcile(
   // beabee is the source of the profile's newsletter state, so only uploading
   // what's missing applies; without it the command stops before any API call
   if (config.newsletter.provider === 'salesforce') {
-    const skipped = [...argv.fix, ...(argv.importNew ? ['importNew'] : [])];
+    const skipped = argv.fix.filter((id) => id !== 'new-contacts');
     if (skipped.length) {
       log.info(
-        `Salesforce only takes --uploadNew, skipping: ${skipped.join(', ')}`
+        `Salesforce only takes the new-contacts fix, skipping: ${skipped.join(', ')}`
       );
     }
-    if (!argv.uploadNew) return;
-    argv = { ...argv, fix: [], importNew: false };
+    if (!argv.fix.includes('new-contacts')) return;
+    argv = { ...argv, fix: ['new-contacts'] };
   }
 
   await runApp(async () => {
     // Prevent uploading new contacts when we are only fetching limited data
     // from the newsletter service
-    if ((argv.since || argv.until) && argv.uploadNew) {
-      log.error('Cannot use --since or --until with --uploadNew');
+    if ((argv.since || argv.until) && argv.fix.includes('new-contacts')) {
+      log.error('Cannot use --since or --until with --fix new-contacts');
       return;
     }
 
@@ -397,14 +405,18 @@ export async function reconcile(
     }
 
     if (!argv.danger) {
-      log.info('DRY RUN - No changes will actually be made');
+      log.info('🔍 DRY RUN - No changes will actually be made');
     }
 
-    if (argv.importNew) {
+    if (argv.fix.includes('missing-contacts')) {
       await importNlContacts(data.nlContactsToImport, argv.danger);
     }
-    await runMismatchFixes(data.mismatchesToFix, argv.fix, argv.danger);
-    if (argv.uploadNew) {
+    await runMismatchFixes(
+      data.mismatchesToFix,
+      argv.fix.filter(isMismatchTestId),
+      argv.danger
+    );
+    if (argv.fix.includes('new-contacts')) {
       await uploadNew(data.contactsToUpload, argv.danger);
     }
 
