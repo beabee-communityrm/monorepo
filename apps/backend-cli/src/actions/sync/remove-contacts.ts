@@ -33,7 +33,7 @@ export const removeContacts = async ({
       );
       console.log(`${verb} ${members.length} newsletter member(s)`);
       if (danger) {
-        await newsletterBulkService.archiveContacts(members);
+        failed += await newsletterBulkService.archiveContacts(members);
       }
     }
 
