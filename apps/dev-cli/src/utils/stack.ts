@@ -101,7 +101,7 @@ export async function findFreePorts(): Promise<StackPorts> {
 }
 
 // Meets the app's password rules, which the login form checks too
-export const ADMIN_PASSWORD = 'BeabeeAdmin1';
+export const ADMIN_PASSWORD = 'BeabeeAdmin1!';
 
 /** The email of the superadmin that `stack up` creates */
 export function getAdminEmail(stack: StackLocation): string {

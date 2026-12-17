@@ -3,6 +3,7 @@ import type { CommandModule } from 'yargs';
 import {
   SYNC_NEWSLETTER_RECONCILE_TESTS,
   SYNC_PAYMENT_SERVICE_RECONCILE_TESTS,
+  SYNC_REMOVE_CONTACTS_SERVICES,
 } from '../constants/sync.js';
 import { coerceToDate } from '../utils/coerce.js';
 
@@ -152,6 +153,30 @@ export const syncCommand: CommandModule = {
             },
           }),
         handler: () => {},
+      })
+      .command({
+        command: 'remove-contacts',
+        describe:
+          "Remove every contact from the given services' providers: newsletter members are archived, contact sync records and identity provider accounts deleted",
+        builder: (yargs) =>
+          yargs
+            .option('from', {
+              type: 'array',
+              description: 'The services to remove the contacts from',
+              choices: SYNC_REMOVE_CONTACTS_SERVICES,
+              demandOption: true,
+            })
+            .option('danger', {
+              type: 'boolean',
+              description:
+                'Make the changes; without this flag the command only reports what it would do',
+              default: false,
+            }),
+        handler: async (argv) => {
+          const { removeContacts } =
+            await import('../actions/sync/remove-contacts.js');
+          return removeContacts(argv);
+        },
       })
       .command({
         command: 'segments',

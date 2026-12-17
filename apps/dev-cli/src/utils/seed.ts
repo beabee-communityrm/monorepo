@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto';
+
 import type { StackLocation, StackLogin } from '../types/index.ts';
 import { readStackEnv } from './env.ts';
 import { parseIntegrations } from './integrations.ts';
@@ -55,13 +57,15 @@ export async function applyScenario(
   if (!seedStack.stripe || !scenario.stripe) return;
 
   const { BeabeeClient } = await import('@beabee/client');
-  const { superadmin } = await import('@beabee/test-utils/personas');
   const { createStripe } = await import('@beabee/test-utils/stripe');
 
+  // An admin key that lives only as long as the Stripe step
+  const keyId = randomBytes(8).toString('hex');
+  const secret = randomBytes(32).toString('hex');
   const client = new BeabeeClient({
     host: env.BEABEE_AUDIENCE ?? '',
     path: '/api/1.0',
-    token: superadmin.apiKey,
+    token: `${keyId}_${secret}`,
   });
   // The Stripe step needs the API and the webhooks, back after the restart
   for (
@@ -80,6 +84,14 @@ export async function applyScenario(
   db = createDataSource(stackDatabaseUrl(env));
   await db.initialize();
   try {
+    await db.query(
+      'INSERT INTO api_key (id, "secretHash", description) VALUES ($1, $2, $3)',
+      [
+        keyId,
+        createHash('sha256').update(secret).digest('hex'),
+        'dev-cli seed Stripe step',
+      ]
+    );
     await scenario.stripe({
       stripe: createStripe(env.BEABEE_STRIPE_SECRETKEY ?? ''),
       client,
@@ -88,12 +100,16 @@ export async function applyScenario(
       log: (message) => console.log(`  ${message}`),
     });
   } finally {
+    await db.query('DELETE FROM api_key WHERE id = $1', [keyId]);
     await db.destroy();
   }
 }
 
-/** The logins of a scenario's personas */
-export async function getScenarioLogins(name: string): Promise<StackLogin[]> {
+/** A scenario's personas on the stack */
+export async function getScenarioPersonas(
+  stack: StackLocation,
+  name: string
+): Promise<StackLogin[]> {
   const { scenarios } = await import('@beabee/test-utils/seed');
-  return scenarios[name]?.personas ?? [];
+  return scenarios[name]?.personas(stack.name) ?? [];
 }

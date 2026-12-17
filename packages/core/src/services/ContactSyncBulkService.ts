@@ -33,6 +33,16 @@ class ContactSyncBulkService {
     log.info(`Upsert ${contacts.length} contacts`);
     return this.provider.upsertContacts(contacts);
   }
+
+  /**
+   * Delete the external records of many contacts
+   * @param contacts The contacts
+   * @returns The contacts whose records the external system refused to delete
+   */
+  async deleteContacts(contacts: Contact[]): Promise<ContactSyncFailure[]> {
+    log.info(`Delete ${contacts.length} contacts`);
+    return this.provider.deleteContacts(contacts.map((contact) => contact.id));
+  }
 }
 
 export const contactSyncBulkService = new ContactSyncBulkService();

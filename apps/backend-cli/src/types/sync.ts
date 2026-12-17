@@ -4,6 +4,7 @@ import type { PaymentData } from '@beabee/core/type';
 import {
   SYNC_NEWSLETTER_RECONCILE_TESTS,
   SYNC_PAYMENT_SERVICE_RECONCILE_TESTS,
+  SYNC_REMOVE_CONTACTS_SERVICES,
 } from '../constants/sync.js';
 
 export interface SyncNewsletterActiveMemberTagArgs {
@@ -35,6 +36,14 @@ export interface SyncDangerArgs {
 
 export interface SyncSegmentsArgs {
   segmentId: string;
+  danger: boolean;
+}
+
+export type SyncRemoveContactsService =
+  (typeof SYNC_REMOVE_CONTACTS_SERVICES)[number];
+
+export interface SyncRemoveContactsArgs {
+  from: SyncRemoveContactsService[];
   danger: boolean;
 }
 

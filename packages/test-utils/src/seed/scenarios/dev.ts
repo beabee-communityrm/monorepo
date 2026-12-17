@@ -6,8 +6,10 @@ import {
   PaymentMethod,
   PaymentType,
 } from '@beabee/beabee-common';
-import { Callout, Contact, ContactContribution } from '@beabee/core/models';
+import { Contact, ContactContribution } from '@beabee/core/models';
 import { PaymentProviderName } from '@beabee/core/type';
+
+import { createHash } from 'node:crypto';
 
 import { radio, textarea, textfield } from '../../callout-components.ts';
 import { SEPA_IBAN, createStripeContributor } from '../../stripe.ts';
@@ -21,9 +23,8 @@ import type {
 } from '../../types/seed.ts';
 import type { StripePersona, StripeSeedContext } from '../../types/stripe.ts';
 import { logoSvg, pictureSvg } from '../../utils/svg.ts';
-import { anonymousCalloutId, newsletterGroups, testScenario } from './test.ts';
 
-const PASSWORD = 'BeabeeDev1';
+const PASSWORD = 'BeabeeDev1!';
 
 const inDays = (days: number): Date =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -44,74 +45,92 @@ const titleCase = (text: string): string =>
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(' ');
 
-const persona = (n: number, state: string, firstname: string): Persona => ({
-  id: devId(n),
-  email: `dev-${state}@beabee.io`,
+/**
+ * Contacts carry the stack's name in their ID and email: providers key on
+ * them, so stacks sharing an account don't share a contact, and
+ * `stack destroy` finds the stack's contacts there by the email's prefix
+ */
+const contactId = (stack: string, n: number): string =>
+  `de${createHash('sha256').update(stack).digest('hex').slice(0, 6)}-0000-4000-8000-${n.toString().padStart(12, '0')}`;
+const contactEmail = (stack: string, name: string): string =>
+  `${stack}+dev-${name}@test.beabee.io`;
+
+const persona = (
+  stack: string,
+  n: number,
+  state: string,
+  firstname: string
+): Persona => ({
+  id: contactId(stack, n),
+  email: contactEmail(stack, state),
   firstname,
   lastname: titleCase(state),
   password: PASSWORD,
 });
 
 /** One persona for each state of the home page's contribution card */
-const personas = {
-  monthly: persona(1, 'monthly', 'Mona'),
-  annual: persona(2, 'annual', 'Anna'),
-  cancelling: persona(3, 'cancelling', 'Carl'),
-  cancelled: persona(4, 'cancelled', 'Cleo'),
-  manualLapsed: persona(5, 'manual-lapsed', 'Mia'),
-  oneTime: persona(6, 'one-time', 'Otto'),
-  none: persona(7, 'none', 'Nora'),
-  responses: persona(8, 'responses', 'Rosa'),
+const getPersonas = (stack: string) => ({
+  monthly: persona(stack, 1, 'monthly', 'Mona'),
+  annual: persona(stack, 2, 'annual', 'Anna'),
+  cancelling: persona(stack, 3, 'cancelling', 'Carl'),
+  cancelled: persona(stack, 4, 'cancelled', 'Cleo'),
+  manualLapsed: persona(stack, 5, 'manual-lapsed', 'Mia'),
+  oneTime: persona(stack, 6, 'one-time', 'Otto'),
+  none: persona(stack, 7, 'none', 'Nora'),
+  responses: persona(stack, 8, 'responses', 'Rosa'),
   // Only on a stack with Stripe and euros
-  sepa: persona(9, 'sepa', 'Sepp'),
-};
+  sepa: persona(stack, 9, 'sepa', 'Sepp'),
+});
 
 /** On a stack with Stripe, these personas contribute through Stripe */
-const stripePersonas: StripePersona[] = [
-  {
-    persona: personas.monthly,
-    contributor: {
-      amount: 5,
-      period: ContributionPeriod.Monthly,
-      startedDaysAgo: 150,
+const getStripePersonas = (stack: string): StripePersona[] => {
+  const personas = getPersonas(stack);
+  return [
+    {
+      persona: personas.monthly,
+      contributor: {
+        amount: 5,
+        period: ContributionPeriod.Monthly,
+        startedDaysAgo: 150,
+      },
     },
-  },
-  {
-    persona: personas.annual,
-    contributor: {
-      amount: 120,
-      period: ContributionPeriod.Annually,
-      startedDaysAgo: 500,
+    {
+      persona: personas.annual,
+      contributor: {
+        amount: 120,
+        period: ContributionPeriod.Annually,
+        startedDaysAgo: 500,
+      },
     },
-  },
-  {
-    persona: personas.cancelling,
-    contributor: {
-      amount: 3,
-      period: ContributionPeriod.Monthly,
-      startedDaysAgo: 100,
-      cancelledDaysAgo: 0,
+    {
+      persona: personas.cancelling,
+      contributor: {
+        amount: 3,
+        period: ContributionPeriod.Monthly,
+        startedDaysAgo: 100,
+        cancelledDaysAgo: 0,
+      },
     },
-  },
-  {
-    persona: personas.cancelled,
-    contributor: {
-      amount: 5,
-      period: ContributionPeriod.Monthly,
-      startedDaysAgo: 200,
-      cancelledDaysAgo: 100,
+    {
+      persona: personas.cancelled,
+      contributor: {
+        amount: 5,
+        period: ContributionPeriod.Monthly,
+        startedDaysAgo: 200,
+        cancelledDaysAgo: 100,
+      },
     },
-  },
-  {
-    persona: personas.sepa,
-    contributor: {
-      amount: 8,
-      period: ContributionPeriod.Monthly,
-      startedDaysAgo: 120,
-      iban: SEPA_IBAN.paid,
+    {
+      persona: personas.sepa,
+      contributor: {
+        amount: 8,
+        period: ContributionPeriod.Monthly,
+        startedDaysAgo: 120,
+        iban: SEPA_IBAN.paid,
+      },
     },
-  },
-];
+  ];
+};
 
 const manualAccount: NonNullable<ContactFactoryOptions['paymentAccounts']> = [
   { provider: PaymentProviderName.Manual, method: PaymentMethod.Manual },
@@ -133,7 +152,12 @@ const manualContribution = (
   cancelledAt,
 });
 
-const groupIds = Object.values(newsletterGroups).map(({ id }) => id);
+const newsletterGroups = [
+  { id: 'd3a7c1e905', label: 'Weekly briefing' },
+  { id: '5b0e8f2a7c', label: 'Events' },
+  { id: '9f41d6b3e8', label: 'Investigations' },
+];
+const groupIds = newsletterGroups.map(({ id }) => id);
 
 const monthlyPayments = (amount: number, from: number, count: number) =>
   Array.from({ length: count }, (_, i) => ({ amount, monthsAgo: from + i }));
@@ -236,31 +260,32 @@ const FIRST_NAMES = [
 const LAST_NAMES = ['Becker', 'Okafor', 'Novak', 'Schmidt', 'Haddad', 'Ross'];
 
 /** Contacts across all states, so the admin lists and filters have data */
-const crowd = FIRST_NAMES.map((firstname, i) => {
-  const state = [
-    states.monthly(3 + (i % 4) * 2),
-    states.annual(5),
-    states.monthly(10),
-    states.cancelled(5),
-    states.oneTime(20),
-    states.none(),
-    states.cancelling(5),
-  ][i % 7];
-  return {
-    id: devId(100 + i),
-    firstname,
-    lastname: LAST_NAMES[i % LAST_NAMES.length],
-    email: `dev-${firstname.toLowerCase()}@beabee.io`,
-    state,
-    newsletter:
-      i % 3 === 0
-        ? undefined
-        : {
-            status: NewsletterStatus.Subscribed,
-            groups: groupIds.slice(0, (i % groupIds.length) + 1),
-          },
-  };
-});
+const getCrowd = (stack: string) =>
+  FIRST_NAMES.map((firstname, i) => {
+    const state = [
+      states.monthly(3 + (i % 4) * 2),
+      states.annual(5),
+      states.monthly(10),
+      states.cancelled(5),
+      states.oneTime(20),
+      states.none(),
+      states.cancelling(5),
+    ][i % 7];
+    return {
+      id: contactId(stack, 100 + i),
+      firstname,
+      lastname: LAST_NAMES[i % LAST_NAMES.length],
+      email: contactEmail(stack, firstname.toLowerCase()),
+      state,
+      newsletter:
+        i % 3 === 0
+          ? undefined
+          : {
+              status: NewsletterStatus.Subscribed,
+              groups: groupIds.slice(0, (i % groupIds.length) + 1),
+            },
+    };
+  });
 
 async function seedContributor(
   seed: Seeder,
@@ -413,6 +438,32 @@ const callouts: DevCallout[] = [
     ],
     answer: (n) => ({ idea: { place: STREETS[n % STREETS.length] } }),
   },
+  {
+    id: devId(207),
+    slug: 'your-street',
+    title: 'What should change on your street?',
+    excerpt: 'Only without an account: answers stay anonymous',
+    access: CalloutAccess.OnlyAnonymous,
+    responseMode: CalloutResponseMode.Multiple,
+    starts: inDays(-5),
+    expires: null,
+    slides: [
+      {
+        id: 'street',
+        title: 'Your street',
+        components: [
+          textfield('street', 'Which street?'),
+          textarea('change', 'What should change?'),
+        ],
+      },
+    ],
+    answer: (n) => ({
+      street: {
+        street: STREETS[n % STREETS.length],
+        change: 'More trees and a safe crossing',
+      },
+    }),
+  },
 ];
 
 /** The organisation's name, logo and images, the stack's name for its own */
@@ -480,7 +531,7 @@ async function seedJoinSetup(seed: Seeder): Promise<void> {
     newsletterTitle: 'Stay in touch',
     newsletterText: '<p>Hear about new stories and callouts first.</p>',
     newsletterOptIn: 'Yes, send me the newsletter',
-    newsletterGroups: Object.values(newsletterGroups).map((group) => ({
+    newsletterGroups: newsletterGroups.map((group) => ({
       ...group,
       checked: false,
     })),
@@ -492,10 +543,37 @@ async function seedJoinSetup(seed: Seeder): Promise<void> {
     surveyRequired: false,
     surveyText: '<p>Help us get to know you: it takes a minute.</p>',
   });
+
+  // Keeps the payment methods stack up set for the enabled integrations
+  await seed.content('join', {
+    title: 'Join now!',
+    initialAmount: 5,
+    initialPeriod: ContributionPeriod.Monthly,
+    periods: [
+      { name: ContributionPeriod.Monthly, presetAmounts: [3, 5, 10] },
+      { name: ContributionPeriod.Annually, presetAmounts: [36, 60, 120] },
+      { name: 'one-time', presetAmounts: [3, 5, 10] },
+    ],
+  });
+  await seed.options({
+    'newsletter-groups': JSON.stringify(newsletterGroups),
+    'show-one-time-donation': true,
+    'switch-feature-one-time-donation': true,
+  });
+  // Offered to one-time donors after their donation
+  await seed.email({
+    id: devId(502),
+    templateId: 'setup-account',
+    name: 'Setup account',
+    subject: 'Do you want to set up an account?',
+    body: '<p>Hi *|FNAME|*,</p><p></p><p>Why not set up an account alongside your donation?</p><p></p><p><a href="*|CONFIRMLINK|*"><strong>Set up account</strong></a></p>',
+  });
 }
 
 async function applyDevScenario(seed: Seeder): Promise<void> {
-  await testScenario.apply(seed);
+  const stack = seed.stack?.name ?? 'beabee';
+  const personas = getPersonas(stack);
+  const crowd = getCrowd(stack);
   await seedOrganisation(seed);
   await seedJoinSetup(seed);
 
@@ -551,21 +629,14 @@ async function applyDevScenario(seed: Seeder): Promise<void> {
         id: devId(1000 + c * 100 + n),
         calloutId: id,
         number: n,
-        contactId: respondents[(n - 1) % respondents.length],
+        contactId:
+          callout.access === CalloutAccess.OnlyAnonymous
+            ? null
+            : respondents[(n - 1) % respondents.length],
         answers: answer(n),
       });
     }
   }
-
-  // Only the image: the test scenario owns the rest of this callout
-  await seed.db.getRepository(Callout).update(anonymousCalloutId, {
-    image: await seed.image({
-      id: devId(415),
-      svg: pictureSvg('your-street', 1440, 900),
-      width: 1440,
-      height: 900,
-    }),
-  });
 
   await seed.notice({
     id: devId(301),
@@ -616,6 +687,7 @@ async function createStripePersona(
 
 async function applyDevStripe(ctx: StripeSeedContext): Promise<void> {
   const { db } = ctx.seed;
+  const stripePersonas = getStripePersonas(ctx.seed.stack?.name ?? 'beabee');
   const log = ctx.log ?? (() => {});
   // Stripe only takes SEPA Direct Debit in euros
   const { currencyCode } = await ctx.client.content.get('general');
@@ -663,8 +735,8 @@ async function applyDevStripe(ctx: StripeSeedContext): Promise<void> {
 
 export const devScenario: Scenario = {
   description:
-    'Data for working by hand, on top of test: a login per contribution state, contacts, callouts with responses and images, notices, the organisation with its logo and the join flow',
-  personas: [...testScenario.personas, ...Object.values(personas)],
+    'Data for working by hand: a login per contribution state, contacts, callouts with responses and images, notices, the organisation with its logo and the join flow',
+  personas: (stack) => Object.values(getPersonas(stack)),
   apply: applyDevScenario,
   stripe: applyDevStripe,
 };

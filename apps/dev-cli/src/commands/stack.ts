@@ -7,7 +7,11 @@ import {
   stackUp,
   stackUrl,
 } from '../actions/index.ts';
-import type { StackUpArgs, StackUrlArgs } from '../types/index.ts';
+import type {
+  StackDestroyArgs,
+  StackUpArgs,
+  StackUrlArgs,
+} from '../types/index.ts';
 import { INTEGRATIONS } from '../utils/integrations.ts';
 
 const stackUpCommand: CommandModule<object, StackUpArgs> = {
@@ -18,7 +22,8 @@ const stackUpCommand: CommandModule<object, StackUpArgs> = {
     yargs
       .option('fresh', {
         type: 'boolean',
-        describe: "Remove the stack's data first",
+        describe:
+          "Remove the stack's data first, and what it created in its integrations' accounts",
         default: false,
       })
       .option('envLocal', {
@@ -37,6 +42,20 @@ const stackUpCommand: CommandModule<object, StackUpArgs> = {
         default: 'dev',
       }),
   handler: (argv: ArgumentsCamelCase<StackUpArgs>) => stackUp(argv),
+};
+
+const stackDestroyCommand: CommandModule<object, StackDestroyArgs> = {
+  command: 'destroy',
+  describe:
+    "Remove this checkout's stack with its data, and what it created in its integrations' accounts",
+  builder: (yargs) =>
+    yargs.option('yes', {
+      type: 'boolean',
+      describe:
+        "Delete the stack's objects in the integrations' accounts without asking",
+      default: false,
+    }),
+  handler: (argv: ArgumentsCamelCase<StackDestroyArgs>) => stackDestroy(argv),
 };
 
 const stackUrlCommand: CommandModule<object, StackUrlArgs> = {
@@ -62,11 +81,7 @@ export const stackCommand: CommandModule = {
         describe: "Stop this checkout's stack and keep its data",
         handler: () => stackStop(),
       })
-      .command({
-        command: 'destroy',
-        describe: "Remove this checkout's stack with its data",
-        handler: () => stackDestroy(),
-      })
+      .command(stackDestroyCommand)
       .command({
         command: 'info',
         describe:

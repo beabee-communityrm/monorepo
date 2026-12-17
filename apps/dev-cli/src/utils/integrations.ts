@@ -1,6 +1,21 @@
-import type { Integration, Stack } from '../types/index.ts';
+import type { Integration, IntegrationContext, Stack } from '../types/index.ts';
 import { setKeycloakPasswords } from './keycloak.ts';
 import { compose } from './run.ts';
+import { findStripeClocks } from './stripe.ts';
+import { setZitadelPasswords } from './zitadel.ts';
+
+/** The subscribed and pending contacts, which the newsletter provider lacks */
+const uploadNewsletterContacts = ({
+  backendCli,
+}: IntegrationContext): Promise<void> =>
+  backendCli(
+    'sync',
+    'newsletter-service',
+    'reconcile',
+    '--fix',
+    'new-contacts',
+    '--danger'
+  );
 
 export const INTEGRATIONS: Record<string, Integration> = {
   maptiler: {},
@@ -23,18 +38,26 @@ export const INTEGRATIONS: Record<string, Integration> = {
         `--webhook-secret=${env.BEABEE_STRIPE_WEBHOOKSECRET ?? ''}`,
         `--membership-product-id=${env.BEABEE_STRIPE_MEMBERSHIPPRODUCTID ?? ''}`
       ),
+    findObjects: findStripeClocks,
   },
   // The API replaces the newsletter groups with the audience's interests when
   // it starts. Mailchimp's webhook needs a public URL, so changes made in
   // Mailchimp don't reach the stack
   mailchimp: {
     set: { BEABEE_NEWSLETTER_PROVIDER: 'mailchimp' },
+    seeded: uploadNewsletterContacts,
+    removeContactsFrom: 'newsletter-service',
   },
   'salesforce-sync': {
     set: { BEABEE_CONTACTSYNC_PROVIDER: 'salesforce' },
+    seeded: ({ backendCli }) =>
+      backendCli('sync', 'contact-sync-service', 'push', '--danger'),
+    removeContactsFrom: 'contact-sync-service',
   },
   'salesforce-newsletter': {
     set: { BEABEE_NEWSLETTER_PROVIDER: 'salesforce' },
+    seeded: uploadNewsletterContacts,
+    removeContactsFrom: 'newsletter-service',
   },
   // The bundled Keycloak with the dev clients from
   // packages/docker/keycloak/realm.json. Its own host per stack, as browsers
@@ -70,6 +93,11 @@ export const INTEGRATIONS: Record<string, Integration> = {
     // the stack's mail server
     setup: ({ backendCli }) =>
       backendCli('setup', 'integrations', 'idp', '--skip-email'),
+    seeded: async ({ env, backendCli }, logins) => {
+      await backendCli('user', 'provision');
+      await setZitadelPasswords(env, logins);
+    },
+    removeContactsFrom: 'idp',
   },
   sendgrid: {
     // Test mode validates every email without delivering it

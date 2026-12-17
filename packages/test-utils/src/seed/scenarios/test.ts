@@ -126,6 +126,6 @@ async function applyTestScenario(seed: Seeder): Promise<void> {
 export const testScenario: Scenario = {
   description:
     'The data the API and browser tests rely on. Changes only when a test needs it',
-  personas: [superadmin, member],
+  personas: () => [superadmin, member],
   apply: applyTestScenario,
 };

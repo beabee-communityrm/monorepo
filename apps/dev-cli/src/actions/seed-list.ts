@@ -1,4 +1,5 @@
 import type { SeedListArgs } from '../types/index.ts';
+import { getStackLocation } from '../utils/stack.ts';
 
 /** Print the scenarios and the logins of their personas */
 export async function seedList({
@@ -6,11 +7,15 @@ export async function seedList({
   markdown,
 }: SeedListArgs): Promise<void> {
   const { scenarios } = await import('@beabee/test-utils/seed');
+  const stack = getStackLocation();
   const list = Object.entries(scenarios).map(
     ([name, { description, personas }]) => ({
       name,
       description,
-      personas: personas.map(({ email, password }) => ({ email, password })),
+      personas: personas(stack.name).map(({ email, password }) => ({
+        email,
+        password,
+      })),
     })
   );
 

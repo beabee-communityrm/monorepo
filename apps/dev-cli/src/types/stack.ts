@@ -49,3 +49,8 @@ export interface StackLogin {
   email: string;
   password: string;
 }
+
+export interface StackDestroyArgs {
+  /** Delete the stack's objects in the providers' accounts without asking */
+  yes: boolean;
+}
