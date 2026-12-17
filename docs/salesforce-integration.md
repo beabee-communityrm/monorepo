@@ -131,11 +131,12 @@ The newsletter provider's bulk path writes the same fields the same way. A
 bulk upsert carries no status change, so it never sets the opt-in date: a
 contact that is already subscribed when the provider is switched on gets no
 opt-in date until their status changes. On a Salesforce instance
-`sync newsletter-service reconcile` only takes `--uploadNew`, which upserts the
-subscribed and pending contacts whose profile has no newsletter state (no
-opt-in date and no group); beabee is the source of that state, so there is
-nothing to correct in beabee from it. Without `--uploadNew` it stops before any
-Salesforce call, which makes the hourly cron job free on Salesforce instances.
+`sync newsletter-service reconcile` only takes the `new-contacts` fix, which
+upserts the subscribed and pending contacts whose profile has no newsletter
+state (no opt-in date and no group); beabee is the source of that state, so
+there is nothing to correct in beabee from it. Without `new-contacts` it stops
+before any Salesforce call, which makes the hourly cron job free on Salesforce
+instances.
 
 ## Testing against a sandbox
 
