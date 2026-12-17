@@ -5,6 +5,8 @@ import { useUtcTimestamps } from '@beabee/core/utils/db';
 
 import { DataSource } from 'typeorm';
 
+export type { DataSource };
+
 // Tests and seeders get the entities and their enums from here, not from core,
 // so they write rows directly and don't reach for core's services
 export * from '@beabee/core/models';

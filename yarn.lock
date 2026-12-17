@@ -810,12 +810,15 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@beabee/dev-cli@workspace:apps/dev-cli"
   dependencies:
+    "@beabee/beabee-common": "workspace:^"
     "@beabee/client": "workspace:^"
     "@beabee/prettier-config": "workspace:^"
     "@beabee/test-utils": "workspace:^"
     "@beabee/tsconfig": "workspace:^"
+    "@types/chance": "npm:^1.1.8"
     "@types/node": "npm:^26.6.6"
     "@types/yargs": "npm:^17.0.35"
+    chance: "npm:^1.1.13"
     prettier: "npm:^3.9.10"
     typescript: "npm:~7.0.2"
     yargs: "npm:^18.2.0"
