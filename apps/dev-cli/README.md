@@ -101,7 +101,7 @@ yarn dev-cli seed list [--json] [--markdown]
 | `test`   | the data the API and browser tests read; changes only when a test needs it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `dev`    | working by hand: a login for each state of the home page's contribution card (`<name>+dev-<state>@test.beabee.io` / `BeabeeDev1!`, see `seed list`; each stack's contacts have their own emails and IDs, so stacks sharing a provider account don't share its records; with `stripe`, the card contributors are real Stripe subscriptions and `dev-sepa` pays by SEPA Direct Debit, which needs the default currency EUR), more contacts, open and ended callouts with responses and images, notices, an intro message, the organisation named after the stack with a generated logo (its favicon tells stacks apart), sharing details, a welcome email, and the join flow's background, newsletter and print opt-ins and survey. Grows freely; tests never read it |
 
-### `source check`
+### `source check`, `source export`
 
 Read another beabee database, such as a production instance through a port-forward to its read replica. The connection comes from `SOURCE_DATABASE_URL`, which the developer provides; every transaction is read-only.
 
@@ -110,6 +110,18 @@ SOURCE_DATABASE_URL=postgres://… yarn dev-cli source check
 ```
 
 `source check` prints the source's last migration, whether this checkout has all of its migrations (its data can only load into a checkout that does), and the row count of each table.
+
+`source export` writes the source to an anonymised dump, by default `exports/<database>-<time>.ndjson.gz`:
+
+```bash
+SOURCE_DATABASE_URL=postgres://… yarn dev-cli source export [--file dump.ndjson.gz] [--keep <table>[.<column>]]…
+```
+
+The dump is NDJSON, gzipped when the file name ends in `.gz`: a header line with the format version, the export time, the source's last migration and what was kept, then one `{"table": …, "row": {…}}` line per row, tables in foreign key order. It is read from one snapshot, so rows are consistent across tables. Inspect it with `zcat dump.ndjson.gz | jq`.
+
+Each column is exported through its rule in `src/utils/anonymise/rules.ts`, written per entity so that `yarn check` catches a misspelt column. Equal values get equal replacements within a dump, so IDs and references stay consistent; the replacements can't be traced back. A column without a rule stops the export, so a new column needs one before its data can be exported; foreign key columns and tables marked `keepTable` need none. Some tables, such as `api_key` and `session`, and options holding credentials are never exported.
+
+`--keep` exports a table or a single column as it is, for reproducing a bug that needs the real values; the dump's header lists what was kept. Free text and callout answers can identify people even when the contacts are anonymised, so keep as little as possible and share dumps only as personal data.
 
 ### `generate-index`
 
