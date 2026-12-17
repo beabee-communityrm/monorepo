@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Contact, PaymentFlow } from '#models/index';
 import {
+  CompletedPaymentFlowData,
   CompletedPaymentFlowV2,
   PaymentFlowForm,
   PaymentFlowSetupV2,
@@ -35,10 +36,13 @@ export abstract class PaymentFlowProviderV2 {
    * stored for a flow before it has passed
    * @param form - What the payment is for
    * @param params - How it is paid
+   * @param storedAt - When the flow was stored, for one that is started
+   * later
    */
-  async checkPaymentFlow(
+  static async checkPaymentFlow(
     form: PaymentFlowForm,
-    params: PaymentFlowParamsV2
+    params: PaymentFlowParamsV2,
+    storedAt?: Date
   ): Promise<void> {}
 
   /**
@@ -47,8 +51,20 @@ export abstract class PaymentFlowProviderV2 {
    * @param params - How the payment is paid
    * @returns The ID, in the form of a UUID
    */
-  getPaymentFlowId(params: PaymentFlowParamsV2): string {
+  static getPaymentFlowId(params: PaymentFlowParamsV2): string {
     return randomUUID();
+  }
+
+  /**
+   * Get what the provider knows about the person behind a stored payment
+   * flow, for the contact that is created for them
+   * @param flow - The stored flow
+   * @returns The details the provider has
+   */
+  static async getContactData(
+    flow: PaymentFlow<PaymentFlowParamsV2>
+  ): Promise<Partial<CompletedPaymentFlowData>> {
+    return {};
   }
 
   /**

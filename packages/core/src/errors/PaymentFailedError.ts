@@ -5,6 +5,9 @@ import { BadRequestError } from 'routing-controllers';
 /** The subCode of a payment whose confirmation token has started one before */
 export const TOKEN_USED_SUBCODE = 'confirmation_token_used';
 
+/** The subCode of a payment whose confirmation token was stored for too long */
+export const TOKEN_EXPIRED_SUBCODE = 'confirmation_token_expired';
+
 export class PaymentFailedError
   extends BadRequestError
   implements PaymentFailedErrorData

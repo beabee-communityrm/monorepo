@@ -30,6 +30,7 @@ import {
 import EmailService from '#services/EmailService';
 import PaymentService from '#services/PaymentService';
 import {
+  CompletedPaymentFlowData,
   CompletedPaymentFlowV2,
   PaymentFlowForm,
   PaymentFlowResultV2,
@@ -86,40 +87,150 @@ class PaymentFlowServiceV2 {
   ): Promise<PaymentFlowResultV2> {
     log.info('Start payment flow for contact ' + contact.id, { form });
 
-    if (
-      !(await this.canReplacePaymentMethod(contact, form, params.method)) ||
-      !(await PaymentService.canProcessPaymentFlow(
-        contact,
-        form,
-        params.method
-      ))
-    ) {
+    if (!(await this.canStartPaymentFlow(contact, form, params.method))) {
       throw new CantUpdateContributionError();
     }
 
-    const flowProvider = await this.getFlowProvider(contact, params.method);
-    await flowProvider.checkPaymentFlow(form, params);
+    // The flow is taken, as this request carries it out
+    const flowId = await this.insertPaymentFlow(form, params, true);
+    return await this.setupAndProcessPaymentFlow(contact, form, params, flowId);
+  }
 
-    // The flow is stored before it is set up, and taken, as this request
-    // carries it out. Params that may start one flow only give the same ID
-    // again, so a second flow with them ends here
+  /**
+   * Store a payment flow for someone who is not a contact yet. It is checked
+   * as far as that goes without one, and nothing is set up at the provider
+   * until startStoredPaymentFlow
+   *
+   * @param form What the payment is for
+   * @param params How it is paid
+   * @returns The ID of the payment flow
+   */
+  async storePaymentFlow(
+    form: PaymentFlowForm,
+    params: PaymentFlowParamsV2
+  ): Promise<string> {
+    log.info('Store payment flow', { form });
+    return await this.insertPaymentFlow(form, params, false);
+  }
+
+  /**
+   * Start a stored payment flow for the contact its member has become, as
+   * startPaymentFlow does. The first call takes the flow
+   *
+   * @param contact The contact
+   * @param flowId The ID of the payment flow
+   * @returns How the flow went
+   */
+  async startStoredPaymentFlow(
+    contact: Contact,
+    flowId: string
+  ): Promise<PaymentFlowResultV2> {
     const flowRepository =
-      getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow);
-    const flowId = flowProvider.getPaymentFlowId(params);
+      getRepository<PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>>(
+        PaymentFlow
+      );
+    const flow = await flowRepository.findOneBy({ id: flowId });
+    // The table also holds the flows of PaymentFlowService
+    if (!flow || !isPaymentFlowParamsV2(flow.params)) {
+      throw new NotFoundError();
+    }
+    const { form, params } = flow;
+
+    // The flow's date becomes the time it was taken: completePaidPaymentFlow
+    // tells by it whether this request can still be running
+    const lock = await flowRepository.update(
+      { id: flow.id, processing: false },
+      { processing: true, date: new Date() }
+    );
+    if (lock.affected === 0) {
+      return { status: 'done' };
+    }
+
+    log.info('Start stored payment flow for contact ' + contact.id, { form });
+
+    if (!(await this.canStartPaymentFlow(contact, form, params.method))) {
+      throw new CantUpdateContributionError();
+    }
+
+    // Its params can have stopped being good for a flow since it was stored
+    const providerName = getPaymentProviderName(params.method);
+    await PaymentFlowProvidersV2[providerName].checkPaymentFlow(
+      form,
+      params,
+      flow.date
+    );
+    return await this.setupAndProcessPaymentFlow(
+      contact,
+      form,
+      params,
+      flow.id
+    );
+  }
+
+  /**
+   * Get what a stored payment flow's provider knows about the person behind
+   * it, for the contact that is created for them
+   *
+   * @param flow The stored flow
+   * @returns The details the provider has
+   */
+  async getContactData(
+    flow: PaymentFlow<PaymentFlowParamsV2>
+  ): Promise<Partial<CompletedPaymentFlowData>> {
+    const providerName = getPaymentProviderName(flow.params.method);
+    return await PaymentFlowProvidersV2[providerName].getContactData(flow);
+  }
+
+  /**
+   * Check a payment flow and store it. Params that may start one flow only
+   * give the same ID again, so a second flow with them ends here
+   *
+   * @param form What the payment is for
+   * @param params How it is paid
+   * @param processing Whether the flow is taken already
+   * @returns The ID of the payment flow
+   */
+  private async insertPaymentFlow(
+    form: PaymentFlowForm,
+    params: PaymentFlowParamsV2,
+    processing: boolean
+  ): Promise<string> {
+    const FlowProvider =
+      PaymentFlowProvidersV2[getPaymentProviderName(params.method)];
+    await FlowProvider.checkPaymentFlow(form, params);
+
+    const flowId = FlowProvider.getPaymentFlowId(params);
     try {
-      await flowRepository.insert({
-        id: flowId,
-        paymentFlowId: '',
-        form,
-        params,
-        processing: true,
-      });
+      await getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow).insert(
+        { id: flowId, paymentFlowId: '', form, params, processing }
+      );
     } catch (err) {
       throw isDuplicateIndex(err, 'id')
         ? new PaymentFailedError(TOKEN_USED_SUBCODE)
         : err;
     }
+    return flowId;
+  }
 
+  /**
+   * Set up a payment flow that is stored and taken, and carry it out as far
+   * as it goes without the member
+   *
+   * @param contact The contact
+   * @param form What the payment is for
+   * @param params How it is paid
+   * @param flowId The ID of the payment flow
+   * @returns How the flow went
+   */
+  private async setupAndProcessPaymentFlow(
+    contact: Contact,
+    form: PaymentFlowForm,
+    params: PaymentFlowParamsV2,
+    flowId: string
+  ): Promise<PaymentFlowResultV2> {
+    const flowRepository =
+      getRepository<PaymentFlow<PaymentFlowParamsV2>>(PaymentFlow);
+    const flowProvider = await this.getFlowProvider(contact, params.method);
     const flowSetup = await flowProvider.setupPaymentFlow(form, params, flowId);
 
     if (flowSetup.status === 'redirect') {
@@ -439,6 +550,22 @@ class PaymentFlowServiceV2 {
         await flowRepository.delete(flow.id);
       }
     }
+  }
+
+  /**
+   * Whether a payment flow may be started for a contact: the providers
+   * involved take it, and a flow that replaces a payment method has one to
+   * replace
+   */
+  private async canStartPaymentFlow(
+    contact: Contact,
+    form: PaymentFlowForm,
+    method: PaymentMethod
+  ): Promise<boolean> {
+    return (
+      (await this.canReplacePaymentMethod(contact, form, method)) &&
+      (await PaymentService.canProcessPaymentFlow(contact, form, method))
+    );
   }
 
   /**

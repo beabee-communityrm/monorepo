@@ -25,7 +25,7 @@ export class ManualFlowProviderV2 extends PaymentFlowProviderV2 {
    * Check that the flow is one a manual payment can pay for
    * @param form - What the payment is for
    */
-  async checkPaymentFlow(form: PaymentFlowForm): Promise<void> {
+  static async checkPaymentFlow(form: PaymentFlowForm): Promise<void> {
     if (form.action === 'create-one-time-payment') {
       throw new BadRequestError(
         'One-time payments are not supported for manual payments'

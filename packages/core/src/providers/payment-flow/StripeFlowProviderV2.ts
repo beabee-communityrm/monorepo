@@ -1,6 +1,7 @@
 import { PaymentFlowParamsV2 } from '@beabee/beabee-common';
 
 import { add } from 'date-fns/add';
+import { subHours } from 'date-fns/subHours';
 import Stripe from 'stripe';
 
 import config from '#config/config';
@@ -8,6 +9,7 @@ import { getRepository } from '#database';
 import {
   BadRequestError,
   PaymentFailedError,
+  TOKEN_EXPIRED_SUBCODE,
   TOKEN_USED_SUBCODE,
 } from '#errors/index';
 import {
@@ -22,8 +24,9 @@ import {
   voidUnauthenticatedOneTimePayment,
 } from '#lib/stripe';
 import { log as mainLogger } from '#logging';
-import { ContactPaymentAccount } from '#models/index';
+import { ContactPaymentAccount, PaymentFlow } from '#models/index';
 import {
+  CompletedPaymentFlowData,
   CompletedPaymentFlowV2,
   PaymentFlowForm,
   PaymentFlowSetupV2,
@@ -39,6 +42,17 @@ import { getConfirmationTokenMismatch } from '#utils/stripe';
 import { PaymentFlowProviderV2 } from './PaymentFlowProviderV2.js';
 
 const log = mainLogger.child({ app: 'stripe-payment-flow-provider-v2' });
+
+/**
+ * Whether the confirmation token of a flow that was stored for later can
+ * have expired. Stripe lets a token expire twelve hours after the browser
+ * created it, which is shortly before the flow is stored
+ *
+ * @param storedAt When the flow was stored
+ */
+function isTokenExpired(storedAt: Date): boolean {
+  return storedAt < subHours(new Date(), 11);
+}
 
 /**
  * Convert a billing address to the address of a customer
@@ -92,16 +106,22 @@ function toCompletedFlow(
 export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
   /**
    * Check that the confirmation token of a payment flow fits it and hasn't
-   * been used
+   * been used or expired
    * @param form - What the payment is for
    * @param params - The Stripe params
+   * @param storedAt - When the flow was stored, for one that is started
+   * later
    */
-  async checkPaymentFlow(
+  static async checkPaymentFlow(
     form: PaymentFlowForm,
-    params: PaymentFlowParamsV2
+    params: PaymentFlowParamsV2,
+    storedAt?: Date
   ): Promise<void> {
     if (!isPaymentFlowParamsV2Stripe(params)) {
       throw new Error('Stripe cannot start this payment flow');
+    }
+    if (storedAt && isTokenExpired(storedAt)) {
+      throw new PaymentFailedError(TOKEN_EXPIRED_SUBCODE);
     }
 
     let token: Stripe.ConfirmationToken;
@@ -136,10 +156,41 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
    * @param params - The Stripe params
    * @returns The ID, in the form of a UUID
    */
-  getPaymentFlowId(params: PaymentFlowParamsV2): string {
+  static getPaymentFlowId(params: PaymentFlowParamsV2): string {
     return isPaymentFlowParamsV2Stripe(params)
       ? getTokenFlowId(params.token)
       : super.getPaymentFlowId(params);
+  }
+
+  /**
+   * Get the VAT number the flow was stored with and the billing address of
+   * its confirmation token
+   * @param flow - The stored flow
+   * @returns The details, without an address if the token has expired
+   */
+  static async getContactData(
+    flow: PaymentFlow<PaymentFlowParamsV2>
+  ): Promise<Partial<CompletedPaymentFlowData>> {
+    const { params } = flow;
+    if (!isPaymentFlowParamsV2Stripe(params)) {
+      return {};
+    }
+
+    const address = isTokenExpired(flow.date)
+      ? undefined
+      : (await stripe.confirmationTokens.retrieve(params.token))
+          .payment_method_preview?.billing_details.address;
+    return {
+      ...(params.vatNumber && { vatNumber: params.vatNumber }),
+      ...(address && {
+        billingAddress: {
+          line1: address.line1 || '',
+          line2: address.line2 || undefined,
+          city: address.city || '',
+          postcode: address.postal_code || '',
+        },
+      }),
+    };
   }
 
   /**

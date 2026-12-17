@@ -5,6 +5,7 @@ import {
   PaymentStatus,
 } from '@beabee/beabee-common';
 
+import { QueryFailedError } from 'typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -28,6 +29,7 @@ const flows = vi.hoisted(() => ({
   findOneBy: vi.fn(),
   findBy: vi.fn(),
   findOne: vi.fn(),
+  insert: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
 }));
@@ -420,5 +422,180 @@ describe('PaymentFlowServiceV2.completePaidPaymentFlow', () => {
       )
     ).rejects.toThrow('failed');
     expect(discardPaymentFlow).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaymentFlowServiceV2 stored payment flows', () => {
+  const canProcessPaymentFlow = vi.spyOn(
+    PaymentService,
+    'canProcessPaymentFlow'
+  );
+  const getContribution = vi.spyOn(PaymentService, 'getContribution');
+  const getAccounts = vi.spyOn(PaymentService, 'getAccounts');
+  vi.spyOn(PaymentService, 'updateContribution').mockResolvedValue();
+  vi.spyOn(ActivityService, 'addEvent').mockResolvedValue();
+  const checkPaymentFlow = vi.spyOn(StripeFlowProviderV2, 'checkPaymentFlow');
+  const setupPaymentFlow = vi.spyOn(
+    StripeFlowProviderV2.prototype,
+    'setupPaymentFlow'
+  );
+  const processPaymentFlow = vi
+    .spyOn(StripeFlowProviderV2.prototype, 'processPaymentFlow')
+    .mockResolvedValue(undefined);
+
+  const params = { method: PaymentMethod.StripeCard, token: 'ctoken_1' };
+  const storedAt = new Date(Date.now() - 60 * 60 * 1000);
+
+  function storeFlow(isFree: boolean) {
+    flows.findOneBy.mockResolvedValue({
+      id: 'flow-1',
+      date: storedAt,
+      form: startForm,
+      params,
+    });
+    flows.update.mockResolvedValue({ affected: isFree ? 1 : 0 });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    canProcessPaymentFlow.mockResolvedValue(true);
+    checkPaymentFlow.mockResolvedValue();
+    setupPaymentFlow.mockResolvedValue({
+      status: 'complete',
+      ...completedFlow,
+    });
+    getContribution.mockResolvedValue(
+      createContribution({ subscriptionId: null })
+    );
+    getAccounts.mockResolvedValue([
+      Object.assign(new ContactPaymentAccount(), {
+        provider: PaymentProviderName.Stripe,
+        method: PaymentMethod.StripeCard,
+        customerId: 'cus_1',
+      }),
+    ]);
+  });
+
+  it('stores a checked flow for anyone to take', async () => {
+    flows.insert.mockResolvedValue({});
+
+    const flowId = await PaymentFlowServiceV2.storePaymentFlow(
+      startForm,
+      params
+    );
+
+    expect(checkPaymentFlow).toHaveBeenCalledExactlyOnceWith(startForm, params);
+    expect(flows.insert).toHaveBeenCalledExactlyOnceWith({
+      id: flowId,
+      paymentFlowId: '',
+      form: startForm,
+      params,
+      processing: false,
+    });
+    expect(setupPaymentFlow).not.toHaveBeenCalled();
+  });
+
+  it('gives params that start one flow only the same ID again', async () => {
+    flows.insert.mockResolvedValue({});
+
+    expect(await PaymentFlowServiceV2.storePaymentFlow(startForm, params)).toBe(
+      await PaymentFlowServiceV2.storePaymentFlow(startForm, params)
+    );
+  });
+
+  it('does not store a flow whose params have stored one before', async () => {
+    flows.insert.mockRejectedValue(
+      Object.assign(new QueryFailedError('', [], new Error()), {
+        code: '23505',
+        detail: 'Key (id)=(flow-1) already exists.',
+      })
+    );
+
+    await expect(
+      PaymentFlowServiceV2.storePaymentFlow(startForm, params)
+    ).rejects.toMatchObject({ subCode: 'confirmation_token_used' });
+  });
+
+  it('starts a stored flow, checked against the time it was stored', async () => {
+    storeFlow(true);
+
+    const result = await PaymentFlowServiceV2.startStoredPaymentFlow(
+      createContact(false),
+      'flow-1'
+    );
+
+    expect(result).toEqual({ status: 'done' });
+    // The flow counts as started now, for completePaidPaymentFlow
+    const [, taken] = flows.update.mock.calls[0];
+    expect(taken.processing).toBe(true);
+    expect(taken.date.getTime()).toBeGreaterThan(storedAt.getTime());
+    expect(checkPaymentFlow).toHaveBeenCalledExactlyOnceWith(
+      startForm,
+      params,
+      storedAt
+    );
+    expect(setupPaymentFlow).toHaveBeenCalledExactlyOnceWith(
+      startForm,
+      params,
+      'flow-1'
+    );
+    expect(processPaymentFlow).toHaveBeenCalledExactlyOnceWith(
+      startForm,
+      expect.objectContaining(completedFlow)
+    );
+  });
+
+  it('does nothing for a stored flow that is already taken', async () => {
+    storeFlow(false);
+
+    expect(
+      await PaymentFlowServiceV2.startStoredPaymentFlow(
+        createContact(false),
+        'flow-1'
+      )
+    ).toEqual({ status: 'done' });
+    expect(setupPaymentFlow).not.toHaveBeenCalled();
+  });
+
+  it('sets nothing up for a contact who can no longer start the flow', async () => {
+    storeFlow(true);
+    canProcessPaymentFlow.mockResolvedValue(false);
+
+    await expect(
+      PaymentFlowServiceV2.startStoredPaymentFlow(
+        createContact(false),
+        'flow-1'
+      )
+    ).rejects.toThrow("Can't update contribution");
+    expect(setupPaymentFlow).not.toHaveBeenCalled();
+  });
+
+  it('sets nothing up for a flow whose params are no longer good', async () => {
+    storeFlow(true);
+    checkPaymentFlow.mockRejectedValue(new Error('expired'));
+
+    await expect(
+      PaymentFlowServiceV2.startStoredPaymentFlow(
+        createContact(false),
+        'flow-1'
+      )
+    ).rejects.toThrow('expired');
+    expect(setupPaymentFlow).not.toHaveBeenCalled();
+  });
+
+  it('does not start a flow of the other payment flow service', async () => {
+    flows.findOneBy.mockResolvedValue({
+      id: 'flow-1',
+      form: startForm,
+      params: { paymentMethod: PaymentMethod.StripeCard, completeUrl: '' },
+    });
+
+    await expect(
+      PaymentFlowServiceV2.startStoredPaymentFlow(
+        createContact(false),
+        'flow-1'
+      )
+    ).rejects.toThrow();
+    expect(flows.update).not.toHaveBeenCalled();
   });
 });
