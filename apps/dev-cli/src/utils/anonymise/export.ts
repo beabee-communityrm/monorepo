@@ -87,6 +87,7 @@ function planTables(
         !tableRules.neverKept?.includes(column)
           ? keep
           : (tableRules.columns[column] ??
+            tableRules.formerColumns?.[column] ??
             (foreignKeys.has(`${name}.${column}`)
               ? keep
               : tableRules.otherColumns));

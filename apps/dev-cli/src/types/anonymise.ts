@@ -19,6 +19,8 @@ export type ColumnRules<T> = { [K in keyof T & string]?: Rule };
 export interface TableRules {
   /** Rules by column name. Foreign key columns are kept without one */
   columns: Partial<Record<string, Rule>>;
+  /** Rules for columns that only older schemas have, by column name */
+  formerColumns?: Partial<Record<string, Rule>>;
   /** The rule for columns without one; without it, such a column stops the export */
   otherColumns?: Rule;
   /** Rows to leave out */

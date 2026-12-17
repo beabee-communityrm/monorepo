@@ -1,8 +1,4 @@
-import { ContributionPeriod, PaymentMethod } from '@beabee/beabee-common';
-
 import { MigrationInterface, QueryRunner } from 'typeorm';
-
-import { getChargeableAmount } from '#utils/payment';
 
 interface PaymentQueryResults {
   id: string;
@@ -10,7 +6,7 @@ interface PaymentQueryResults {
     nextMonthlyAmount: number;
     payFee: boolean;
   };
-  contributionPeriod: ContributionPeriod;
+  contributionPeriod: 'monthly' | 'annually';
 }
 
 export class UpdateGCNextAmount1696600862719 implements MigrationInterface {
@@ -28,15 +24,17 @@ export class UpdateGCNextAmount1696600862719 implements MigrationInterface {
     `);
 
     for (const result of results) {
-      const chargeableAmount = getChargeableAmount(
-        {
-          monthlyAmount: result.data.nextMonthlyAmount,
-          period: result.contributionPeriod,
-          payFee: result.data.payFee,
-          prorate: false,
-        },
-        PaymentMethod.GoCardlessDirectDebit
+      // The GoCardless chargeable amount, computed here so the migration
+      // doesn't depend on app code
+      const amount = Math.round(
+        result.data.nextMonthlyAmount *
+          (result.contributionPeriod === 'annually' ? 12 : 1)
       );
+      const fee =
+        result.data.payFee && result.contributionPeriod !== 'annually'
+          ? 0.2 + amount * 0.01
+          : 0;
+      const chargeableAmount = Math.round((amount + fee) * 100);
 
       const nextAmount = {
         monthly: result.data.nextMonthlyAmount,

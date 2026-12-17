@@ -1,38 +1,30 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { connectSource } from '../utils/source.ts';
-import { getStackLocation } from '../utils/stack.ts';
 
 /**
  * Print the source database's last migration, whether this checkout can load
  * its data, and the row count of each table
  */
 export async function sourceCheck(): Promise<void> {
-  // From core's file names, as importing its migrations loads its config
-  const migrationFiles = await readdir(
-    join(getStackLocation().root, 'packages/core/src/migrations')
-  );
-  const checkoutTimestamps = migrationFiles.map((file) => file.split('-')[0]);
+  // Loaded only here: test-utils needs core's build
+  const { migrations } = await import('@beabee/test-utils/database');
+  const checkoutMigrations = migrations.map(({ name }) => name);
 
   const db = await connectSource();
   try {
-    const sourceMigrations: { name: string; timestamp: string }[] =
-      await db.query(
-        'SELECT name, timestamp::text FROM migrations ORDER BY timestamp'
-      );
-    const sourceTimestamps = sourceMigrations.map(({ timestamp }) => timestamp);
+    const sourceMigrations: string[] = (
+      await db.query('SELECT name FROM migrations ORDER BY timestamp')
+    ).map(({ name }: { name: string }) => name);
     const missing = sourceMigrations.filter(
-      ({ timestamp }) => !checkoutTimestamps.includes(timestamp)
+      (name) => !checkoutMigrations.includes(name)
     );
-    const pending = checkoutTimestamps.filter(
-      (timestamp) => !sourceTimestamps.includes(timestamp)
+    const pending = checkoutMigrations.filter(
+      (name) => !sourceMigrations.includes(name)
     );
 
-    console.log(`Last migration: ${sourceMigrations.at(-1)?.name}`);
+    console.log(`Last migration: ${sourceMigrations.at(-1)}`);
     if (missing.length > 0) {
       console.log(
-        `This checkout lacks ${missing.length} of the source's migrations, so it can't load its data: ${missing.map(({ name }) => name).join(', ')}`
+        `This checkout lacks ${missing.length} of the source's migrations, so it can't load its data: ${missing.join(', ')}`
       );
     } else {
       console.log(

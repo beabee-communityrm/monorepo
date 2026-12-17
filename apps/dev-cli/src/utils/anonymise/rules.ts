@@ -112,17 +112,33 @@ export const rules: Record<string, TableExport> = {
       passwordIterations: fixed(0),
       passwordTries: fixed(0),
     },
+    // In schemas before SplitPaymentAccounts
+    formerColumns: {
+      contributionType: keep,
+      contributionPeriod: keep,
+      contributionMonthlyAmount: keep,
+    },
     neverKept: ['passwordHash', 'passwordSalt'],
   },
-  contact_contribution: table<ContactContribution>({
-    cancelledAt: keep,
-    subscriptionId,
-    payFee: keep,
-    nextAmount: keep,
-    provider: keep,
-    period: keep,
-    monthlyAmount: keep,
-  }),
+  contact_contribution: table<ContactContribution>(
+    {
+      cancelledAt: keep,
+      subscriptionId,
+      payFee: keep,
+      nextAmount: keep,
+      provider: keep,
+      period: keep,
+      monthlyAmount: keep,
+    },
+    {
+      // In schemas before SplitPaymentAccounts
+      formerColumns: {
+        method: keep,
+        customerId: providerId('CU'),
+        mandateId: providerId('MD'),
+      },
+    }
+  ),
   contact_mfa: 'drop',
   contact_newsletter: keepTable,
   contact_payment_account: table<ContactPaymentAccount>({
@@ -234,22 +250,34 @@ export const rules: Record<string, TableExport> = {
   segment_contact: keepTable,
   segment_ongoing_email: keepTable,
   session: 'drop',
-  signup_flow: table<SignupFlow>({
-    id: keep,
-    date: keep,
-    email: contactEmail,
-    loginUrl: fixed('https://fake.beabee.io/login'),
-    setPasswordUrl: fixed('https://fake.beabee.io/set-password'),
-    confirmUrl: fixed('https://fake.beabee.io/confirm'),
-    postConfirmUrl: fixed('https://fake.beabee.io/'),
-    processing: keep,
-    origin: keep,
-    newsletterStatus: keep,
-    newsletterGroups: keep,
-    confirmedAt: keep,
-    firstname: firstName,
-    lastname: lastName,
-    loginOnConfirm: keep,
-  }),
+  signup_flow: table<SignupFlow>(
+    {
+      id: keep,
+      date: keep,
+      email: contactEmail,
+      loginUrl: fixed('https://fake.beabee.io/login'),
+      setPasswordUrl: fixed('https://fake.beabee.io/set-password'),
+      confirmUrl: fixed('https://fake.beabee.io/confirm'),
+      postConfirmUrl: fixed('https://fake.beabee.io/'),
+      processing: keep,
+      origin: keep,
+      newsletterStatus: keep,
+      newsletterGroups: keep,
+      confirmedAt: keep,
+      firstname: firstName,
+      lastname: lastName,
+      loginOnConfirm: keep,
+    },
+    {
+      // In schemas before DropSignupFlowPassword
+      formerColumns: {
+        passwordHash: fixed(''),
+        passwordSalt: fixed(''),
+        passwordIterations: fixed(0),
+        passwordTries: fixed(0),
+      },
+      neverKept: ['passwordHash', 'passwordSalt'],
+    }
+  ),
   typeorm_metadata: 'drop',
 };
