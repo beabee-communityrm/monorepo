@@ -11,7 +11,7 @@ runs:
   steps:
     - name: Export database
       shell: bash
-      run: docker compose exec -T api_app yarn backend-cli database export --anonymize=none --danger >> ${{ inputs.db_name }}.sql
+      run: docker compose exec -T db pg_dump -U membership_system membership_system > ${{ inputs.db_name }}.sql
 
     - name: Upload database dump
       if: always()
