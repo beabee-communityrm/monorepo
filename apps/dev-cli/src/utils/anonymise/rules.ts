@@ -210,7 +210,7 @@ export const rules: Record<string, TableExport> = {
     subscriptionId: providerId,
     status: keep,
     description: fixed('Anonymised Payment'),
-    amount: fake((c) => c.floating({ min: 0, max: 50, fixed: 2 })),
+    amount: keep,
     amountRefunded: fake((c) => c.floating({ min: 0, max: 50, fixed: 2 })),
     chargeDate: keep,
     createdAt: keep,
