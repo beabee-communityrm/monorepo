@@ -11,7 +11,6 @@ export type { DataSource };
 // so they write rows directly and don't reach for core's services
 export * from '@beabee/core/models';
 export { PaymentProviderName } from '@beabee/core/type';
-export { migrations } from '@beabee/core/migrations';
 
 /**
  * The database URL of the stack whose settings are given, through the port

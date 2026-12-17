@@ -6,7 +6,7 @@ import { connectSource } from '../utils/source.ts';
  */
 export async function sourceCheck(): Promise<void> {
   // Loaded only here: test-utils needs core's build
-  const { migrations } = await import('@beabee/test-utils/database');
+  const { migrations } = await import('@beabee/test-utils/migrations');
   const checkoutMigrations = migrations.map(({ name }) => name);
 
   const db = await connectSource();

@@ -2,14 +2,15 @@
 
 Shared data and helpers for the API tests (`apps/e2e-api-tests`) and the browser tests (`apps/browser-tests`).
 
-| Export                         | Contents                                                                            |
-| ------------------------------ | ----------------------------------------------------------------------------------- |
-| `@beabee/test-utils`           | API clients for the test admin and the `/dev` endpoints, callout component builders |
-| `@beabee/test-utils/database`  | `createDataSource`, `stackDatabaseUrl` and the core entities                        |
-| `@beabee/test-utils/seed`      | `createSeeder` with the factories, and the scenarios                                |
-| `@beabee/test-utils/stripe`    | the Stripe factories and test clock helpers                                         |
-| `@beabee/test-utils/personas`  | the seeded contacts with their logins                                               |
-| `@beabee/test-utils/test-data` | the test stack's API and fixed input values                                         |
+| Export                          | Contents                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------- |
+| `@beabee/test-utils`            | API clients for the test admin and the `/dev` endpoints, callout component builders |
+| `@beabee/test-utils/database`   | `createDataSource`, `stackDatabaseUrl` and the core entities                        |
+| `@beabee/test-utils/migrations` | core's migrations, apart from `database` as Playwright can't load them              |
+| `@beabee/test-utils/seed`       | `createSeeder` with the factories, and the scenarios                                |
+| `@beabee/test-utils/stripe`     | the Stripe factories and test clock helpers                                         |
+| `@beabee/test-utils/personas`   | the seeded contacts with their logins                                               |
+| `@beabee/test-utils/test-data`  | the test stack's API and fixed input values                                         |
 
 ## Test data
 

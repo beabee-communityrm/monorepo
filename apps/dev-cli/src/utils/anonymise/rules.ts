@@ -38,8 +38,6 @@ const contactEmail = fake((c) =>
 const guestEmail = fake((c) => c.email({ domain: 'example.com', length: 10 }));
 const firstName = fake((c) => c.first());
 const lastName = fake((c) => c.last());
-const subscriptionId = providerId('SB');
-const paymentId = providerId('PM');
 
 // Options that hold credentials; a stack without them uses the defaults
 const secretOptions = ['stripe-webhook-secret', 'zitadel-claims-signing-key'];
@@ -71,8 +69,8 @@ export const rules: Record<string, TableExport> = {
     createdAt: keep,
     eventType: keep,
     metadata: json({
-      paymentId,
-      subscriptionId,
+      paymentId: providerId,
+      subscriptionId: providerId,
       recipient: contactEmail,
     }),
   }),
@@ -123,7 +121,7 @@ export const rules: Record<string, TableExport> = {
   contact_contribution: table<ContactContribution>(
     {
       cancelledAt: keep,
-      subscriptionId,
+      subscriptionId: providerId,
       payFee: keep,
       nextAmount: keep,
       provider: keep,
@@ -134,8 +132,8 @@ export const rules: Record<string, TableExport> = {
       // In schemas before SplitPaymentAccounts
       formerColumns: {
         method: keep,
-        customerId: providerId('CU'),
-        mandateId: providerId('MD'),
+        customerId: providerId,
+        mandateId: providerId,
       },
     }
   ),
@@ -143,8 +141,8 @@ export const rules: Record<string, TableExport> = {
   contact_newsletter: keepTable,
   contact_payment_account: table<ContactPaymentAccount>({
     provider: keep,
-    customerId: providerId('CU'),
-    mandateId: providerId('MD'),
+    customerId: providerId,
+    mandateId: providerId,
     method: keep,
   }),
   contact_profile: table<ContactProfile>({
@@ -208,11 +206,11 @@ export const rules: Record<string, TableExport> = {
   ),
   page_settings: keepTable,
   payment: table<Payment>({
-    id: paymentId,
-    subscriptionId,
+    id: providerId,
+    subscriptionId: providerId,
     status: keep,
     description: fixed('Anonymised Payment'),
-    amount: fake((c) => c.floating({ min: 0, max: 50, fixed: 2 })),
+    amount: keep,
     amountRefunded: fake((c) => c.floating({ min: 0, max: 50, fixed: 2 })),
     chargeDate: keep,
     createdAt: keep,
@@ -222,7 +220,7 @@ export const rules: Record<string, TableExport> = {
   payment_flow: table<PaymentFlow>({
     id: keep,
     date: keep,
-    paymentFlowId: providerId('PF'),
+    paymentFlowId: providerId,
     params: json({
       firstname: firstName,
       lastname: lastName,

@@ -34,10 +34,17 @@ export function fake(generate: (chance: Chance.Chance) => unknown): Rule {
   return (_value, { chance }) => generate(chance);
 }
 
-/** An ID in a payment provider's style, e.g. `CU1A2B3C4D5E6F` */
-export function providerId(prefix: string): Rule {
-  return (value) => prefix + digest(value).toString('hex', 0, 6).toUpperCase();
-}
+// Stripe's and GoCardless's ID prefixes, which code and migrations read the
+// provider and object type from
+const providerIdPrefixes = [
+  ...['cus_', 'sub_', 'pm_', 'src_', 'card_', 'ba_', 'in_', 'pi_', 'ch_'],
+  ...['seti_', 'CU', 'MD', 'SB', 'PM', 'BRF', 'BRQ', 'RE'],
+];
+
+/** A provider ID with the original's provider prefix, e.g. `cus_1A2B3C4D5E6F` */
+export const providerId: Rule = (value) =>
+  (providerIdPrefixes.find((prefix) => String(value).startsWith(prefix)) ??
+    '') + digest(value).toString('hex', 0, 6).toUpperCase();
 
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 let codeNo = 0;

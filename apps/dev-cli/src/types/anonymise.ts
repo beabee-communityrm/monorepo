@@ -43,10 +43,10 @@ export type TableExport = TableRules | 'drop';
 
 /** The first line of a dump */
 export interface DumpHeader {
-  format: 1;
+  format: 2;
   exportedAt: string;
-  /** The source's last migration */
-  migration: string | null;
+  /** The migrations the source has run, oldest first */
+  migrations: string[];
   /** Tables and `table.column`s exported without their rules */
   kept: string[];
 }
