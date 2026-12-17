@@ -1,7 +1,6 @@
 import type { StackUpArgs } from '../types/index.ts';
 import { defaultLocalFile, readStackEnv, writeStackEnv } from '../utils/env.ts';
 import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
-import { setKeycloakPasswords } from '../utils/keycloak.ts';
 import { compose } from '../utils/run.ts';
 import { applyScenario, getScenarioLogins } from '../utils/seed.ts';
 import {
@@ -48,22 +47,13 @@ export async function stackUp({
     '--yes'
   );
 
-  if (integrations.includes('stripe')) {
-    const env = await readStackEnv(stack.root);
-    await backendCli(
-      'setup',
-      'integrations',
-      'stripe',
-      '--danger',
-      `--webhook-secret=${env?.BEABEE_STRIPE_WEBHOOKSECRET ?? ''}`,
-      `--membership-product-id=${env?.BEABEE_STRIPE_MEMBERSHIPPRODUCTID ?? ''}`
-    );
-  }
-
-  if (integrations.includes('zitadel')) {
-    // Registers the stack's login callback; the hosted instance can't reach
-    // the stack's mail server
-    await backendCli('setup', 'integrations', 'idp', '--skip-email');
+  const ctx = {
+    stack,
+    env: (await readStackEnv(stack.root)) ?? {},
+    backendCli,
+  };
+  for (const name of integrations) {
+    await INTEGRATIONS[name].setup?.(ctx);
   }
 
   // Sets the join form's payment methods to the enabled integrations' only
@@ -78,14 +68,12 @@ export async function stackUp({
     await applyScenario(stack, scenario);
   }
 
-  if (integrations.includes('keycloak')) {
-    // Seeded contacts have no Keycloak user yet; Keycloak starts slowest
-    await compose(stack, 'up', '--detach', '--wait', 'auth');
-    await backendCli('user', 'provision');
-    await setKeycloakPasswords(stack, [
-      { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
-      ...(await getScenarioLogins(scenario)),
-    ]);
+  const logins = [
+    { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
+    ...(await getScenarioLogins(scenario)),
+  ];
+  for (const name of integrations) {
+    await INTEGRATIONS[name].seeded?.(ctx, logins);
   }
 
   console.log(`

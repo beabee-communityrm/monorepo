@@ -1,4 +1,6 @@
 import type { Integration, Stack } from '../types/index.ts';
+import { setKeycloakPasswords } from './keycloak.ts';
+import { compose } from './run.ts';
 
 export const INTEGRATIONS: Record<string, Integration> = {
   maptiler: {},
@@ -12,6 +14,15 @@ export const INTEGRATIONS: Record<string, Integration> = {
   stripe: {
     profile: 'stripe',
     paymentMethods: ['s_card', 's_sepa', 's_bacs', 's_paypal'],
+    setup: ({ env, backendCli }) =>
+      backendCli(
+        'setup',
+        'integrations',
+        'stripe',
+        '--danger',
+        `--webhook-secret=${env.BEABEE_STRIPE_WEBHOOKSECRET ?? ''}`,
+        `--membership-product-id=${env.BEABEE_STRIPE_MEMBERSHIPPRODUCTID ?? ''}`
+      ),
   },
   // The API replaces the newsletter groups with the audience's interests when
   // it starts. Mailchimp's webhook needs a public URL, so changes made in
@@ -45,10 +56,20 @@ export const INTEGRATIONS: Record<string, Integration> = {
         BEABEE_LOGIN_SETTINGS_CLIENTID: 'beabee-login',
       };
     },
+    // Seeded contacts have no Keycloak user yet; Keycloak starts slowest
+    seeded: async ({ stack, backendCli }, logins) => {
+      await compose(stack, 'up', '--detach', '--wait', 'auth');
+      await backendCli('user', 'provision');
+      await setKeycloakPasswords(stack, logins);
+    },
   },
   // The developer's own dev instance, see docs/oidc-local-development.md
   zitadel: {
     set: { BEABEE_IDP_PROVIDER: 'zitadel', BEABEE_LOGIN_PROVIDER: 'oidc' },
+    // Registers the stack's login callback; the hosted instance can't reach
+    // the stack's mail server
+    setup: ({ backendCli }) =>
+      backendCli('setup', 'integrations', 'idp', '--skip-email'),
   },
   sendgrid: {
     // Test mode validates every email without delivering it

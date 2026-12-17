@@ -1,4 +1,4 @@
-import type { Stack } from './stack.ts';
+import type { Stack, StackLogin } from './stack.ts';
 
 /** An integration that `stack up --integrations` enables */
 export interface Integration {
@@ -8,6 +8,18 @@ export interface Integration {
   set?: Record<string, string> | ((stack: Stack) => Record<string, string>);
   /** Payment methods it adds to the join form */
   paymentMethods?: string[];
+  /** Sets the stack up for it, before the scenario is written */
+  setup?(ctx: IntegrationContext): Promise<void>;
+  /** Brings the seeded data into it, after the scenario is written */
+  seeded?(ctx: IntegrationContext, logins: StackLogin[]): Promise<void>;
+}
+
+/** What an integration's steps in `stack up` work with */
+export interface IntegrationContext {
+  stack: Stack;
+  /** The stack's settings, as written to `.env` */
+  env: NodeJS.Dict<string>;
+  backendCli(...args: string[]): Promise<void>;
 }
 
 /** `env.local`: the settings for every stack, and a section per integration */
