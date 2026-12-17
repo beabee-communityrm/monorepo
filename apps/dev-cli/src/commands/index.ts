@@ -2,4 +2,5 @@
 export * from './generate-class-index.ts';
 export * from './generate-index.ts';
 export * from './seed.ts';
+export * from './source.ts';
 export * from './stack.ts';

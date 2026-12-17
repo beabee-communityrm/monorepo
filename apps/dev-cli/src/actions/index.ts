@@ -3,6 +3,7 @@ export * from './generate-class-index.ts';
 export * from './generate-index.ts';
 export * from './seed-apply.ts';
 export * from './seed-list.ts';
+export * from './source-check.ts';
 export * from './stack-destroy.ts';
 export * from './stack-info.ts';
 export * from './stack-stop.ts';

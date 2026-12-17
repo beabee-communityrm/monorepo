@@ -7,6 +7,7 @@ import {
   generateClassIndexCommand,
   generateIndexCommand,
   seedCommand,
+  sourceCommand,
   stackCommand,
 } from './commands/index.ts';
 
@@ -15,6 +16,7 @@ await yargs(hideBin(process.argv))
   .command(generateClassIndexCommand)
   .command(stackCommand)
   .command(seedCommand)
+  .command(sourceCommand)
   .demandCommand(1, 'You need at least one command before moving on')
   .version(packageJson.version)
   .scriptName('yarn dev-cli')

@@ -39,3 +39,15 @@ export function createDataSource(databaseUrl: string): DataSource {
   useUtcTimestamps();
   return new DataSource({ type: 'postgres', url: databaseUrl, entities });
 }
+
+/**
+ * Create a connection without entities in which every transaction is
+ * read-only. Call `initialize()` before using it
+ */
+export function createReadOnlyDataSource(databaseUrl: string): DataSource {
+  return new DataSource({
+    type: 'postgres',
+    url: databaseUrl,
+    extra: { options: '-c default_transaction_read_only=on' },
+  });
+}

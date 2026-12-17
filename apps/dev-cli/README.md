@@ -91,6 +91,16 @@ yarn dev-cli seed list [--json] [--markdown]
 | `test`   | the data the API and browser tests read; changes only when a test needs it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `dev`    | working by hand: `test` plus a login for each state of the home page's contribution card (`dev-<state>@beabee.io` / `BeabeeDev1`; with `stripe`, the card contributors are real Stripe subscriptions and `dev-sepa` pays by SEPA Direct Debit, which needs the default currency EUR), more contacts, open and ended callouts with responses and images, notices, an intro message, the organisation named after the stack with a generated logo (its favicon tells stacks apart), sharing details, a welcome email, and the join flow's background, newsletter and print opt-ins and survey. Grows freely; tests never read it |
 
+### `source check`
+
+Read another beabee database, such as a production instance through a port-forward to its read replica. The connection comes from `SOURCE_DATABASE_URL`, which the developer provides; every transaction is read-only.
+
+```bash
+SOURCE_DATABASE_URL=postgres://… yarn dev-cli source check
+```
+
+`source check` prints the source's last migration, whether this checkout has all of its migrations (its data can only load into a checkout that does), and the row count of each table.
+
 ### `generate-index`
 
 Automatically generates index.ts files that export all TypeScript files in specified directories.
