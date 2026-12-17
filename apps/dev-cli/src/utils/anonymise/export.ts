@@ -168,13 +168,13 @@ export async function exportSource(
       references
     );
 
-    const [lastMigration]: { name: string }[] = await runner.query(
-      'SELECT name FROM migrations ORDER BY timestamp DESC LIMIT 1'
+    const migrations: { name: string }[] = await runner.query(
+      'SELECT name FROM migrations ORDER BY timestamp'
     );
     await writeLine(out, {
-      format: 1,
+      format: 2,
       exportedAt: new Date().toISOString(),
-      migration: lastMigration?.name ?? null,
+      migrations: migrations.map(({ name }) => name),
       kept,
     });
 

@@ -15,9 +15,9 @@ export function readDumpFile(path: string): Readable {
 }
 
 /**
- * Replace the stack database's data with a dump: empty the schema, run this
- * checkout's migrations up to the dump's last one, insert the dump's rows,
- * then run the remaining migrations on them
+ * Replace the stack database's data with a dump: empty the schema, run the
+ * migrations the dump's source has run, insert the dump's rows, then run the
+ * remaining migrations on them
  */
 export async function loadDump(
   stack: StackLocation,
@@ -37,15 +37,18 @@ export async function loadDump(
   const firstLine = await lines.next();
   // The first line of a dump
   const header = JSON.parse(String(firstLine.value)) as DumpHeader;
-  if (header.format !== 1) {
-    throw new Error(`Unknown dump format ${header.format}`);
-  }
-  const lastMigration = migrations.findIndex(
-    ({ name }) => name === header.migration
-  );
-  if (lastMigration === -1) {
+  if (header.format !== 2) {
     throw new Error(
-      `This checkout lacks the dump's last migration ${header.migration}: check out a newer commit`
+      `This checkout can't read dumps of format ${header.format}: export the source again`
+    );
+  }
+  const checkoutMigrations = migrations.map(({ name }) => name);
+  const missing = header.migrations.filter(
+    (name) => !checkoutMigrations.includes(name)
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `This checkout lacks the dump's migrations ${missing.join(', ')}: check out a newer commit`
     );
   }
 
@@ -55,7 +58,11 @@ export async function loadDump(
 
   // A new connection, as connecting installs the extensions the entities use
   const db = createDataSource(stackDatabaseUrl(env));
-  db.setOptions({ migrations: migrations.slice(0, lastMigration + 1) });
+  db.setOptions({
+    migrations: migrations.filter(({ name }) =>
+      header.migrations.includes(name)
+    ),
+  });
   await db.initialize();
   try {
     await db.runMigrations();
@@ -68,6 +75,18 @@ export async function loadDump(
       await manager.query(
         `TRUNCATE ${tables.map(({ tablename }) => db.driver.escape(tablename)).join(', ')} CASCADE`
       );
+
+      const columns: { table_name: string; column_name: string }[] =
+        await manager.query(
+          "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'"
+        );
+      const columnsByTable = new Map<string, Set<string>>();
+      for (const { table_name, column_name } of columns) {
+        columnsByTable.set(
+          table_name,
+          (columnsByTable.get(table_name) ?? new Set()).add(column_name)
+        );
+      }
 
       let batch: DumpRow['row'][] = [];
       let batchTable = '';
@@ -86,6 +105,15 @@ export async function loadDump(
         if (!line) continue;
         // A line of a dump after the header
         const { table, row } = JSON.parse(line) as DumpRow;
+        // json_populate_recordset leaves out keys without a column
+        const unknown = Object.keys(row).filter(
+          (key) => !columnsByTable.get(table)?.has(key)
+        );
+        if (unknown.length > 0) {
+          throw new Error(
+            `The stack's schema has no ${unknown.map((key) => `${table}.${key}`).join(', ')}, which the dump has`
+          );
+        }
         if (table !== batchTable || batch.length === BATCH_SIZE) {
           await insertBatch();
           batchTable = table;
