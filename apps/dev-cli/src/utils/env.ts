@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
 import type { LocalSettings, Stack } from '../types/index.ts';
-import { INTEGRATIONS } from './integrations.ts';
+import { INTEGRATIONS, getIntegrationSettings } from './integrations.ts';
 import { configDir } from './stack.ts';
 
 export const defaultLocalFile = join(configDir, 'env.local');
@@ -103,7 +103,7 @@ export async function writeStackEnv(
   for (const settings of [
     shared,
     ...integrations.map((name) => sections[name] ?? {}),
-    ...integrations.map((name) => INTEGRATIONS[name].set ?? {}),
+    getIntegrationSettings(stack, integrations),
     getStackValues(stack),
   ]) {
     for (const [key, value] of Object.entries(settings)) {

@@ -98,6 +98,7 @@ For all TypeScript, JavaScript, and Vue files:
 - Types/interfaces: package-local in `<pkg>/src/types/` (app or package) | shared across backend+frontend in `packages/common/src/types/` — NEVER inline in action/component/util files. Utils in `src/utils/`.
 - Modularize into smaller reusable pieces
 - Document in code (not separate docs) | Reference existing docs, don't rewrite
+- Docs of a function/option/flag = what it does, never why a caller needs it ("e.g. when…") → the caller's reason goes at the call site or in the commit
 - Local-run docs: verify the README steps from an empty state and fix/extend those; new pages, scripts or feature recipes only when asked
 - English for comments/docs/code
 - Common, understandable naming | variables say what they hold (`completedFlow`, not `completed`): no generic one-word names (`next`, `current`), unless the word is a known term in its context (`next` in a middleware)

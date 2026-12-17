@@ -1,4 +1,4 @@
-import type { StackLocation } from '../types/index.ts';
+import type { StackLocation, StackLogin } from '../types/index.ts';
 import { readStackEnv } from './env.ts';
 import { parseIntegrations } from './integrations.ts';
 import { compose } from './run.ts';
@@ -90,4 +90,10 @@ export async function applyScenario(
   } finally {
     await db.destroy();
   }
+}
+
+/** The logins of a scenario's personas */
+export async function getScenarioLogins(name: string): Promise<StackLogin[]> {
+  const { scenarios } = await import('@beabee/test-utils/seed');
+  return scenarios[name]?.personas ?? [];
 }

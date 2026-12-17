@@ -240,7 +240,7 @@ export const setupMailchimp = async (danger: boolean) => {
   }
 };
 
-export const setupIdp = async () => {
+export const setupIdp = async (skipEmail: boolean) => {
   await runApp(async () => {
     if (!idpService.isEnabled) {
       console.log(
@@ -249,7 +249,7 @@ export const setupIdp = async () => {
       return;
     }
 
-    if (await idpService.setup()) {
+    if (await idpService.setup(skipEmail)) {
       console.log('✅ Identity provider set up');
     } else {
       console.error('❌ Failed to set up identity provider');

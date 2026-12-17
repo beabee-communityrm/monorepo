@@ -2,7 +2,7 @@ import type { StackUpArgs } from '../types/index.ts';
 import { defaultLocalFile, readStackEnv, writeStackEnv } from '../utils/env.ts';
 import { INTEGRATIONS, parseIntegrations } from '../utils/integrations.ts';
 import { compose } from '../utils/run.ts';
-import { applyScenario } from '../utils/seed.ts';
+import { applyScenario, getScenarioLogins } from '../utils/seed.ts';
 import {
   ADMIN_PASSWORD,
   findFreePorts,
@@ -47,16 +47,13 @@ export async function stackUp({
     '--yes'
   );
 
-  if (integrations.includes('stripe')) {
-    const env = await readStackEnv(stack.root);
-    await backendCli(
-      'setup',
-      'integrations',
-      'stripe',
-      '--danger',
-      `--webhook-secret=${env?.BEABEE_STRIPE_WEBHOOKSECRET ?? ''}`,
-      `--membership-product-id=${env?.BEABEE_STRIPE_MEMBERSHIPPRODUCTID ?? ''}`
-    );
+  const ctx = {
+    stack,
+    env: (await readStackEnv(stack.root)) ?? {},
+    backendCli,
+  };
+  for (const name of integrations) {
+    await INTEGRATIONS[name].setup?.(ctx);
   }
 
   // Sets the join form's payment methods to the enabled integrations' only
@@ -69,6 +66,14 @@ export async function stackUp({
 
   if (scenario !== 'none') {
     await applyScenario(stack, scenario);
+  }
+
+  const logins = [
+    { email: getAdminEmail(stack), password: ADMIN_PASSWORD },
+    ...(await getScenarioLogins(scenario)),
+  ];
+  for (const name of integrations) {
+    await INTEGRATIONS[name].seeded?.(ctx, logins);
   }
 
   console.log(`
