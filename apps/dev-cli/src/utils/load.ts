@@ -28,8 +28,9 @@ export async function loadDump(
     throw new Error(`${stack.root} has no stack yet: run stack up first`);
   }
   // Loaded only here: test-utils needs core's build
-  const { createDataSource, migrations, stackDatabaseUrl } =
+  const { createDataSource, stackDatabaseUrl } =
     await import('@beabee/test-utils/database');
+  const { migrations } = await import('@beabee/test-utils/migrations');
 
   const lines = createInterface({ input: dump, crlfDelay: Infinity })[
     Symbol.asyncIterator
