@@ -1,20 +1,20 @@
 import {
   ContributionPeriod,
-  ManualPaymentData,
   PaymentFlowParams,
   PaymentMethod,
+  StartContributionV2Data,
   StartManualContributionData,
+  UpdatePaymentMethodV2Data,
 } from '@beabee/beabee-common';
+import PaymentFlowServiceV2 from '@beabee/core/services/PaymentFlowServiceV2';
 
 import { Type } from 'class-transformer';
 import {
-  Equals,
   IsBoolean,
   IsEnum,
   IsInt,
-  IsOptional,
-  IsString,
   NotEquals,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -23,6 +23,11 @@ import IsValidContributionAmount from '#api/validators/IsValidContributionAmount
 import IsValidPayFee from '#api/validators/IsValidPayFee';
 
 import { StartPaymentFlowDto } from './PaymentFlowDto.js';
+import {
+  PaymentFlowParamsV2Dto,
+  PaymentFlowParamsV2ManualDto,
+  paymentFlowParamsV2Type,
+} from './PaymentFlowParamsV2Dto.js';
 
 export class UpdateContributionDto {
   @IsValidContributionAmount()
@@ -50,19 +55,6 @@ export class StartContributionDto
   paymentMethod!: PaymentFlowParams['paymentMethod'];
 }
 
-export class ManualPaymentDto implements ManualPaymentData {
-  @Equals(PaymentMethod.Manual)
-  method!: PaymentMethod.Manual;
-
-  @IsOptional()
-  @IsString()
-  source?: string;
-
-  @IsOptional()
-  @IsString()
-  reference?: string;
-}
-
 export class StartManualContributionDto implements StartManualContributionData {
   @IsInt()
   amount!: number;
@@ -71,6 +63,37 @@ export class StartManualContributionDto implements StartManualContributionData {
   period!: ContributionPeriod;
 
   @ValidateNested()
-  @Type(() => ManualPaymentDto)
-  payment!: ManualPaymentDto;
+  @Type(() => PaymentFlowParamsV2ManualDto)
+  payment!: PaymentFlowParamsV2ManualDto;
+}
+
+/**
+ * Whether a member can start the flow themselves. One that needs an admin
+ * records what is paid elsewhere: any whole amount, and no fee
+ */
+function isMemberFlow(data: object): boolean {
+  const { payment } = data as StartContributionV2Dto; // The object under validation
+  return !PaymentFlowServiceV2.needsAdmin(payment?.method);
+}
+
+export class StartContributionV2Dto implements StartContributionV2Data {
+  @IsValidContributionAmount(undefined, isMemberFlow)
+  amount!: number;
+
+  @IsEnum(ContributionPeriod)
+  period!: ContributionPeriod;
+
+  @ValidateIf(isMemberFlow)
+  @IsValidPayFee()
+  payFee?: boolean;
+
+  @ValidateNested()
+  @Type(() => Object, paymentFlowParamsV2Type)
+  payment!: PaymentFlowParamsV2Dto;
+}
+
+export class UpdatePaymentMethodV2Dto implements UpdatePaymentMethodV2Data {
+  @ValidateNested()
+  @Type(() => Object, paymentFlowParamsV2Type)
+  payment!: PaymentFlowParamsV2Dto;
 }

@@ -4,18 +4,28 @@ import { Type } from 'class-transformer';
 import {
   IsEmail,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   ValidateNested,
 } from 'class-validator';
 
 import { GetContactOriginDto } from '#api/dto/ContactOriginDto';
-import { StartContributionDto } from '#api/dto/ContributionDto';
+import {
+  StartContributionDto,
+  StartContributionV2Dto,
+} from '#api/dto/ContributionDto';
+import { isPaymentFlowV2Request } from '#api/utils/payment-flow';
 import IsTrustedUrl from '#api/validators/IsTrustedUrl';
 import IsVatNumber from '#api/validators/IsVatNumber';
 
-import { CreatePaymentDto } from './PaymentDto.js';
+import { CreatePaymentDto, CreatePaymentV2Dto } from './PaymentDto.js';
 import { CompletePaymentFlowDto } from './PaymentFlowDto.js';
+
+/** Whether a part of a signup request is for the V2 payment flow */
+function isPaymentFlowV2(part: unknown): boolean {
+  return typeof part === 'object' && !!part && isPaymentFlowV2Request(part);
+}
 
 export class StartSignupFlowDto {
   @IsOptional()
@@ -39,15 +49,25 @@ export class StartSignupFlowDto {
   @IsEmail()
   email!: string;
 
-  @Type(() => StartContributionDto)
+  // A contribution with a payment object is for the V2 payment flow
+  @Type((options) =>
+    isPaymentFlowV2(options?.object.contribution)
+      ? StartContributionV2Dto
+      : StartContributionDto
+  )
   @ValidateNested()
   @IsOptional()
-  contribution?: StartContributionDto;
+  contribution?: StartContributionDto | StartContributionV2Dto;
 
-  @Type(() => CreatePaymentDto)
+  // A one-time payment with a payment object is for the V2 payment flow
+  @Type((options) =>
+    isPaymentFlowV2(options?.object.oneTimePayment)
+      ? CreatePaymentV2Dto
+      : CreatePaymentDto
+  )
   @ValidateNested()
   @IsOptional()
-  oneTimePayment?: CreatePaymentDto;
+  oneTimePayment?: CreatePaymentDto | CreatePaymentV2Dto;
 
   @Type(() => GetContactOriginDto)
   @ValidateNested()
@@ -79,6 +99,10 @@ export class ConfirmSignupResultDto implements ConfirmSignupResult {
   @IsOptional()
   @IsString()
   paymentClientSecret?: string;
+
+  @IsOptional()
+  @IsIn(['expired', 'failed'])
+  paymentError?: NonNullable<ConfirmSignupResult['paymentError']>;
 }
 
 export class CompleteSignupFlowDto extends CompletePaymentFlowDto {

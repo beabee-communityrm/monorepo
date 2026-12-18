@@ -1,6 +1,13 @@
-import { BadRequestError, NotFoundError } from '@beabee/core/errors';
+import {
+  BadRequestError,
+  NotFoundError,
+  PaymentRequiresActionError,
+  UnauthorizedError,
+} from '@beabee/core/errors';
 import { isOidcEnabled } from '@beabee/core/lib/oidc';
+import PaymentFlowServiceV2 from '@beabee/core/services/PaymentFlowServiceV2';
 import SignupService from '@beabee/core/services/SignupService';
+import { PaymentFlowForm } from '@beabee/core/type';
 import { normalizeEmailAddress } from '@beabee/core/utils/email';
 import { getMonthlyAmount } from '@beabee/core/utils/payment';
 
@@ -15,7 +22,11 @@ import {
   UseBefore,
 } from 'routing-controllers';
 
-import { PaymentFlowResultDto } from '#api/dto/PaymentFlowDto';
+import {
+  CompletePaymentFlowV2Dto,
+  PaymentFlowResultDto,
+} from '#api/dto/PaymentFlowDto';
+import { PaymentFlowParamsV2Dto } from '#api/dto/PaymentFlowParamsV2Dto';
 import {
   CompleteSignupFlowDto,
   ConfirmSignupResultDto,
@@ -23,6 +34,8 @@ import {
 } from '#api/dto/SignupFlowDto';
 import { SignupConfirmEmailParams } from '#api/params/SignupConfirmEmailParams';
 import { grantDirectLogin, login } from '#api/utils/auth';
+import { isPaymentFlowV2Request } from '#api/utils/payment-flow';
+import { validateOrReject } from '#api/utils/validation';
 
 import { RateLimit } from '../decorators/index.js';
 
@@ -62,17 +75,27 @@ export class SignupController {
 
     if (data.contribution) {
       // Handle a recurring contribution sign up
+      const form = {
+        action: 'start-contribution' as const,
+        monthlyAmount: getMonthlyAmount(
+          data.contribution.amount,
+          data.contribution.period
+        ),
+        payFee: !!data.contribution.payFee,
+        period: data.contribution.period,
+      };
+      // A contribution with a payment object goes to the V2 payment flow
+      if (isPaymentFlowV2Request(data.contribution)) {
+        return await this.startSignupV2(
+          signupForm,
+          form,
+          data.contribution.payment
+        );
+      }
+
       const result = await SignupService.startSignupWithPayment(
         signupForm,
-        {
-          action: 'start-contribution',
-          monthlyAmount: getMonthlyAmount(
-            data.contribution.amount,
-            data.contribution.period
-          ),
-          payFee: data.contribution.payFee,
-          period: data.contribution.period,
-        },
+        form,
         {
           paymentMethod: data.contribution.paymentMethod,
           completeUrl: data.contribution.completeUrl,
@@ -81,13 +104,24 @@ export class SignupController {
       return plainToInstance(PaymentFlowResultDto, result);
     } else if (data.oneTimePayment) {
       // Handle a one-time payment sign up
+      const form = {
+        action: 'create-one-time-payment' as const,
+        amount: data.oneTimePayment.amount,
+        payFee: data.oneTimePayment.payFee,
+      };
+      // A one-time payment with a payment object goes to the V2 payment
+      // flow, which takes it now
+      if (isPaymentFlowV2Request(data.oneTimePayment)) {
+        return await this.startSignupV2(
+          signupForm,
+          form,
+          data.oneTimePayment.payment
+        );
+      }
+
       const result = await SignupService.startSignupWithPayment(
         signupForm,
-        {
-          action: 'create-one-time-payment',
-          amount: data.oneTimePayment.amount,
-          payFee: data.oneTimePayment.payFee,
-        },
+        form,
         {
           paymentMethod: data.oneTimePayment.paymentMethod,
           completeUrl: data.oneTimePayment.completeUrl,
@@ -108,7 +142,21 @@ export class SignupController {
       user: { points: 5, duration: 60 }, // Same limit for consistency (though authenticated users don't use this endpoint)
     })
   )
-  async completeSignup(@Body() data: CompleteSignupFlowDto): Promise<void> {
+  async completeSignup(
+    // The request shapes have no common class, so each is validated here
+    @Body({ validate: false })
+    body: CompleteSignupFlowDto | CompletePaymentFlowV2Dto
+  ): Promise<void> {
+    // A completion with a payment object is of the V2 payment flow
+    if (isPaymentFlowV2Request(body)) {
+      const data = plainToInstance(CompletePaymentFlowV2Dto, body);
+      await validateOrReject(data);
+      await SignupService.completeSignupWithPaymentV2(data.payment.id);
+      return;
+    }
+
+    const data = plainToInstance(CompleteSignupFlowDto, body);
+    await validateOrReject(data);
     await SignupService.advanceSignupWithPayment(data.paymentFlowId, data);
   }
 
@@ -131,6 +179,7 @@ export class SignupController {
     const {
       contact,
       clientSecret,
+      paymentError,
       postConfirmUrl,
       confirmedAt,
       loginOnConfirm,
@@ -153,6 +202,42 @@ export class SignupController {
     return plainToInstance(ConfirmSignupResultDto, {
       postConfirmUrl,
       ...(clientSecret && { paymentClientSecret: clientSecret }),
+      ...(paymentError && { paymentError }),
     });
+  }
+
+  /**
+   * Start a signup with the V2 payment flow
+   *
+   * @param signupForm Who signs up
+   * @param form What the payment is for
+   * @param payment How it is paid
+   * @returns Where to send the member, if their provider sends them away
+   */
+  private async startSignupV2(
+    signupForm: Parameters<typeof SignupService.startSignupWithPaymentV2>[0],
+    form: PaymentFlowForm,
+    payment: PaymentFlowParamsV2Dto
+  ): Promise<PaymentFlowResultDto | undefined> {
+    // Nobody is logged in at a signup
+    if (PaymentFlowServiceV2.needsAdmin(payment.method)) {
+      throw new UnauthorizedError();
+    }
+
+    const result = await SignupService.startSignupWithPaymentV2(
+      signupForm,
+      form,
+      payment
+    );
+    switch (result.status) {
+      case 'redirect':
+        return plainToInstance(PaymentFlowResultDto, {
+          redirectUrl: result.redirectUrl,
+        });
+      case 'requires-action':
+        throw new PaymentRequiresActionError(result.clientSecret);
+      case 'done':
+        return undefined;
+    }
   }
 }

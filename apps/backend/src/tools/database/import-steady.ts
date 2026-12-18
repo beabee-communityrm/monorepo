@@ -2,6 +2,7 @@ import {
   Address,
   ContributionPeriod,
   ContributionType,
+  PaymentMethod,
 } from '@beabee/beabee-common';
 import { getRepository } from '@beabee/core/database';
 import { Contact, ContactRole } from '@beabee/core/models';
@@ -9,6 +10,7 @@ import { ContactTagAssignment } from '@beabee/core/models';
 import { runApp } from '@beabee/core/server';
 import ContactRoleService from '@beabee/core/services/ContactRoleService';
 import ContactsService from '@beabee/core/services/ContactsService';
+import PaymentFlowServiceV2 from '@beabee/core/services/PaymentFlowServiceV2';
 import PaymentService from '@beabee/core/services/PaymentService';
 import { normalizeEmailAddress } from '@beabee/core/utils/email';
 
@@ -128,12 +130,16 @@ function getDeliveryAddress(row: SteadyRow): [boolean, Address | null] {
 async function setContributionData(contact: Contact, row: SteadyRow) {
   const period = convertPeriod(row.subscription_period);
 
-  await PaymentService.setManualContribution(contact, {
-    source: 'Steady',
-    reference: row.plan_name,
-    period,
-    monthlyAmount: row.plan_monthly_amount_cents / 100,
-  });
+  await PaymentFlowServiceV2.startPaymentFlow(
+    contact,
+    {
+      action: 'start-contribution',
+      period,
+      monthlyAmount: row.plan_monthly_amount_cents / 100,
+      payFee: false,
+    },
+    { method: PaymentMethod.Manual, source: 'Steady', reference: row.plan_name }
+  );
 }
 
 /**

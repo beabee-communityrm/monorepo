@@ -4,6 +4,7 @@ import {
   NewsletterStatus,
   PaymentFlowParams,
   PaymentFlowParamsStripe,
+  PaymentFlowParamsV2,
   PaymentFlowResult,
   PaymentMethod,
   RESET_SECURITY_FLOW_TYPE,
@@ -11,7 +12,12 @@ import {
 
 import config from '#config/config';
 import { getRepository } from '#database';
-import { DuplicateEmailError, NotFoundError } from '#errors/index';
+import {
+  DuplicateEmailError,
+  NotFoundError,
+  PaymentFailedError,
+  TOKEN_EXPIRED_SUBCODE,
+} from '#errors/index';
 import { isOidcEnabled } from '#lib/oidc';
 import { log as mainLogger } from '#logging';
 import { Contact, PaymentFlow, SignupFlow } from '#models/index';
@@ -21,11 +27,15 @@ import IdpService from '#services/IdpService';
 import NewsletterService from '#services/NewsletterService';
 import OptionsService from '#services/OptionsService';
 import PaymentFlowService from '#services/PaymentFlowService';
+import PaymentFlowServiceV2 from '#services/PaymentFlowServiceV2';
 import {
   CompletedPaymentFlowData,
   FinalizedSignup,
   PaymentFlowForm,
+  PaymentFlowResultV2,
+  TakenPaymentFlow,
 } from '#type/index';
+import { isPaymentFlowParamsV2, isPaymentFlowV2 } from '#utils/payment';
 
 import ResetSecurityFlowService from './ResetSecurityFlowService.js';
 
@@ -98,6 +108,75 @@ class SignupService {
   }
 
   /**
+   * Starts a signup flow whose request names how it is paid. The payment
+   * flow is stored. A provider that sends the member away has the signup go
+   * on at completeSignupWithPaymentV2, any other gets the confirmation email
+   * sent now. A contribution starts when the email address is confirmed, a
+   * one-time payment is taken at once, for a contact that is created or
+   * found for it
+   * @param signupData - User signup information
+   * @param form - What the payment is for
+   * @param params - How it is paid
+   * @returns Where to send the member, or the client secret of a one-time
+   * payment they still have to authenticate
+   * @throws PaymentFailedError if a one-time payment fails
+   */
+  async startSignupWithPaymentV2(
+    signupData: SignupData,
+    form: PaymentFlowForm,
+    params: PaymentFlowParamsV2
+  ): Promise<PaymentFlowResultV2> {
+    const storedFlow = await PaymentFlowServiceV2.storePaymentFlow(
+      form,
+      params
+    );
+    const { id } = await getRepository(SignupFlow).save({
+      ...signupData,
+      paymentFlowId: storedFlow.id,
+    });
+    if (storedFlow.redirectUrl) {
+      return { status: 'redirect', redirectUrl: storedFlow.redirectUrl };
+    }
+
+    const finalized =
+      form.action === 'create-one-time-payment'
+        ? await this.finalizeSignup(id)
+        : undefined;
+
+    await this.sendConfirmationEmail(
+      await getRepository(SignupFlow).findOneOrFail({
+        where: { id },
+        relations: { paymentFlow: true },
+      })
+    );
+    return finalized?.clientSecret
+      ? { status: 'requires-action', clientSecret: finalized.clientSecret }
+      : { status: 'done' };
+  }
+
+  /**
+   * Goes on with a signup whose member has returned from the redirect their
+   * payment provider sent them on: the confirmation email is sent. The
+   * provider is asked for what they set up once the email address is
+   * confirmed
+   * @param paymentFlowId - The provider's ID for the redirect
+   */
+  async completeSignupWithPaymentV2(paymentFlowId: string): Promise<void> {
+    // A flow that didn't send the member away has no ID to return with
+    const signupFlow = paymentFlowId
+      ? await getRepository(SignupFlow).findOne({
+          where: { paymentFlow: { paymentFlowId } },
+          relations: { paymentFlow: true },
+        })
+      : null;
+    if (!signupFlow?.paymentFlow || !isPaymentFlowV2(signupFlow.paymentFlow)) {
+      throw new NotFoundError();
+    }
+
+    await this.sendConfirmationEmail(signupFlow);
+  }
+
+  /**
    * Advances a signup flow with payment by updating the payment flow form data
    * and sending confirmation email.
    *
@@ -114,21 +193,26 @@ class SignupService {
       relations: { paymentFlow: true },
     });
 
-    if (!signupFlow?.paymentFlow) {
+    const paymentFlow = signupFlow?.paymentFlow;
+    // A V2 flow that is stored has nothing to advance
+    if (
+      !signupFlow ||
+      !paymentFlow ||
+      isPaymentFlowParamsV2(paymentFlow.params)
+    ) {
       throw new NotFoundError();
     }
 
     // TODO: remove once payment flow logic reworked
     for (const key of ['firstname', 'lastname', 'vatNumber'] as const) {
       if (data[key]) {
-        (signupFlow.paymentFlow.params as PaymentFlowParamsStripe)[key] =
-          data[key];
+        (paymentFlow.params as PaymentFlowParamsStripe)[key] = data[key];
       }
     }
-    await getRepository(PaymentFlow).save(signupFlow.paymentFlow);
+    await getRepository(PaymentFlow).save(paymentFlow);
 
     // Finalise one-time payments early
-    if (signupFlow.paymentFlow.form.action === 'create-one-time-payment') {
+    if (paymentFlow.form.action === 'create-one-time-payment') {
       // Ignore a failure to create a contact here. This means this flow is
       // being processed elsewhere, probably because the user opened the URL
       // twice accidentally. Don't send the confirmation email though as
@@ -191,6 +275,7 @@ class SignupService {
       // TODO: remove once payment flow logic is reworked
       if (
         signupFlow.paymentFlow &&
+        !isPaymentFlowParamsV2(signupFlow.paymentFlow.params) &&
         signupFlow.paymentFlow.params.paymentMethod !==
           PaymentMethod.GoCardlessDirectDebit
       ) {
@@ -278,14 +363,31 @@ class SignupService {
     const loginOnConfirm =
       !existingContact || !(await this.hasCredential(existingContact));
 
-    const completedFlow = signupFlow.paymentFlow
-      ? await PaymentFlowService.completePaymentFlowAndGetData(
-          signupFlow.paymentFlow
-        )
-      : undefined;
+    const paymentFlow = signupFlow.paymentFlow;
+    // The params tell which payment flow service the flow belongs to. A V2
+    // flow is stored and only started once the contact exists
+    const paymentFlowV2 =
+      paymentFlow && isPaymentFlowV2(paymentFlow) ? paymentFlow : undefined;
+
+    const completedFlow =
+      paymentFlow && !isPaymentFlowV2(paymentFlow)
+        ? await PaymentFlowService.completePaymentFlowAndGetData(paymentFlow)
+        : undefined;
     // A payment flow but nothing came back from the payment provicer
-    if (signupFlow.paymentFlow && !completedFlow) {
+    if (paymentFlow && !paymentFlowV2 && !completedFlow) {
       return;
+    }
+
+    let takenFlow: TakenPaymentFlow | undefined;
+    let paymentError: FinalizedSignup['paymentError'];
+    if (paymentFlowV2) {
+      try {
+        takenFlow = await PaymentFlowServiceV2.takeStoredPaymentFlow(
+          paymentFlowV2.id
+        );
+      } catch (err) {
+        paymentError = this.getPaymentError(err, paymentFlowV2.form);
+      }
     }
 
     const newsletterGroups = this.getKnownNewsletterGroups(signupFlow);
@@ -307,24 +409,42 @@ class SignupService {
       (await this.createContactFromSignup(
         signupFlow,
         newsletterGroups,
-        completedFlow?.data
+        takenFlow?.contactData ?? completedFlow?.data
       ));
 
-    const clientSecret = completedFlow
-      ? (
-          await PaymentFlowService.processCompletedFlow(
-            contact,
-            completedFlow.flow
-          )
-        )?.clientSecret
-      : undefined;
+    let clientSecret: string | undefined;
+    if (takenFlow) {
+      try {
+        const result = await PaymentFlowServiceV2.startTakenPaymentFlow(
+          contact,
+          takenFlow
+        );
+        if (result.status === 'requires-action') {
+          clientSecret = result.clientSecret;
+        }
+      } catch (err) {
+        paymentError = this.getPaymentError(err, takenFlow.flow.form);
+      }
+    } else if (completedFlow) {
+      clientSecret = (
+        await PaymentFlowService.processCompletedFlow(
+          contact,
+          completedFlow.flow
+        )
+      )?.clientSecret;
+    }
 
-    // Only send welcome email to non-payment signups or those starting a
-    // contribution. One-time contributors get a separate email
-    if (
-      !signupFlow.paymentFlow ||
-      signupFlow.paymentFlow.form.action === 'start-contribution'
+    if (paymentError) {
+      await EmailService.sendTemplateToContact(
+        'contribution-didnt-start',
+        contact
+      );
+    } else if (
+      !paymentFlow ||
+      paymentFlow.form.action === 'start-contribution'
     ) {
+      // Only send welcome email to non-payment signups or those starting a
+      // contribution. One-time contributors get a separate email
       await EmailService.sendTemplateToContact('welcome', contact);
     }
 
@@ -339,7 +459,31 @@ class SignupService {
       confirmedAt: null,
       loginOnConfirm,
       ...(clientSecret && { clientSecret }),
+      ...(paymentError && { paymentError }),
     };
+  }
+
+  /**
+   * Tells why the payment of a signup failed. A contribution whose payment
+   * fails leaves the signup to finish without it. A one-time payment is taken
+   * in the request that asked for it, so its failure is that request's error
+   * @param err - What the payment flow threw
+   * @param form - What the payment is for
+   * @returns Why the contribution was not started
+   * @throws The error, unless it is a contribution's failed payment
+   */
+  private getPaymentError(
+    err: unknown,
+    form: PaymentFlowForm
+  ): NonNullable<FinalizedSignup['paymentError']> {
+    if (
+      err instanceof PaymentFailedError &&
+      form.action === 'start-contribution'
+    ) {
+      log.info(`Payment of a signup failed with ${err.subCode}`);
+      return err.subCode === TOKEN_EXPIRED_SUBCODE ? 'expired' : 'failed';
+    }
+    throw err;
   }
 
   /**
@@ -400,7 +544,7 @@ class SignupService {
   private async createContactFromSignup(
     signupFlow: SignupFlow,
     newsletterGroups: string[] | undefined,
-    paymentData: CompletedPaymentFlowData | undefined
+    paymentData: Partial<CompletedPaymentFlowData> | undefined
   ): Promise<Contact> {
     const firstname = signupFlow.firstname || paymentData?.firstname;
     const lastname = signupFlow.lastname || paymentData?.lastname;

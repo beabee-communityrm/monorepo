@@ -31,7 +31,6 @@ import EmailService from '#services/EmailService';
 import NewsletterService from '#services/NewsletterService';
 import {
   CompletedPaymentFlow,
-  ManualContributionForm,
   PaymentFlowForm,
   UpdateContributionForm,
   UpdateContributionResult,
@@ -141,50 +140,6 @@ class PaymentService {
   }
 
   /**
-   * Set or replace a contact's manual contribution. Whatever the contact had
-   * before is released first
-   *
-   * @param contact The contact
-   * @param form The manual contribution
-   */
-  async setManualContribution(
-    contact: Contact,
-    form: ManualContributionForm
-  ): Promise<void> {
-    log.info('Set manual contribution for contact ' + contact.id);
-
-    const contribution = await this.getContribution(contact);
-    const accounts = await this.getAccounts(contact);
-    if (accounts.find((a) => a.method)?.method !== PaymentMethod.Manual) {
-      await this.release(contact, contribution, accounts);
-      await this.setAccountMethod(
-        contact,
-        PaymentProviderName.Manual,
-        PaymentMethod.Manual
-      );
-    }
-
-    const provider = new ManualProvider(
-      contact,
-      contribution,
-      this.newAccount(contact, PaymentProviderName.Manual)
-    );
-    await provider.updatePaymentSource(form.source, form.reference);
-    await this.updateWithProvider(
-      contact,
-      contribution,
-      provider,
-      PaymentProviderName.Manual,
-      {
-        monthlyAmount: form.monthlyAmount,
-        period: form.period,
-        payFee: false,
-        prorate: false,
-      }
-    );
-  }
-
-  /**
    * Remove a contact's contribution, releasing whatever the contact had
    *
    * @param contact The contact
@@ -291,6 +246,22 @@ class PaymentService {
     );
   }
 
+  /**
+   * Get a contact's provider of the given name, with the account they have
+   * there or a new one
+   */
+  async getProvider(
+    contact: Contact,
+    name: PaymentProviderName
+  ): Promise<PaymentProvider> {
+    return this.providerFor(
+      contact,
+      await this.getContribution(contact),
+      await this.getAccounts(contact),
+      name
+    );
+  }
+
   private providerFor(
     contact: Contact,
     contribution: ContactContribution,
@@ -309,10 +280,7 @@ class PaymentService {
    * Whether a subscription pays for the contact's membership. With a
    * membership that has run out the subscription is failing
    */
-  private isCollecting(
-    contact: Contact,
-    contribution: ContactContribution
-  ): boolean {
+  isCollecting(contact: Contact, contribution: ContactContribution): boolean {
     return !!contribution.subscriptionId && !!contact.membership?.isActive;
   }
 
@@ -443,10 +411,36 @@ class PaymentService {
       flow,
     });
 
+    return await this.applyPaymentFlow(
+      contact,
+      flow.form,
+      flow.params.paymentMethod,
+      (provider) => provider.processPaymentFlow(flow as any) // TODO: improve type
+    );
+  }
+
+  /**
+   * Apply a payment flow to a contact. What the contact had is released first
+   * if the flow replaces the kind of payment method, then the provider carries
+   * the flow out, and a contribution it starts is recorded
+   *
+   * @param contact The contact
+   * @param form What the payment is for
+   * @param newMethod The payment method it is paid with
+   * @param process Has the provider carry out the flow
+   * @returns The contribution the flow started, if it is for one
+   */
+  async applyPaymentFlow(
+    contact: Contact,
+    form: PaymentFlowForm,
+    newMethod: PaymentMethod,
+    process: (
+      provider: PaymentProvider
+    ) => Promise<UpdateContributionResult | undefined>
+  ): Promise<UpdateContributionResult | undefined> {
     const contribution = await this.getContribution(contact);
     const accounts = await this.getAccounts(contact);
 
-    const newMethod = flow.params.paymentMethod;
     const newProvider = getPaymentProviderName(newMethod);
     const account =
       accounts.find((a) => a.provider === newProvider) ||
@@ -455,7 +449,7 @@ class PaymentService {
       ));
 
     // One-time payments don't save their payment method
-    if (this.changesPaymentMethod(flow.form, accounts, newMethod)) {
+    if (this.changesPaymentMethod(form, accounts, newMethod)) {
       log.info('Changing payment method, releasing the previous one');
       // The new provider now collects a contribution that a provider
       // collected before
@@ -474,13 +468,11 @@ class PaymentService {
       account.mandateId = null;
     }
 
-    const ret = await new PaymentProviders[newProvider](
-      contact,
-      contribution,
-      account
-    ).processPaymentFlow(flow as any); // TODO: improve type
+    const ret = await process(
+      new PaymentProviders[newProvider](contact, contribution, account)
+    );
 
-    if (flow.form.action === 'start-contribution') {
+    if (form.action === 'start-contribution') {
       await this.handlePostContributionUpdate(contact, contribution);
 
       await ActivityService.addEvent({

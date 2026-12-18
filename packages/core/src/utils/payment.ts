@@ -2,6 +2,9 @@ import {
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
+  PaymentFlowParams,
+  PaymentFlowParamsV2,
+  PaymentFlowParamsV2Stripe,
   PaymentMethod,
   calcPaymentFee,
   getActualAmount,
@@ -11,15 +14,57 @@ import { addMonths } from 'date-fns/addMonths';
 import { getYear } from 'date-fns/getYear';
 import { setYear } from 'date-fns/setYear';
 import { sub } from 'date-fns/sub';
+import { createHash } from 'node:crypto';
 
 import config from '#config/config';
 import {
   Contact,
   ContactContribution,
   ContactPaymentAccount,
+  PaymentFlow,
 } from '#models/index';
 import { PaymentFlowForm, UpdateContributionForm } from '#type/index';
 import { PaymentProviderName } from '#type/payment-provider-name';
+
+/**
+ * Whether the params of a stored payment flow are PaymentFlowServiceV2's.
+ * Both services keep their flows in the same table: V2 params name a method,
+ * PaymentFlowService's a paymentMethod
+ *
+ * @param params The params of a stored payment flow
+ */
+export function isPaymentFlowParamsV2(
+  params: PaymentFlowParams | PaymentFlowParamsV2
+): params is PaymentFlowParamsV2 {
+  return 'method' in params;
+}
+
+/**
+ * Whether a stored payment flow is one of PaymentFlowServiceV2, going by its
+ * params
+ *
+ * @param flow A stored payment flow
+ */
+export function isPaymentFlowV2(
+  flow:
+    | PaymentFlow<PaymentFlowParams | PaymentFlowParamsV2>
+    | PaymentFlow<PaymentFlowParams>
+    | PaymentFlow<PaymentFlowParamsV2>
+): flow is PaymentFlow<PaymentFlowParamsV2> {
+  return isPaymentFlowParamsV2(flow.params);
+}
+
+/**
+ * Whether the params of a V2 payment flow are Stripe's, which carry the
+ * confirmation token the member's browser created
+ *
+ * @param params The params of a V2 payment flow
+ */
+export function isPaymentFlowParamsV2Stripe(
+  params: PaymentFlowParamsV2
+): params is PaymentFlowParamsV2Stripe {
+  return 'token' in params;
+}
 
 /**
  * Get the provider that handles a payment method
@@ -38,6 +83,24 @@ export function getPaymentProviderName(
     default:
       return PaymentProviderName.Stripe;
   }
+}
+
+/**
+ * Get the ID of the payment flow a token starts. A token always gives the
+ * same ID, so the flow of a second payment with it can't be stored
+ *
+ * @param token The token
+ * @returns The ID, in the form of a UUID
+ */
+export function getTokenFlowId(token: string): string {
+  const hash = createHash('sha256').update(token).digest('hex');
+  return [
+    hash.slice(0, 8),
+    hash.slice(8, 12),
+    hash.slice(12, 16),
+    hash.slice(16, 20),
+    hash.slice(20, 32),
+  ].join('-');
 }
 
 /**

@@ -29,8 +29,13 @@ function getPeriod(
     : undefined;
 }
 
+/**
+ * A whole amount of at least the minimum for its period
+ * @param hasMinimum Whether the minimum applies to the validated object
+ */
 export default function IsValidContributionAmount(
-  validationOptions?: ValidationOptions
+  validationOptions?: ValidationOptions,
+  hasMinimum: (object: object) => boolean = () => true
 ): PropertyDecorator {
   return ValidateBy(
     {
@@ -39,7 +44,9 @@ export default function IsValidContributionAmount(
         validate: (value, args) => {
           const period = getPeriod(args);
           return (
-            !!period && Number.isInteger(value) && value >= getMinAmount(period)
+            !!period &&
+            Number.isInteger(value) &&
+            (!hasMinimum(args!.object) || value >= getMinAmount(period))
           );
         },
         defaultMessage: buildMessage((eachPrefix, args) => {

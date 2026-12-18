@@ -1,10 +1,12 @@
 import {
+  type CompletePaymentFlowV2Data,
   type ContactContributionData,
   ContributionPeriod,
   type PaymentFlowResult,
   type Serial,
   type SetContributionData,
   type StartContributionData,
+  type StartContributionV2Data,
   type StartManualContributionData,
 } from '@beabee/beabee-common';
 
@@ -94,33 +96,56 @@ export class ContactContributionClient extends BaseClient {
   }
 
   /**
+   * Deserialize the answer to a payment flow request
+   * @param data - Where to send the contact, or their contribution
+   * @returns The same, with the contribution's dates as dates
+   */
+  static deserializeFlowResult(
+    data: Serial<PaymentFlowResult | ContactContributionData>
+  ): PaymentFlowResult | ContactContributionData {
+    return 'type' in data ? this.deserialize(data) : data;
+  }
+
+  /**
    * Start a new contribution
    * @param id - The contact ID, or `me` for the current user
+   * @param startData - The contribution. With a `payment` object it names how
+   * it is paid, and the answer is the contribution unless the provider sends
+   * the contact away first
    */
   async start(
     id: string,
     startData: StartContributionData
-  ): Promise<PaymentFlowResult> {
-    const { data } = await this.fetch.post<Serial<PaymentFlowResult>>(
-      `/${id}/contribution`,
-      startData
-    );
-    return data;
+  ): Promise<PaymentFlowResult>;
+  async start(
+    id: string,
+    startData: StartContributionV2Data
+  ): Promise<PaymentFlowResult | ContactContributionData>;
+  async start(
+    id: string,
+    startData: StartContributionData | StartContributionV2Data
+  ): Promise<PaymentFlowResult | ContactContributionData> {
+    const { data } = await this.fetch.post<
+      Serial<PaymentFlowResult | ContactContributionData>
+    >(`/${id}/contribution`, startData);
+    return ContactContributionClient.deserializeFlowResult(data);
   }
 
   /**
    * Complete starting a contribution
    * @param id - The contact ID, or `me` for the current user
+   * @param paymentFlow - The ID of the payment flow, or the `payment` object
+   * of one that was started with a `payment` object
    */
   async completeStart(
     id: string,
-    paymentFlowId: string
+    paymentFlow: string | CompletePaymentFlowV2Data
   ): Promise<ContactContributionData> {
     const { data } = await this.fetch.post<Serial<ContactContributionData>>(
       `/${id}/contribution/complete`,
-      {
-        paymentFlowId,
-      }
+      typeof paymentFlow === 'string'
+        ? { paymentFlowId: paymentFlow }
+        : paymentFlow
     );
     return ContactContributionClient.deserialize(data);
   }

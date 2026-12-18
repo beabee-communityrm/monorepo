@@ -1,4 +1,5 @@
 import type { PaymentMethod } from '../data/index.js';
+import type { StripePaymentMethod } from './index.js';
 
 export interface PaymentFlowParamsGoCardless {
   paymentMethod: PaymentMethod.GoCardlessDirectDebit;
@@ -6,12 +7,7 @@ export interface PaymentFlowParamsGoCardless {
 }
 
 export interface PaymentFlowParamsStripe {
-  paymentMethod:
-    | PaymentMethod.StripeCard
-    | PaymentMethod.StripeBACS
-    | PaymentMethod.StripeSEPA
-    | PaymentMethod.StripePayPal
-    | PaymentMethod.StripeIdeal;
+  paymentMethod: StripePaymentMethod;
   completeUrl: string;
   firstname?: string;
   lastname?: string;

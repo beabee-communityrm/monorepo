@@ -9,17 +9,23 @@ import config from '../config/config.js';
 import { getRepository } from '../database.js';
 import { log as mainLogger } from '../logging.js';
 import { Contact, Payment } from '../models/index.js';
+import { StripeFlowProviderV2 } from '../providers/payment-flow/StripeFlowProviderV2.js';
 import ActivityService from '../services/ActivityService.js';
 import ContactRoleService from '../services/ContactRoleService.js';
 import EmailService from '../services/EmailService.js';
+import PaymentFlowServiceV2 from '../services/PaymentFlowServiceV2.js';
 import PaymentService from '../services/PaymentService.js';
 import { PaymentProviderName } from '../type/payment-provider-name.js';
 import { STRIPE_WEBHOOK_EVENTS } from './stripe.js';
 import {
   convertInvoiceToPayment,
   deleteSubscription,
+  getPaymentFlowId,
   getSalesTaxRateObject,
+  isAcceptedOneTimePaymentInvoice,
   isOneTimePaymentInvoice,
+  isPaymentMethodReplacement,
+  isTokenOneTimePaymentInvoice,
   stripe,
 } from './stripe.js';
 
@@ -90,6 +96,9 @@ export class StripeWebhookEventHandler {
       case 'payment_method.detached':
         await this.handlePaymentMethodDetached(event.data.object);
         break;
+      case 'setup_intent.succeeded':
+        await this.handleSetupIntentSucceeded(event.data.object);
+        break;
     }
   }
 
@@ -116,8 +125,9 @@ export class StripeWebhookEventHandler {
 
   /**
    * Handles subscription updates: a subscription that never started revokes
-   * the membership, and a pending update that has been applied or expired
-   * resolves the contact's next amount
+   * the membership and drops a payment method that was never authenticated,
+   * and a pending update that has been applied or expired resolves the
+   * contact's next amount
    * @param subscription The updated Stripe subscription
    * @param previousAttributes The attributes changed by this update
    */
@@ -133,6 +143,7 @@ export class StripeWebhookEventHandler {
         log.info(
           `Subscription ${subscription.id} never started, revoking membership from ${contact.id}`
         );
+        await this.dropUnattachedPaymentMethod(contact);
         await this.revokeUnpaidMembership(contact);
       }
     }
@@ -326,6 +337,7 @@ export class StripeWebhookEventHandler {
         return;
       }
 
+      await this.completePaidStart(contact, invoice);
       await this.updateContributionAfterPayment(contact, line);
     } else if (isOneTimePaymentInvoice(invoice) && sendEmail) {
       await EmailService.sendTemplateToContact('one-time-donation', contact, {
@@ -370,6 +382,24 @@ export class StripeWebhookEventHandler {
       declineCode: intent?.last_payment_error?.decline_code,
     });
 
+    // The payment hasn't failed while the member can still authenticate it,
+    // Stripe sends the event again if they don't. Nobody is offered the
+    // authentication of a one-time payment that charges a saved payment
+    // method, so that one has failed
+    if (
+      intent?.status === 'requires_action' &&
+      (!isOneTimePaymentInvoice(invoice) ||
+        isTokenOneTimePaymentInvoice(invoice))
+    ) {
+      return;
+    }
+
+    // An event that is handled late can find the payment made since. Without
+    // this a first payment's event would revoke the membership it paid for
+    if (intent?.status === 'succeeded') {
+      return;
+    }
+
     await ActivityService.addEvent({
       eventType: ActivityEventType.ContactPaymentFailed,
       targetId: contact.id,
@@ -388,20 +418,27 @@ export class StripeWebhookEventHandler {
 
     // The event holds the invoice as it was when the event was created, so a
     // redelivered or second failure event would still see it as open
-    const { status } = await stripe.invoices.retrieve(invoice.id);
+    const currentInvoice = await stripe.invoices.retrieve(invoice.id);
 
     // At the moment just marks as uncollectible straight away and therefore
     // cancels any retry schedule. This could change in the future if it is
     // supported
-    if (status === 'open') {
+    if (currentInvoice.status === 'open') {
       log.info(`Marking invoice ${invoice.id} as uncollectible `);
       await stripe.invoices.markUncollectible(invoice.id);
 
-      await EmailService.sendTemplateToContact(
-        'one-time-donation-failed',
-        contact,
-        { amount: invoice.total / 100 }
-      );
+      // A member who pays with a confirmation token sees the payment fail in
+      // the browser, unless they had been told that it was taken
+      if (
+        !isTokenOneTimePaymentInvoice(invoice) ||
+        isAcceptedOneTimePaymentInvoice(currentInvoice)
+      ) {
+        await EmailService.sendTemplateToContact(
+          'one-time-donation-failed',
+          contact,
+          { amount: invoice.total / 100 }
+        );
+      }
     }
   }
 
@@ -537,6 +574,124 @@ export class StripeWebhookEventHandler {
         mandateId: paymentMethod.id,
         contactId: contact.id,
       });
+      await PaymentService.updateAccount(contact, PaymentProviderName.Stripe, {
+        mandateId: null,
+      });
+    }
+  }
+
+  /**
+   * Finishes the payment of a setup intent that replaces a payment method.
+   * The payment's flow says what else it changes, and whether the request
+   * that started it has done all of this already. Without a flow only the
+   * payment method is replaced. Only setup intents with our marker on one of
+   * our customers count, a Stripe account sees others too
+   *
+   * @param setupIntent The succeeded Stripe setup intent
+   */
+  private static async handleSetupIntentSucceeded(
+    setupIntent: Stripe.SetupIntent
+  ): Promise<void> {
+    const { customer, payment_method: paymentMethod } = setupIntent;
+    if (
+      !isPaymentMethodReplacement(setupIntent) ||
+      typeof customer !== 'string' ||
+      typeof paymentMethod !== 'string'
+    ) {
+      return;
+    }
+
+    const contact = await PaymentService.getContactByAccount(
+      PaymentProviderName.Stripe,
+      'customerId',
+      customer
+    );
+    if (!contact) {
+      return;
+    }
+
+    log.info(`Setup intent ${setupIntent.id} replaces a payment method`, {
+      contactId: contact.id,
+    });
+    const flowId = getPaymentFlowId(setupIntent.metadata);
+    const hasFlow =
+      !!flowId &&
+      (await PaymentFlowServiceV2.completeAuthenticatedPaymentFlow(
+        contact,
+        flowId,
+        { customerId: customer, mandateId: paymentMethod }
+      ));
+    if (!hasFlow) {
+      await new StripeFlowProviderV2(
+        contact,
+        await PaymentService.getProvider(contact, PaymentProviderName.Stripe)
+      ).replacePaymentMethod(paymentMethod);
+    }
+  }
+
+  /**
+   * Carries out the start of a contribution that a paid invoice belongs to,
+   * if the request that made it never did: the contact has paid for a
+   * subscription they don't have
+   *
+   * @param contact The contact
+   * @param invoice The paid invoice of a subscription
+   */
+  private static async completePaidStart(
+    contact: Contact,
+    invoice: Stripe.Invoice
+  ): Promise<void> {
+    const flowId = getPaymentFlowId(invoice.subscription_details?.metadata);
+    const subscriptionId = invoice.subscription;
+    if (
+      !flowId ||
+      typeof subscriptionId !== 'string' ||
+      typeof invoice.customer !== 'string' ||
+      (await PaymentService.getContribution(contact)).subscriptionId ===
+        subscriptionId
+    ) {
+      return;
+    }
+
+    // One that was cancelled or replaced since is no longer active
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (subscription.status !== 'active') {
+      return;
+    }
+    const paymentMethod = subscription.default_payment_method;
+    if (typeof paymentMethod !== 'string') {
+      throw new Error(`Subscription ${subscriptionId} has no payment method`);
+    }
+
+    await PaymentFlowServiceV2.completePaidPaymentFlow(contact, flowId, {
+      customerId: invoice.customer,
+      mandateId: paymentMethod,
+      subscription: {
+        id: subscription.id,
+        periodEnd: new Date(subscription.current_period_end * 1000),
+        isPaid: true,
+      },
+    });
+  }
+
+  /**
+   * Forgets a contact's payment method if it isn't attached to their
+   * customer. A payment method only attaches once its first payment or its
+   * setup succeeds
+   *
+   * @param contact The contact
+   */
+  private static async dropUnattachedPaymentMethod(
+    contact: Contact
+  ): Promise<void> {
+    const account = (await PaymentService.getAccounts(contact)).find(
+      (a) => a.provider === PaymentProviderName.Stripe
+    );
+    if (
+      account?.mandateId &&
+      !(await stripe.paymentMethods.retrieve(account.mandateId)).customer
+    ) {
+      log.info(`Drop unattached payment method ${account.mandateId}`);
       await PaymentService.updateAccount(contact, PaymentProviderName.Stripe, {
         mandateId: null,
       });

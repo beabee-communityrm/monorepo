@@ -2,6 +2,7 @@ import {
   type ContactContributionData,
   ContributionPeriod,
   type GetPaymentData,
+  type PaymentFlowParamsV2Stripe,
   type PaymentFlowResult,
   PaymentMethod,
   PaymentStatus,
@@ -73,7 +74,8 @@ export async function createClockContact(
 }
 
 /**
- * Save a card for a contact without a payment flow. Only a browser can finish
+ * Save a card for a contact without a payment flow: on the customer, on the
+ * subscription if there is one, and on the account. Only a browser can finish
  * the setup of a card that asks for authentication, so the flow can't save it
  */
 export async function saveCard(
@@ -81,13 +83,21 @@ export async function saveCard(
   customerId: string,
   paymentMethod: string
 ): Promise<void> {
-  await db.getRepository(ContactPaymentAccount).update(
-    { contactId, provider: PaymentProviderName.Stripe },
-    {
-      method: PaymentMethod.StripeCard,
-      mandateId: await attachDefaultPaymentMethod(customerId, paymentMethod),
-    }
-  );
+  const mandateId = await attachDefaultPaymentMethod(customerId, paymentMethod);
+  const { subscriptionId } = await db
+    .getRepository(ContactContribution)
+    .findOneByOrFail({ contactId });
+  if (subscriptionId) {
+    await stripe().subscriptions.update(subscriptionId, {
+      default_payment_method: mandateId,
+    });
+  }
+  await db
+    .getRepository(ContactPaymentAccount)
+    .update(
+      { contactId, provider: PaymentProviderName.Stripe },
+      { method: PaymentMethod.StripeCard, mandateId }
+    );
 }
 
 function clientSecretOf(flow: PaymentFlowResult): string {
@@ -171,6 +181,25 @@ export async function completePayment(
 }
 
 /**
+ * Take a one-time payment with a payment object that carries a confirmation
+ * token
+ * @param token The ID of the confirmation token
+ * @param method The payment method the payment object names
+ */
+export async function createPaymentWithToken(
+  contactId: string,
+  amount: number,
+  token: string,
+  method: PaymentFlowParamsV2Stripe['method'] = PaymentMethod.StripeCard
+): Promise<void> {
+  await client.contact.payment.create(contactId, {
+    amount,
+    payFee: false,
+    payment: { method, token },
+  });
+}
+
+/**
  * Start replacing the saved payment method with another card
  * @returns The setup intent's client secret
  */
@@ -189,6 +218,52 @@ export async function completePaymentMethodUpdate(
   return await client.contact.paymentMethod.completeUpdate(
     contactId,
     paymentFlowId
+  );
+}
+
+function contributionOf(
+  flow: PaymentFlowResult | ContactContributionData
+): ContactContributionData {
+  if (!('type' in flow)) {
+    throw new Error('Payment flow was answered with a redirect');
+  }
+  return flow;
+}
+
+/**
+ * Start a card contribution with a payment object that carries a
+ * confirmation token
+ * @param token The ID of the confirmation token
+ * @param method The payment method the payment object names
+ */
+export async function startContributionWithToken(
+  contactId: string,
+  { amount, period, payFee = false }: ContributionForm,
+  token: string,
+  method: PaymentFlowParamsV2Stripe['method'] = PaymentMethod.StripeCard
+): Promise<ContactContributionData> {
+  return contributionOf(
+    await client.contact.contribution.start(contactId, {
+      amount,
+      period,
+      payFee,
+      payment: { method, token },
+    })
+  );
+}
+
+/**
+ * Replace the saved payment method with the card of a confirmation token
+ * @param token The ID of the confirmation token
+ */
+export async function updatePaymentMethodWithToken(
+  contactId: string,
+  token: string
+): Promise<ContactContributionData> {
+  return contributionOf(
+    await client.contact.paymentMethod.update(contactId, {
+      payment: { method: PaymentMethod.StripeCard, token },
+    })
   );
 }
 

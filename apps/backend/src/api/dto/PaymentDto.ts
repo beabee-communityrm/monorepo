@@ -1,10 +1,12 @@
 import {
+  CreatePaymentV2Data,
   PaymentFlowParams,
   PaymentMethod,
   PaymentStatus,
   PaymentType,
 } from '@beabee/beabee-common';
 
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -22,6 +24,10 @@ import {
 
 import { GetExportQuery, GetPaginatedQuery } from '#api/dto/BaseDto';
 import { GetContactDto } from '#api/dto/ContactDto';
+import {
+  PaymentFlowParamsV2Dto,
+  paymentFlowParamsV2Type,
+} from '#api/dto/PaymentFlowParamsV2Dto';
 
 import { StartPaymentFlowDto } from './PaymentFlowDto.js';
 
@@ -36,6 +42,19 @@ export class CreatePaymentDto extends StartPaymentFlowDto {
   @IsEnum(PaymentMethod)
   @NotEquals(PaymentMethod.Manual)
   paymentMethod!: PaymentFlowParams['paymentMethod'];
+}
+
+export class CreatePaymentV2Dto implements CreatePaymentV2Data {
+  @IsInt()
+  @Min(1)
+  amount!: number;
+
+  @IsBoolean()
+  payFee!: boolean;
+
+  @ValidateNested()
+  @Type(() => Object, paymentFlowParamsV2Type)
+  payment!: PaymentFlowParamsV2Dto;
 }
 
 export class GetPaymentDto {
