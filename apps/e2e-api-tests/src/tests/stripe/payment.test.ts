@@ -146,7 +146,10 @@ describe.skipIf(!hasStripeKey)(
       );
       await expect(
         completePayment(contactId, setupIntentId)
-      ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.PAYMENT_FAILED,
+        subCode: 'requires_action',
+      });
 
       const { items } = await client.contact.payment.list(contactId);
       expect(items).toEqual([]);

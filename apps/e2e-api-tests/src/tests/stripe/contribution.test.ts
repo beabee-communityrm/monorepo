@@ -199,7 +199,10 @@ describe.skipIf(!hasStripeKey)(
       const [setupIntentId] = clientSecret.split('_secret_');
       await expect(
         completeContribution(contactId, setupIntentId)
-      ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.PAYMENT_FAILED,
+        subCode: 'card_declined',
+      });
 
       expect(await getContributionRow(contactId)).toMatchObject({
         mandateId: null,

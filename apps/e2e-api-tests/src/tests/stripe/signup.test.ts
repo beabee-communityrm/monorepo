@@ -189,7 +189,10 @@ describe.skipIf(!hasStripeKey)(
         .findOneByOrFail({ email });
       await expect(
         guest.signup.confirmEmail(signupFlow.id)
-      ).rejects.toMatchObject({ code: ApiErrorCode.BAD_REQUEST });
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.PAYMENT_FAILED,
+        subCode: 'requires_action',
+      });
 
       expect(await findContact(email)).toBeUndefined();
       expect(

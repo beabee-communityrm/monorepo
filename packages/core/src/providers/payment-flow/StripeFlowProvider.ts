@@ -1,6 +1,7 @@
 import { PaymentFlowParamsStripe, PaymentMethod } from '@beabee/beabee-common';
 
 import { BadRequestError } from '#errors/BadRequestError';
+import { PaymentFailedError } from '#errors/PaymentFailedError';
 import { Stripe, paymentMethodToStripeType, stripe } from '#lib/stripe';
 import { log as mainLogger } from '#logging';
 import { PaymentFlow } from '#models/index';
@@ -45,7 +46,7 @@ class StripeFlowProvider implements PaymentFlowProvider {
    * Completes a payment flow by retrieving and validating the SetupIntent
    * @param flow - Payment flow to complete
    * @returns Promise resolving to completed payment flow with payment method ID
-   * @throws {BadRequestError} If SetupIntent status is not succeeded
+   * @throws {PaymentFailedError} If SetupIntent status is not succeeded
    */
   async completePaymentFlow(
     flow: PaymentFlow<PaymentFlowParamsStripe>
@@ -64,7 +65,9 @@ class StripeFlowProvider implements PaymentFlowProvider {
         flowId: flow.id,
         status: setupIntent.status,
       });
-      throw new BadRequestError('Failed to complete payment flow');
+      throw new PaymentFailedError(
+        setupIntent.last_setup_error?.code ?? setupIntent.status
+      );
     }
 
     // iDEAL is a one time payment method, use setup intent to retrieve the SEPA
