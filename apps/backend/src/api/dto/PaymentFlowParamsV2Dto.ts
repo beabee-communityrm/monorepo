@@ -11,6 +11,7 @@ import { TypeOptions } from 'class-transformer';
 import { Equals, IsIn, IsOptional, IsString } from 'class-validator';
 
 import IsTrustedUrl from '#api/validators/IsTrustedUrl';
+import IsVatNumber from '#api/validators/IsVatNumber';
 
 export class PaymentFlowParamsV2GoCardlessDto implements PaymentFlowParamsV2GoCardless {
   @Equals(PaymentMethod.GoCardlessDirectDebit)
@@ -41,7 +42,7 @@ export class PaymentFlowParamsV2StripeDto implements PaymentFlowParamsV2Stripe {
   token!: string;
 
   @IsOptional()
-  @IsString()
+  @IsVatNumber()
   vatNumber?: string;
 }
 
