@@ -46,8 +46,10 @@
       :button-text="buttonText"
       :stripe-public-key="paymentContent.stripePublicKey"
       :flow-data="paymentData"
+      :payment-method="newContribution.paymentMethod"
       :start-flow="handleStartFlow"
       :complete-flow="handleCompleteFlow"
+      :submit-without-flow="isAutoActiveMember ? handleUpdate : undefined"
     >
       <AppContribution
         v-model:amount="newContribution.amount"
@@ -79,12 +81,16 @@
 </template>
 <script lang="ts" setup>
 import {
+  type CompletePaymentFlowV2Data,
   type ContentPaymentData,
   type ContactContributionData,
   ContributionPeriod,
   ContributionType,
   MembershipStatus,
+  type PaymentFlowParamsV2,
+  type PaymentFlowResult,
   PaymentMethod,
+  calcPaymentFee,
 } from '@beabee/beabee-common';
 import { PaymentRequiresActionError } from '@beabee/client';
 import { AppHeading, AppNotification, formatLocale } from '@beabee/vue';
@@ -122,7 +128,11 @@ const newContribution = reactive({
 
 const paymentData = computed(() => ({
   email: currentUser.value ? currentUser.value.email : '',
-  amount: newContribution.amount,
+  amount:
+    newContribution.amount +
+    (newContribution.payFee
+      ? calcPaymentFee(newContribution, props.paymentContent.stripeCountry)
+      : 0),
   period: newContribution.period,
 }));
 
@@ -166,12 +176,17 @@ const buttonText = computed(() =>
  * Apply a contribution change, authenticating its payment if Stripe asks for
  * it. Stripe applies the change once the payment succeeds and expires it if
  * it never does, so the contribution is refetched either way.
+ * @returns Where the provider sends the member before it applies the change
  */
 async function applyContributionChange(
-  change: () => Promise<ContactContributionData>
-) {
+  change: () => Promise<ContactContributionData | PaymentFlowResult>
+): Promise<PaymentFlowResult | undefined> {
   try {
-    contribution.value = await change();
+    const result = await change();
+    if (!('type' in result)) {
+      return result;
+    }
+    contribution.value = result;
   } catch (err) {
     if (!(err instanceof PaymentRequiresActionError)) {
       throw err;
@@ -187,41 +202,53 @@ async function applyContributionChange(
   }
 }
 
-async function handleStartFlow(completeUrl: string) {
-  if (isAutoActiveMember.value) {
-    await applyContributionChange(() =>
-      client.contact.contribution.update('me', {
-        amount: newContribution.amount,
-        period: newContribution.period,
-        payFee: newContribution.payFee,
-        prorate: newContribution.prorate,
-      })
-    );
+/** Change the contribution of a member whose payment method stays as it is */
+async function handleUpdate() {
+  await applyContributionChange(() =>
+    client.contact.contribution.update('me', {
+      amount: newContribution.amount,
+      period: newContribution.period,
+      payFee: newContribution.payFee,
+      prorate: newContribution.prorate,
+    })
+  );
 
-    addNotification({
-      variant: 'success',
-      title: t('contribution.updatedContribution'),
-    });
-    return {};
-  } else {
-    return await client.contact.contribution.start('me', {
+  addNotification({
+    variant: 'success',
+    title: t('contribution.updatedContribution'),
+  });
+}
+
+/**
+ * Start the contribution. Stripe starts it with the request, GoCardless has
+ * the member set up a mandate first
+ */
+async function handleStartFlow(
+  payment: PaymentFlowParamsV2
+): Promise<PaymentFlowResult | undefined> {
+  const redirect = await applyContributionChange(() =>
+    client.contact.contribution.start('me', {
       amount: newContribution.amount,
       period: newContribution.period,
       payFee:
         newContribution.payFee &&
         newContribution.period === ContributionPeriod.Monthly,
-      prorate:
-        newContribution.prorate &&
-        newContribution.period === ContributionPeriod.Annually,
-      paymentMethod: newContribution.paymentMethod,
-      completeUrl,
-    });
+      payment,
+    })
+  );
+  if (redirect) {
+    return redirect;
   }
+
+  addNotification({
+    variant: 'success',
+    title: t('contribution.startedContribution'),
+  });
 }
 
-async function handleCompleteFlow(paymentFlowId: string) {
+async function handleCompleteFlow(paymentFlow: CompletePaymentFlowV2Data) {
   await applyContributionChange(() =>
-    client.contact.contribution.completeStart('me', paymentFlowId)
+    client.contact.contribution.completeStart('me', paymentFlow)
   );
 
   addNotification({

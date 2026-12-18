@@ -71,6 +71,8 @@ const props = defineProps<{
    * then pay another way
    */
   startPayment: (payment: StripePaymentV2) => Promise<void>;
+  /** Whether the details are only saved for later charges, with nothing to pay */
+  setupOnly?: boolean;
   showNameFields?: boolean;
   showVatNumber?: boolean;
 }>();
@@ -193,10 +195,14 @@ onBeforeMount(async () => {
   if (stripe && divRef.value) {
     const isOneTime = props.paymentData.period === 'one-time';
     // No intent exists yet: the backend creates one with the token. Only a
-    // contribution keeps the payment method for later charges
+    // one-time payment doesn't keep the payment method for later charges
     const elements = stripe.elements({
-      mode: isOneTime ? 'payment' : 'subscription',
-      amount: Math.round(props.paymentData.amount * 100),
+      ...(props.setupOnly
+        ? { mode: 'setup' }
+        : {
+            mode: isOneTime ? 'payment' : 'subscription',
+            amount: Math.round(props.paymentData.amount * 100),
+          }),
       currency: generalContent.value.currencyCode.toLowerCase(),
       ...(!isOneTime && { setupFutureUsage: 'off_session' }),
       paymentMethodTypes: [

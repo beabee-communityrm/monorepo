@@ -5,8 +5,8 @@
     :title="t(`paymentMethods.${formData.paymentMethod}.setLabel`)"
     :stripe-public-key="paymentContent.stripePublicKey"
     :flow-data="paymentFlowData"
+    :payment-method="formData.paymentMethod"
     :start-flow="startDonationFlow"
-    :complete-flow="completeDonationFlow"
   >
     <SectionTitle>{{ t('homePage.makeOneTimeDonationTitle') }}</SectionTitle>
 
@@ -14,7 +14,7 @@
       v-model:amount="formData.amount"
       v-model:pay-fee="formData.payFee"
       v-model:payment-method="formData.paymentMethod"
-      :content="content"
+      :content="oneTimeContent"
       :payment-content="paymentContent"
       :show-period="false"
       period="one-time"
@@ -29,7 +29,14 @@
   </p>
 </template>
 <script lang="ts" setup>
-import { type ContentPaymentData, PaymentMethod } from '@beabee/beabee-common';
+import {
+  type ContentPaymentData,
+  type PaymentFlowParamsV2,
+  type PaymentFlowResult,
+  PaymentMethod,
+  calcPaymentFee,
+} from '@beabee/beabee-common';
+import { PaymentRequiresActionError } from '@beabee/client';
 import { addNotification } from '@beabee/vue';
 
 import { computed, reactive, watch } from 'vue';
@@ -40,6 +47,7 @@ import PaymentFlowForm from '#components/forms/PaymentFlowForm.vue';
 import { currentUser } from '#store/currentUser';
 import type { ContributionContent } from '#type/contribution';
 import { client } from '#utils/api';
+import { handlePaymentNextAction } from '#utils/payment';
 
 import SectionTitle from '../SectionTitle.vue';
 
@@ -56,23 +64,52 @@ const formData = reactive({
   paymentMethod: PaymentMethod.StripeCard,
 });
 
+// GoCardless takes no one-time payments
+const oneTimeContent = computed(() => ({
+  ...props.content,
+  paymentMethods: props.content.paymentMethods.filter(
+    (method) => method !== PaymentMethod.GoCardlessDirectDebit
+  ),
+}));
+
 const paymentFlowData = computed(() => ({
   email: currentUser.value?.email || '',
-  amount: formData.amount,
+  amount:
+    formData.amount +
+    (formData.payFee
+      ? calcPaymentFee(
+          { ...formData, period: 'one-time' },
+          props.paymentContent.stripeCountry
+        )
+      : 0),
   period: 'one-time' as const,
 }));
 
-async function startDonationFlow(completeUrl: string) {
-  return await client.contact.payment.create('me', {
-    amount: formData.amount,
-    payFee: formData.payFee,
-    paymentMethod: formData.paymentMethod,
-    completeUrl,
-  });
-}
-
-async function completeDonationFlow(paymentFlowId: string) {
-  await client.contact.payment.complete('me', paymentFlowId);
+/**
+ * Take the donation. Stripe takes it with the request, or once the member
+ * has authenticated it
+ */
+async function startDonationFlow(
+  payment: PaymentFlowParamsV2
+): Promise<PaymentFlowResult | undefined> {
+  try {
+    const redirect = await client.contact.payment.create('me', {
+      amount: formData.amount,
+      payFee: formData.payFee,
+      payment,
+    });
+    if (redirect) {
+      return redirect;
+    }
+  } catch (err) {
+    if (!(err instanceof PaymentRequiresActionError)) {
+      throw err;
+    }
+    await handlePaymentNextAction(
+      err.clientSecret,
+      props.paymentContent.stripePublicKey
+    );
+  }
 
   addNotification({
     variant: 'success',
@@ -81,9 +118,9 @@ async function completeDonationFlow(paymentFlowId: string) {
 }
 
 watch(
-  props,
-  (newProps) => {
-    formData.paymentMethod = newProps.content.paymentMethods[0];
+  oneTimeContent,
+  (newContent) => {
+    formData.paymentMethod = newContent.paymentMethods[0];
   },
   { immediate: true }
 );
