@@ -94,14 +94,12 @@ export abstract class BaseS3ObjectService<
   /**
    * Check the health of the storage integration by verifying that the
    * configured credentials can read from the bucket.
-   * @returns HEALTHY if the bucket is reachable, UNHEALTHY otherwise
+   * @returns HEALTHY if the bucket is reachable
+   * @throws The S3 error if the bucket can't be read
    */
   async getHealthStatus(): Promise<ApiHealthStatus> {
-    const connected = await checkConnection(
-      this.s3Client,
-      this.config.s3.bucket
-    );
-    return connected ? ApiHealthStatus.HEALTHY : ApiHealthStatus.UNHEALTHY;
+    await checkConnection(this.s3Client, this.config.s3.bucket);
+    return ApiHealthStatus.HEALTHY;
   }
 
   /**
