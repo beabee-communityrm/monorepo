@@ -21,7 +21,7 @@
         spin
       />
     </p>
-    <StripePaymentFormV2
+    <StripePaymentForm
       :public-key="stripePublicKey"
       :payment-data="{ ...flowData, paymentMethod: tokenMethod }"
       :return-url="returnUrl"
@@ -67,10 +67,10 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import AppApiForm from '#components/forms/AppApiForm.vue';
-import StripePaymentFormV2 from '#components/forms/StripePaymentFormV2.vue';
+import StripePaymentForm from '#components/forms/StripePaymentForm.vue';
 import env from '#env';
 import type { PaymentFlowFormData } from '#type/payment-flow-form-data';
-import type { StripePaymentV2 } from '#type/stripe-payment-v2';
+import type { StripePayment } from '#type/stripe-payment';
 import { extractErrorText } from '#utils/api-error';
 
 const { t } = useI18n();
@@ -189,7 +189,7 @@ async function handleSubmit() {
 async function startTokenPayment({
   method,
   token,
-}: StripePaymentV2): Promise<void> {
+}: StripePayment): Promise<void> {
   try {
     await props.startFlow({ method, token });
   } catch (err) {

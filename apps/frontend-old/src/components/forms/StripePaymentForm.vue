@@ -31,11 +31,15 @@
   >
 </template>
 <script lang="ts" setup>
-import { ContributionPeriod } from '@beabee/beabee-common';
+import {
+  ContributionPeriod,
+  paymentMethodToStripeType,
+} from '@beabee/beabee-common';
+import { PaymentFailedError } from '@beabee/client';
 import { AppInput } from '@beabee/vue';
 import { AppButton, AppLabel, AppNotification } from '@beabee/vue';
 
-import type { Appearance } from '@stripe/stripe-js';
+import type { Appearance, StripeError } from '@stripe/stripe-js';
 import type { ApplePayOption } from '@stripe/stripe-js/dist/stripe-js/elements/apple-pay';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import useVuelidate from '@vuelidate/core';
@@ -43,15 +47,32 @@ import { computed, onBeforeMount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import env from '#env';
+import { generalContent } from '#store';
 import type { PaymentFlowFormData } from '#type/payment-flow-form-data';
+import type { StripePayment } from '#type/stripe-payment';
+import { extractErrorText } from '#utils/api-error';
 
-const emit = defineEmits(['loaded', 'submit']);
+const emit = defineEmits<{
+  (event: 'loaded'): void;
+  (event: 'submit'): void;
+}>();
 
 const props = defineProps<{
-  clientSecret: string;
   publicKey: string;
-  paymentData: PaymentFlowFormData;
+  /** What is paid, and the Stripe payment method it is paid with */
+  paymentData: PaymentFlowFormData & {
+    paymentMethod: StripePayment['method'];
+  };
+  /** Where Stripe sends the member back to if it has to send them away */
   returnUrl: string;
+  /**
+   * Starts the payment with the confirmation token of the member's details.
+   * A rejection that names a failed payment is shown to the member, who can
+   * then pay another way
+   */
+  startPayment: (payment: StripePayment) => Promise<void>;
+  /** Whether the details are only saved for later charges, with nothing to pay */
+  setupOnly?: boolean;
   showNameFields?: boolean;
   showVatNumber?: boolean;
 }>();
@@ -147,7 +168,7 @@ const applePayOption = computed<ApplePayOption | undefined>(() => {
           managementURL: env.appUrl + '/profile/contribution',
           regularBilling: {
             label: t('paymentLabels.recurringContribution'),
-            amount: props.paymentData.amount * 100,
+            amount: Math.round(props.paymentData.amount * 100),
             recurringPaymentIntervalUnit:
               props.paymentData.period === ContributionPeriod.Monthly
                 ? 'month'
@@ -159,11 +180,34 @@ const applePayOption = computed<ApplePayOption | undefined>(() => {
     : undefined;
 });
 
+function showStripeError(stripeError: StripeError) {
+  loading.value = false;
+  error.value =
+    stripeError.message &&
+    (stripeError.type === 'card_error' ||
+      stripeError.type === 'validation_error')
+      ? stripeError.message
+      : t('joinPayment.genericError', { type: stripeError.type });
+}
+
 onBeforeMount(async () => {
   const stripe = await loadStripe(props.publicKey);
   if (stripe && divRef.value) {
+    const isOneTime = props.paymentData.period === 'one-time';
+    // No intent exists yet: the backend creates one with the token. Only a
+    // one-time payment doesn't keep the payment method for later charges
     const elements = stripe.elements({
-      clientSecret: props.clientSecret,
+      ...(props.setupOnly
+        ? { mode: 'setup' }
+        : {
+            mode: isOneTime ? 'payment' : 'subscription',
+            amount: Math.round(props.paymentData.amount * 100),
+          }),
+      currency: generalContent.value.currencyCode.toLowerCase(),
+      ...(!isOneTime && { setupFutureUsage: 'off_session' }),
+      paymentMethodTypes: [
+        paymentMethodToStripeType(props.paymentData.paymentMethod),
+      ],
       appearance,
     });
     const paymentElement = elements.create('payment', {
@@ -184,24 +228,18 @@ onBeforeMount(async () => {
     completePayment.value = async () => {
       emit('submit');
       loading.value = true;
-      const returnParams = [
-        ...(props.showNameFields
-          ? [
-              `firstName=${encodeURIComponent(firstName.value)}`,
-              `lastName=${encodeURIComponent(lastName.value)}`,
-            ]
-          : []),
-        ...(props.showVatNumber && vatNumber.value
-          ? [`vatNumber=${encodeURIComponent(vatNumber.value)}`]
-          : []),
-      ];
-      const returnUrl =
-        props.returnUrl +
-        (returnParams.length ? `?${returnParams.join('&')}` : '');
-      const result = await stripe.confirmSetup({
+      error.value = '';
+
+      const { error: submitError } = await elements.submit();
+      if (submitError) {
+        showStripeError(submitError);
+        return;
+      }
+
+      const result = await stripe.createConfirmationToken({
         elements,
-        confirmParams: {
-          return_url: returnUrl,
+        params: {
+          return_url: props.returnUrl,
           payment_method_data: {
             billing_details: {
               email: props.paymentData.email,
@@ -213,17 +251,28 @@ onBeforeMount(async () => {
         },
       });
       if (result.error) {
+        showStripeError(result.error);
+        return;
+      }
+
+      try {
+        await props.startPayment({
+          method: props.paymentData.paymentMethod,
+          token: result.confirmationToken.id,
+          ...(props.showNameFields && {
+            firstName: firstName.value,
+            lastName: lastName.value,
+          }),
+          ...(props.showVatNumber &&
+            vatNumber.value && { vatNumber: vatNumber.value }),
+        });
+      } catch (err) {
+        if (!(err instanceof PaymentFailedError)) {
+          throw err;
+        }
+        error.value = extractErrorText(err);
+      } finally {
         loading.value = false;
-        // A failed 3D Secure check has type invalid_request_error, but its
-        // message is written for the customer like those of the other two.
-        const hasCustomerMessage =
-          result.error.type === 'card_error' ||
-          result.error.type === 'validation_error' ||
-          result.error.code === 'setup_intent_authentication_failure';
-        error.value =
-          result.error.message && hasCustomerMessage
-            ? result.error.message
-            : t('joinPayment.genericError', { type: result.error.type });
       }
     };
   }

@@ -9,7 +9,7 @@ meta:
 </route>
 <template>
   <JoinFormStep1
-    v-if="!stripeClientSecret && !showTokenForm"
+    v-if="!showTokenForm"
     v-model="formData"
     :join-content="joinContent"
     :payment-content="paymentContent"
@@ -21,7 +21,6 @@ meta:
     v-model="formData"
     :join-content="joinContent"
     :payment-content="paymentContent"
-    :stripe-client-secret="stripeClientSecret"
     :start-payment="startTokenSignup"
     @back="goBack"
   />
@@ -35,8 +34,8 @@ import {
   ContributionPeriod,
   type PaymentFlowParamsV2,
   PaymentMethod,
-  type SignupData,
   type SignupV2Data,
+  isStripePaymentMethod,
 } from '@beabee/beabee-common';
 import {
   PaymentRequiresActionError,
@@ -53,22 +52,20 @@ import JoinFormStep2 from '#components/pages/join/JoinFormStep2.vue';
 import { trackMatomoEvent } from '#lib/matomo';
 import { generalContent, isEmbed } from '#store';
 import type { JoinFormData } from '#type/join-form-data';
-import type { StripePaymentV2 } from '#type/stripe-payment-v2';
+import type { StripePayment } from '#type/stripe-payment';
 import { client } from '#utils/api';
 import { extractErrorText, notifyRateLimited } from '#utils/api-error';
-import { handlePaymentNextAction, isStripeTokenMethod } from '#utils/payment';
+import { handlePaymentNextAction } from '#utils/payment';
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
-const stripeClientSecret = ref('');
 // Whether the member is setting up a payment that becomes a confirmation
 // token: there is nothing to start at the API before they have
 const showTokenForm = ref(false);
 
 function goBack() {
-  stripeClientSecret.value = '';
   showTokenForm.value = false;
 }
 
@@ -140,84 +137,61 @@ function goToConfirmEmailPage() {
   }
 }
 
-/** The signup with its contribution or one-time payment paid as `payment` says */
-function getSignupV2Data(payment: PaymentFlowParamsV2): SignupV2Data {
+/**
+ * The signup, with its contribution or one-time payment paid as `payment`
+ * says. Without a payment the member signs up without contributing
+ */
+function getSignupData(payment?: PaymentFlowParamsV2): SignupV2Data {
   return {
     email: formData.email,
     origin: origin.value,
-    ...(formData.period === 'one-time'
-      ? {
-          oneTimePayment: {
-            amount: formData.amount,
-            payFee: formData.payFee,
-            payment,
-          },
-        }
-      : {
-          contribution: {
-            amount: formData.amount,
-            period: formData.period,
-            payFee:
-              formData.period === ContributionPeriod.Monthly && formData.payFee,
-            payment,
-          },
-        }),
-  };
-}
-
-/** The signup as the payment flow without a payment object takes it */
-function getSignupData(): SignupData {
-  return {
-    email: formData.email,
-    origin: origin.value,
-    ...(formData.noContribution
-      ? {}
-      : formData.period === 'one-time'
+    ...(payment &&
+      (formData.period === 'one-time'
         ? {
             oneTimePayment: {
               amount: formData.amount,
-              paymentMethod: formData.paymentMethod,
               payFee: formData.payFee,
-              completeUrl: client.signup.completeUrl,
+              payment,
             },
           }
         : {
             contribution: {
               amount: formData.amount,
               period: formData.period,
-              paymentMethod: formData.paymentMethod,
               payFee:
                 formData.period === ContributionPeriod.Monthly &&
                 formData.payFee,
-              prorate: false,
-              completeUrl: client.signup.completeUrl,
+              payment,
             },
-          }),
+          })),
   };
 }
 
 async function submitStep1() {
-  if (!formData.noContribution && isStripeTokenMethod(formData.paymentMethod)) {
+  if (
+    !formData.noContribution &&
+    isStripePaymentMethod(formData.paymentMethod)
+  ) {
     trackContinue();
     showTokenForm.value = true;
     return;
   }
 
   try {
+    // GoCardless is the one method on offer that isn't Stripe's
     const data = await client.signup.start(
-      !formData.noContribution &&
-        formData.paymentMethod === PaymentMethod.GoCardlessDirectDebit
-        ? getSignupV2Data({
-            method: formData.paymentMethod,
-            returnUrl: client.signup.completeUrl,
-          })
-        : getSignupData()
+      getSignupData(
+        formData.noContribution
+          ? undefined
+          : {
+              method: PaymentMethod.GoCardlessDirectDebit,
+              returnUrl: client.signup.completeUrl,
+            }
+      )
     );
     trackContinue();
     if (data?.redirectUrl) {
       (window.top || window).location.href = data.redirectUrl;
-    } else if (data?.clientSecret) {
-      stripeClientSecret.value = data.clientSecret;
     } else {
       goToConfirmEmailPage();
     }
@@ -238,10 +212,10 @@ async function startTokenSignup({
   firstName,
   lastName,
   ...payment
-}: StripePaymentV2) {
+}: StripePayment) {
   try {
     await client.signup.start({
-      ...getSignupV2Data(payment),
+      ...getSignupData(payment),
       ...(firstName && { firstname: firstName }),
       ...(lastName && { lastname: lastName }),
     });

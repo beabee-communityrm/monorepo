@@ -19,31 +19,15 @@ const route = useRoute();
 const router = useRouter();
 
 onBeforeMount(async () => {
-  // Stripe returns with this status when the member's setup was not authorised
-  if (route.query.redirect_status === 'failed') {
-    router.replace('/join/payment-failed');
+  // Only GoCardless sends the member back here, with the flow to complete
+  const redirectFlowId = route.query.redirect_flow_id?.toString();
+  if (!redirectFlowId) {
+    router.replace('/join/failed');
     return;
   }
 
-  const redirectFlowId = route.query.redirect_flow_id?.toString();
-  const setupIntentId = route.query.setup_intent?.toString();
-
   try {
-    if (redirectFlowId) {
-      // Back from GoCardless, which the signup was sent to with a payment
-      // object
-      await client.signup.complete({ payment: { id: redirectFlowId } });
-    } else if (setupIntentId) {
-      await client.signup.complete({
-        paymentFlowId: setupIntentId,
-        firstname: route.query.firstName?.toString(),
-        lastname: route.query.lastName?.toString(),
-        vatNumber: route.query.vatNumber?.toString(),
-      });
-    } else {
-      router.replace('/join/failed');
-      return;
-    }
+    await client.signup.complete({ payment: { id: redirectFlowId } });
     router.replace('/join/confirm-email');
   } catch (err) {
     handleJoinError(err, router);
