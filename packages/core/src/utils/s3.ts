@@ -1,5 +1,4 @@
 import { NotFoundError } from '@beabee/core/errors';
-import { log as mainLogger } from '@beabee/core/logging';
 
 import {
   GetObjectCommand,
@@ -10,30 +9,22 @@ import {
 import { Upload } from '@aws-sdk/lib-storage';
 import { Readable } from 'stream';
 
-const log = mainLogger.child({ app: 's3-utils' });
-
 /**
  * Checks the connection to S3/MinIO
  * @param s3Client The S3Client instance
  * @param bucket The bucket to check
- * @returns True if the connection is successful
+ * @throws The S3 error if the bucket can't be listed
  */
 export async function checkConnection(
   s3Client: S3Client,
   bucket: string
-): Promise<boolean> {
-  try {
-    await s3Client.send(
-      new ListObjectsV2Command({
-        Bucket: bucket,
-        MaxKeys: 1,
-      })
-    );
-    return true;
-  } catch (error) {
-    log.error('S3/MinIO connection check failed:', error);
-    return false;
-  }
+): Promise<void> {
+  await s3Client.send(
+    new ListObjectsV2Command({
+      Bucket: bucket,
+      MaxKeys: 1,
+    })
+  );
 }
 
 /**
