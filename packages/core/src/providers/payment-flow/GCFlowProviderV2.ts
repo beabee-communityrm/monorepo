@@ -3,7 +3,7 @@ import { PaymentFlowParamsV2, PaymentMethod } from '@beabee/beabee-common';
 import axios from 'axios';
 import type { RedirectFlow } from 'gocardless-nodejs';
 
-import { BadRequestError, PaymentFailedError } from '#errors/index';
+import { PaymentFailedError } from '#errors/index';
 import gocardless from '#lib/gocardless';
 import { log as mainLogger } from '#logging';
 import { PaymentFlow } from '#models/index';
@@ -33,17 +33,7 @@ function getRedirectFlowFailure(err: unknown): string | undefined {
 
 /** Sets up a direct debit mandate through GoCardless's redirect flow */
 export class GCFlowProviderV2 extends PaymentFlowProviderV2 {
-  /**
-   * Check that the flow is one a direct debit can pay for
-   * @param form - What the payment is for
-   */
-  static async checkPaymentFlow(form: PaymentFlowForm): Promise<void> {
-    if (form.action === 'create-one-time-payment') {
-      throw new BadRequestError(
-        'One-time payments are not supported with GoCardless'
-      );
-    }
-  }
+  static readonly takesOneTimePayments = false;
 
   /**
    * Create the redirect flow the member sets up a mandate on
@@ -152,10 +142,6 @@ export class GCFlowProviderV2 extends PaymentFlowProviderV2 {
     form: PaymentFlowForm,
     completedFlow: CompletedPaymentFlowV2
   ): Promise<UpdateContributionResult | undefined> {
-    if (form.action === 'create-one-time-payment') {
-      throw new Error('One-time payments are not supported with GoCardless');
-    }
-
     const { contribution, account } = this.provider;
     log.info('Update payment source for ' + this.contact.id);
 

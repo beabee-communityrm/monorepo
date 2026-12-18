@@ -117,6 +117,8 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
     params: PaymentFlowParamsV2,
     storedAt?: Date
   ): Promise<void> {
+    await super.checkPaymentFlow(form, params, storedAt);
+
     if (!isPaymentFlowParamsV2Stripe(params)) {
       throw new Error('Stripe cannot start this payment flow');
     }

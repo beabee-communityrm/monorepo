@@ -1,6 +1,5 @@
 import { PaymentFlowParamsV2, PaymentMethod } from '@beabee/beabee-common';
 
-import { BadRequestError } from '#errors/index';
 import {
   CompletedPaymentFlowV2,
   PaymentFlowForm,
@@ -13,6 +12,7 @@ import { PaymentFlowProviderV2 } from './PaymentFlowProviderV2.js';
 /** Records a contribution that is paid outside of beabee */
 export class ManualFlowProviderV2 extends PaymentFlowProviderV2 {
   static readonly needsAdmin = true;
+  static readonly takesOneTimePayments = false;
 
   /**
    * There is nothing to set up outside beabee, so the flow runs on what the
@@ -21,18 +21,6 @@ export class ManualFlowProviderV2 extends PaymentFlowProviderV2 {
    * @param params - The manual params
    * @returns Where the contribution is paid from
    */
-  /**
-   * Check that the flow is one a manual payment can pay for
-   * @param form - What the payment is for
-   */
-  static async checkPaymentFlow(form: PaymentFlowForm): Promise<void> {
-    if (form.action === 'create-one-time-payment') {
-      throw new BadRequestError(
-        'One-time payments are not supported for manual payments'
-      );
-    }
-  }
-
   async setupPaymentFlow(
     form: PaymentFlowForm,
     params: PaymentFlowParamsV2
@@ -58,12 +46,6 @@ export class ManualFlowProviderV2 extends PaymentFlowProviderV2 {
     form: PaymentFlowForm,
     completedFlow: CompletedPaymentFlowV2
   ): Promise<UpdateContributionResult | undefined> {
-    if (form.action === 'create-one-time-payment') {
-      throw new Error(
-        'One-time payments are not supported for manual payments'
-      );
-    }
-
     this.provider.account.customerId = completedFlow.customerId;
     this.provider.account.mandateId = completedFlow.mandateId;
     await this.provider.save();

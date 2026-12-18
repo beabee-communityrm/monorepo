@@ -2,6 +2,7 @@ import { PaymentFlowParamsV2 } from '@beabee/beabee-common';
 
 import { randomUUID } from 'node:crypto';
 
+import { BadRequestError } from '#errors/index';
 import { Contact, PaymentFlow } from '#models/index';
 import {
   CompletedPaymentFlowData,
@@ -22,6 +23,9 @@ import type { PaymentProvider } from '../payment/PaymentProvider.js';
 export abstract class PaymentFlowProviderV2 {
   /** Whether only an admin may start a payment flow with this provider */
   static readonly needsAdmin: boolean = false;
+
+  /** Whether a one-time payment can be paid through this provider */
+  static readonly takesOneTimePayments: boolean = true;
 
   /**
    * @param contact The contact
@@ -44,7 +48,16 @@ export abstract class PaymentFlowProviderV2 {
     form: PaymentFlowForm,
     params: PaymentFlowParamsV2,
     storedAt?: Date
-  ): Promise<void> {}
+  ): Promise<void> {
+    if (
+      form.action === 'create-one-time-payment' &&
+      !this.takesOneTimePayments
+    ) {
+      throw new BadRequestError(
+        `One-time payments are not supported with ${params.method}`
+      );
+    }
+  }
 
   /**
    * Get the ID of the flow that params start. Params that may start one
