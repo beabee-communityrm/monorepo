@@ -1,4 +1,4 @@
-import { PaymentFlowParamsV2 } from '@beabee/beabee-common';
+import { PaymentFlowParamsV2, PaymentMethod } from '@beabee/beabee-common';
 
 import { add } from 'date-fns/add';
 import { subHours } from 'date-fns/subHours';
@@ -42,6 +42,12 @@ import { getConfirmationTokenMismatch } from '#utils/stripe';
 import { PaymentFlowProviderV2 } from './PaymentFlowProviderV2.js';
 
 const log = mainLogger.child({ app: 'stripe-payment-flow-provider-v2' });
+
+/** The Stripe payment methods a confirmation token can't pay with yet */
+const unimplementedMethods: PaymentMethod[] = [
+  PaymentMethod.StripeBACS,
+  PaymentMethod.StripeIdeal,
+];
 
 /**
  * Whether the confirmation token of a flow that was stored for later can
@@ -105,8 +111,8 @@ function toCompletedFlow(
  */
 export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
   /**
-   * Check that the confirmation token of a payment flow fits it and hasn't
-   * been used or expired
+   * Check that a confirmation token can pay with the payment method, and
+   * that the token of the payment flow fits it and hasn't been used or expired
    * @param form - What the payment is for
    * @param params - The Stripe params
    * @param storedAt - When the flow was stored, for one that is started
@@ -121,6 +127,11 @@ export class StripeFlowProviderV2 extends PaymentFlowProviderV2 {
 
     if (!isPaymentFlowParamsV2Stripe(params)) {
       throw new Error('Stripe cannot start this payment flow');
+    }
+    if (unimplementedMethods.includes(params.method)) {
+      throw new BadRequestError(
+        `The payment method ${params.method} is not implemented for this payment flow`
+      );
     }
     if (storedAt && isTokenExpired(storedAt)) {
       throw new PaymentFailedError(TOKEN_EXPIRED_SUBCODE);

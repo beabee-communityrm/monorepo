@@ -3,6 +3,8 @@ import {
   PaymentFlowParamsV2Manual,
   PaymentFlowParamsV2Stripe,
   PaymentMethod,
+  StripePaymentMethod,
+  stripePaymentMethods,
 } from '@beabee/beabee-common';
 
 import { TypeOptions } from 'class-transformer';
@@ -31,15 +33,9 @@ export class PaymentFlowParamsV2ManualDto implements PaymentFlowParamsV2Manual {
   reference?: string;
 }
 
-const stripeMethods = [
-  PaymentMethod.StripeCard,
-  PaymentMethod.StripeSEPA,
-  PaymentMethod.StripePayPal,
-] as const;
-
 export class PaymentFlowParamsV2StripeDto implements PaymentFlowParamsV2Stripe {
-  @IsIn(stripeMethods)
-  method!: PaymentFlowParamsV2Stripe['method'];
+  @IsIn(stripePaymentMethods)
+  method!: StripePaymentMethod;
 
   @IsString()
   token!: string;
@@ -64,7 +60,7 @@ export const paymentFlowParamsV2Type: TypeOptions = {
         name: PaymentMethod.GoCardlessDirectDebit,
       },
       { value: PaymentFlowParamsV2ManualDto, name: PaymentMethod.Manual },
-      ...stripeMethods.map((name) => ({
+      ...stripePaymentMethods.map((name) => ({
         value: PaymentFlowParamsV2StripeDto,
         name,
       })),

@@ -1,4 +1,5 @@
 import type { PaymentMethod } from '../data/index.js';
+import type { StripePaymentMethod } from './index.js';
 
 /** The member sets up a direct debit on GoCardless's pages */
 export interface PaymentFlowParamsV2GoCardless {
@@ -16,10 +17,7 @@ export interface PaymentFlowParamsV2Manual {
 
 /** The member has set the payment up in the browser with Stripe */
 export interface PaymentFlowParamsV2Stripe {
-  method:
-    | PaymentMethod.StripeCard
-    | PaymentMethod.StripeSEPA
-    | PaymentMethod.StripePayPal;
+  method: StripePaymentMethod;
   /** The ID of the confirmation token Stripe created for the payment */
   token: string;
   vatNumber?: string;

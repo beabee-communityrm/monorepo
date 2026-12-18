@@ -1,8 +1,13 @@
-import { ContributionPeriod, PaymentMethod } from '../data/index.js';
+import {
+  ContributionPeriod,
+  PaymentMethod,
+  stripePaymentMethods,
+} from '../data/index.js';
 import type {
   Feeable,
   PaymentPeriod,
   StripeFeeCountry,
+  StripePaymentMethod,
 } from '../types/index.js';
 
 const stripeFees = {
@@ -74,4 +79,15 @@ export function getActualAmount(
   return Math.round(
     monthlyAmount * (period === ContributionPeriod.Annually ? 12 : 1)
   );
+}
+
+/**
+ * Whether a payment method is one that Stripe takes
+ *
+ * @param method The payment method
+ */
+export function isStripePaymentMethod(
+  method: PaymentMethod
+): method is StripePaymentMethod {
+  return stripePaymentMethods.some((stripeMethod) => stripeMethod === method);
 }

@@ -2,6 +2,7 @@ import { ContributionPeriod, PaymentMethod } from '@beabee/beabee-common';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { BadRequestError } from '#errors/index';
 import { stripe } from '#lib/stripe';
 
 import { StripeFlowProviderV2 } from './StripeFlowProviderV2.js';
@@ -26,4 +27,17 @@ describe('StripeFlowProviderV2.checkPaymentFlow', () => {
     ).rejects.toMatchObject({ subCode: 'confirmation_token_expired' });
     expect(retrieveToken).not.toHaveBeenCalled();
   });
+
+  it.each([PaymentMethod.StripeBACS, PaymentMethod.StripeIdeal] as const)(
+    'refuses %s, which a confirmation token cannot pay with yet, without asking Stripe',
+    async (method) => {
+      await expect(
+        StripeFlowProviderV2.checkPaymentFlow(
+          { action: 'update-payment-method' },
+          { method, token: 'ctoken_1' }
+        )
+      ).rejects.toBeInstanceOf(BadRequestError);
+      expect(retrieveToken).not.toHaveBeenCalled();
+    }
+  );
 });
