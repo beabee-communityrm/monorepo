@@ -86,8 +86,8 @@ class StripeFlowProvider implements PaymentFlowProvider {
 
     if (!mandateId) {
       log.error('Setup intent missing mandate or customer ID', {
-        flow,
-        setupIntent,
+        flowId: flow.id,
+        setupIntentId: setupIntent.id,
       });
       throw new BadRequestError('Failed to complete payment flow');
     }
