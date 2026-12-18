@@ -6,6 +6,10 @@ part of beabee it touches. The start is two requests: one before the card is
 saved at Stripe, and one after it, which creates the customer and the
 subscription.
 
+The payment on this page is set up with a SetupIntent. Both frontends start a
+contribution with a confirmation token instead, see [Starting a recurring
+contribution with a confirmation token](./v2/start-contribution.md).
+
 [Contributions and payments](../README.md) explains what a recurring
 contribution is. A visitor without an account takes the same steps spread over
 a signup, see [Joining with a recurring contribution](./join.md). Where

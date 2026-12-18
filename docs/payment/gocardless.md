@@ -3,7 +3,8 @@
 How [contributions and payments](./README.md) work when GoCardless is the
 provider. GoCardless is a legacy provider: the [flow pages](./README.md#flows)
 follow each flow through Stripe, and this page says where GoCardless differs.
-It is written from the code and was not checked against GoCardless.
+It is written from the code. Only a join was run against GoCardless's
+sandbox, see [Joining by GoCardless](./flows/v2/join-gocardless.md).
 
 ## Account
 
@@ -24,12 +25,12 @@ sequenceDiagram
     participant BE as beabee
     participant GC as GoCardless
 
-    B->>BE: POST /contact/me/contribution (amount, period)
+    B->>BE: POST /contact/me/contribution (amount, period, payment with the URL to return to)
     BE->>GC: create redirect flow
     BE-->>B: redirect URL
     B->>GC: enter bank details on GoCardless's page
     GC-->>B: redirect back with the redirect flow ID
-    B->>BE: POST /contact/me/contribution/complete (redirect flow ID)
+    B->>BE: POST /contact/me/contribution/complete (payment with the redirect flow ID)
     BE->>GC: complete the redirect flow
     GC-->>BE: customer and mandate
     BE->>GC: create the subscription

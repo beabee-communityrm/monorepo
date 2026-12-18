@@ -6,9 +6,13 @@ part of beabee it touches. It has the two requests of a start: one before the
 payment method is saved at Stripe, and one after it, which charges the amount
 there and then.
 
+The payment on this page is set up with a SetupIntent. Both frontends take it
+with a confirmation token instead, see [A one-time contribution with a
+confirmation token](./v2/one-time-contribution.md).
+
 [Contributions and payments](../README.md) explains what a one-time
-contribution is. A visitor without an account pays the same way through the
-join form, see
+contribution is. A visitor without an account pays the same way at a signup,
+see
 [A one-time contribution without an account](./one-time-contribution-visitor.md).
 GoCardless takes no one-time contributions.
 

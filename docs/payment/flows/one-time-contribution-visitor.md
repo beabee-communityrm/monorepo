@@ -1,12 +1,16 @@
 # A one-time contribution without an account
 
-A visitor without an account chooses a one-time contribution on the join form
-and pays by card through Stripe. This page follows that one path through every
+A visitor without an account signs up with a one-time contribution and pays
+by card through Stripe. This page follows that one path through every
 part of beabee it touches. The contact, the Stripe customer and the charge all
 come from the request that follows the card being saved, before the email
 address is confirmed. That is the opposite order to
 [joining with a recurring contribution](./join.md), where nothing exists until
 the email address is confirmed.
+
+The payment on this page is set up with a SetupIntent. Both frontends take it
+with a confirmation token instead, see [Joining with a confirmation
+token](./v2/join.md#a-one-time-contribution).
 
 [Contributions and payments](../README.md) explains what a one-time
 contribution is. The rules every one follows are in
@@ -33,7 +37,7 @@ sequenceDiagram
     end
     participant S as Stripe
 
-    Note over B,S: 1. The visitor submits the join form
+    Note over B,S: 1. The visitor signs up
     B->>A: POST /signup (email, amount, payment method)
     A->>S: create SetupIntent
     A->>D: payment_flow, signup_flow

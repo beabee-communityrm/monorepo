@@ -237,7 +237,8 @@ These flows set up no payment at Stripe.
 ### Set up with a SetupIntent
 
 The request has no `payment` object. beabee answers with a SetupIntent that
-the browser confirms, and a `/complete` request follows.
+the browser confirms, and a `/complete` request follows. Neither frontend
+sends such a request.
 
 - [Joining with a recurring contribution](./flows/join.md)
 - [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)

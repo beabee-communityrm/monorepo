@@ -5,6 +5,10 @@ through Stripe. This page follows that change through every part of beabee it
 touches. It has the two requests of a start: one before the new card is saved
 at Stripe, and one after it. No amount or period is sent.
 
+The payment on this page is set up with a SetupIntent. Both frontends change
+the payment method with a confirmation token instead, see [Changing the
+payment method with a confirmation token](./v2/update-payment-method.md).
+
 [Contributions and payments](../README.md) explains what a recurring
 contribution is. Where GoCardless differs is in
 [GoCardless](../gocardless.md#changing-the-payment-method).

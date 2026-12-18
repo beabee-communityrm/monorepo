@@ -8,7 +8,9 @@ part of beabee it touches.
 
 Both frontends start a contribution this way. The API also takes a start in
 two requests, which sets the payment up with a SetupIntent, see
-[Starting a recurring contribution](../start-contribution.md).
+[Starting a recurring contribution](../start-contribution.md). A start whose
+request took the payment and never stored the contribution is in
+[A start that was paid for but not stored](./paid-start.md).
 [Contributions and payments](../../README.md) explains what a recurring
 contribution is.
 
