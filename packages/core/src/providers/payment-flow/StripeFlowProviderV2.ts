@@ -81,7 +81,7 @@ function toCustomerAddress(
  * @param customerId The Stripe customer ID
  * @param intent The confirmed intent
  * @returns The customer and the payment method, with the client secret if
- * the member still has to authenticate
+ * Stripe still waits for the member
  */
 function toCompletedFlow(
   customerId: string,

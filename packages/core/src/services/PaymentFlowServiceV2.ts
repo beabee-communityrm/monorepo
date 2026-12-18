@@ -73,7 +73,7 @@ class PaymentFlowServiceV2 {
   /**
    * Start a payment flow for a contact. A provider that sends the member
    * away first has the flow completed when they return, and a payment method
-   * that waits for the member's authentication replaces nothing until
+   * that still waits for the member replaces nothing until
    * completeAuthenticatedPaymentFlow hears of it. A one-time payment is taken
    * while the flow is set up. Any other flow is carried out straight away
    *

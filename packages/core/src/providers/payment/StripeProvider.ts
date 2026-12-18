@@ -41,16 +41,16 @@ const log = mainLogger.child({ app: 'stripe-payment-provider' });
 
 export class StripeProvider extends PaymentProvider {
   /**
-   * Check if the payment flow can be processed. A payment method that waits
-   * for the member's authentication can't be replaced, the contribution it
-   * was to pay for has to be started again or cancelled
+   * Check if the payment flow can be processed. A payment method that still
+   * waits for the member can't be replaced, the contribution it was to pay
+   * for has to be started again or cancelled
    * @param form - What the payment is for
    * @returns Whether the payment flow can be processed
    */
   async canProcessPaymentFlow(form: PaymentFlowForm): Promise<boolean> {
     return (
       form.action !== 'update-payment-method' ||
-      !(await this.awaitsAuthentication())
+      !(await this.awaitsMemberAction())
     );
   }
 
@@ -80,7 +80,7 @@ export class StripeProvider extends PaymentProvider {
     return (
       !!(this.account.customerId && this.account.mandateId) &&
       !this.changesAnnualToMonthly(form) &&
-      !(await this.awaitsAuthentication())
+      !(await this.awaitsMemberAction())
     );
   }
 
@@ -185,7 +185,7 @@ export class StripeProvider extends PaymentProvider {
    */
   async cancelContribution(keepMandate: boolean): Promise<void> {
     if (this.account.mandateId && !keepMandate) {
-      // A payment method that still waits for authentication isn't attached
+      // A payment method that still waits for the member isn't attached
       await detachPaymentMethod(this.account.mandateId);
       this.account.mandateId = null;
     }
@@ -256,10 +256,11 @@ export class StripeProvider extends PaymentProvider {
   }
 
   /**
-   * Whether the payment method still waits for the member's authentication.
-   * It is not the customer's until then, and Stripe charges nothing to it
+   * Whether Stripe still waits for the member before the payment method can
+   * be charged, e.g. for the authentication of a card. It is not the
+   * customer's until then, and Stripe charges nothing to it
    */
-  private async awaitsAuthentication(): Promise<boolean> {
+  private async awaitsMemberAction(): Promise<boolean> {
     return (
       !!this.account.mandateId &&
       !(await stripe.paymentMethods.retrieve(this.account.mandateId)).customer
