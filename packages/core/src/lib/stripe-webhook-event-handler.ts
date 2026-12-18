@@ -394,6 +394,12 @@ export class StripeWebhookEventHandler {
       return;
     }
 
+    // An event that is handled late can find the payment made since. Without
+    // this a first payment's event would revoke the membership it paid for
+    if (intent?.status === 'succeeded') {
+      return;
+    }
+
     await ActivityService.addEvent({
       eventType: ActivityEventType.ContactPaymentFailed,
       targetId: contact.id,

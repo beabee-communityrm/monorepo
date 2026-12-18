@@ -346,6 +346,16 @@ describe('StripeWebhookEventHandler', () => {
       expect(addEvent).not.toHaveBeenCalled();
     });
 
+    it('ignores a payment that was made since', async () => {
+      getContactByAccount.mockResolvedValue(contact);
+
+      await StripeWebhookEventHandler.handleEvent(
+        createInvoiceFailedEvent('succeeded')
+      );
+
+      expect(addEvent).not.toHaveBeenCalled();
+    });
+
     describe('of a one-time payment', () => {
       // The handler reads only the status of the invoice it retrieves, and
       // nothing of the one it settles
