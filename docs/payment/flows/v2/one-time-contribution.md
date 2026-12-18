@@ -8,12 +8,12 @@ every part of beabee it touches.
 
 The API takes this request, and neither frontend sends it: they take a
 one-time contribution in two requests, see
-[A one-time contribution by a contact](./one-time-contribution.md).
-[Contributions and payments](../README.md) explains what a one-time
+[A one-time contribution by a contact](../one-time-contribution.md).
+[Contributions and payments](../../README.md) explains what a one-time
 contribution is. GoCardless takes no one-time contributions.
 
 A statement marked "from the code" or "from production logs" was not seen in a
-run, see [Flows](../README.md#flows). The runs created the token through
+run, see [Flows](../../README.md#flows). The runs created the token through
 Stripe's test helper, as no browser sends the request.
 
 ## Sequence
@@ -125,7 +125,7 @@ again. No email is sent, as the contact sees the failure in the browser.
 the payment is pending, and the invoice gets a mark that says so. A direct
 debit that fails afterwards is the one failure the contact is not there to
 see, so the mark is what sends them the email. How long a direct debit takes
-is in [Renewals and failed payments](./renewal.md).
+is in [Renewals and failed payments](../renewal.md).
 
 **The fee option raises the charge.** With it, 20.00 by card was charged as
 20.50.
@@ -138,7 +138,7 @@ after seven days (from the code).
 
 **A token that does not fit the request** is refused before anything is
 stored, as for a start, see
-[Starting a recurring contribution with a confirmation token](./start-contribution-token.md).
+[Starting a recurring contribution with a confirmation token](./start-contribution.md).
 
 **The emails depend on the instance.** The one-time contribution email and the
 email for a failed one are each sent only if the instance has that template

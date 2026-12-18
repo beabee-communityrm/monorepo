@@ -8,12 +8,12 @@ part of beabee it touches.
 
 The API takes this request, and neither frontend sends it: they start a
 contribution in two requests, see
-[Starting a recurring contribution](./start-contribution.md).
-[Contributions and payments](../README.md) explains what a recurring
+[Starting a recurring contribution](../start-contribution.md).
+[Contributions and payments](../../README.md) explains what a recurring
 contribution is.
 
 A statement marked "from the code" or "from production logs" was not seen in a
-run, see [Flows](../README.md#flows). The runs created the token through
+run, see [Flows](../../README.md#flows). The runs created the token through
 Stripe's test helper, as no browser sends the request.
 
 ## Sequence
@@ -112,7 +112,7 @@ customer only once the payment is authenticated. Stripe then reports the
 invoice as paid (from the code). If it never is, Stripe gives up on the
 subscription after about a day: beabee then removes the membership, the
 subscription and the card from the contact and sends the "contribution didn't
-start" email, see [Changes made at Stripe](./changes-at-stripe.md).
+start" email, see [Changes made at Stripe](../changes-at-stripe.md).
 
 While the payment waits, Stripe charges nothing to the card. A change of the
 amount, the period or the payment method answers 400
