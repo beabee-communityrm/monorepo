@@ -15,8 +15,7 @@
       icon="i-lucide-user-round"
       :title="t('accountPage.personalDetails')"
     >
-      <AppFormSkeleton v-if="loading" :rows="3" />
-      <template v-else>
+      <template v-if="loaded">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <UFormField :label="t('form.firstName')" required name="firstName">
             <UInput v-model="data.firstName" class="w-full" />
@@ -55,14 +54,16 @@
           <UInput v-model="data.vatNumber" class="w-full" disabled />
         </UFormField>
       </template>
+      <LoadError v-else-if="failed" :retry="retry" />
+      <AppFormSkeleton v-else :rows="3" />
     </AppSectionCard>
 
     <AppSectionCard
+      v-if="!failed"
       icon="i-lucide-map-pin"
       :title="t('accountPage.deliveryAddress')"
     >
-      <AppFormSkeleton v-if="loading" :rows="3" />
-      <template v-else>
+      <template v-if="loaded">
         <template v-if="accountContent?.showMailOptIn">
           <div class="flex flex-col gap-4">
             <div class="space-y-1">
@@ -121,6 +122,7 @@
           />
         </UFormField>
       </template>
+      <AppFormSkeleton v-else :rows="3" />
     </AppSectionCard>
 
     <AppStickySaveBar v-if="dirty" form="account-form" @cancel="handleCancel" />
@@ -128,8 +130,12 @@
 </template>
 
 <script lang="ts" setup>
-import type { ContentData } from '@beabee/beabee-common';
-import { GetContactWith, toPhoneNumber } from '@beabee/beabee-common';
+import {
+  type ContentData,
+  type GetContactDataWith,
+  GetContactWith,
+  toPhoneNumber,
+} from '@beabee/beabee-common';
 import {
   AppFormSkeleton,
   AppSectionCard,
@@ -138,18 +144,55 @@ import {
   sanitizeHtmlStandard,
 } from '@beabee/vue';
 
-import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
+import { computed, reactive, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 
+import LoadError from '#components/LoadError.vue';
 import { useApiSubmit } from '#composables/useApiSubmit';
+import type { LazyQuery } from '#type';
 import { client } from '#utils/api';
+
+/** Props for AccountForm */
+export interface AccountFormProps {
+  /** The join setup content, for the delivery address opt-in */
+  setupContentQuery: LazyQuery<ContentData<'join/setup'>>;
+  /** The join content, for whether to show the VAT number */
+  joinContentQuery: LazyQuery<ContentData<'join'>>;
+  /** The member with their profile */
+  profileQuery: LazyQuery<GetContactDataWith<GetContactWith.Profile>>;
+}
+
+const props = defineProps<AccountFormProps>();
 
 const { t, locale } = useI18n();
 
-const loading = ref(true);
-const accountContent = ref<ContentData<'join/setup'> | null>(null);
-const joinContent = ref<ContentData<'join'> | null>(null);
+const accountContent = props.setupContentQuery.data;
+const joinContent = props.joinContentQuery.data;
+
+/** Whether anything the form needs failed to load */
+const failed = computed(
+  () =>
+    props.setupContentQuery.failed.value ||
+    props.joinContentQuery.failed.value ||
+    props.profileQuery.failed.value
+);
+
+/** Whether everything the form needs has loaded */
+const loaded = computed(
+  () =>
+    !!accountContent.value &&
+    !!joinContent.value &&
+    !!props.profileQuery.data.value
+);
+
+/** Loads what failed again; rejects if it still fails */
+const retry = () =>
+  Promise.all(
+    [props.setupContentQuery, props.joinContentQuery, props.profileQuery]
+      .filter((q) => q.failed.value)
+      .map((q) => q.retry())
+  );
 
 const data = reactive({
   emailAddress: '',
@@ -171,32 +214,33 @@ const countryItems = computed(() => getCountryItems(locale.value));
 /** Snapshot of the last-saved (or initially loaded) values, for Cancel */
 const savedData = reactive({ ...data });
 
-onMounted(async () => {
-  const [content, join, contact] = await Promise.all([
-    client.content.get('join/setup'),
-    client.content.get('join'),
-    client.contact.get('me', [GetContactWith.Profile]),
-  ]);
-  accountContent.value = content;
-  joinContent.value = join;
-  Object.assign(data, {
-    emailAddress: contact.email,
-    firstName: contact.firstname,
-    lastName: contact.lastname,
-    organisation: contact.profile.organisation,
-    vatNumber: contact.profile.vatNumber,
-    telephone: contact.profile.telephone,
-    deliveryOptIn: contact.profile.deliveryOptIn,
-    addressLine1: contact.profile.deliveryAddress?.line1 || '',
-    addressLine2: contact.profile.deliveryAddress?.line2 || '',
-    cityOrTown: contact.profile.deliveryAddress?.city || '',
-    postCode: contact.profile.deliveryAddress?.postcode || '',
-    country: contact.profile.deliveryAddress?.country || '',
-  });
+/** Whether the form has been filled from the contact. Only once, so a
+ * refresh doesn't undo edits. */
+let filled = false;
 
-  Object.assign(savedData, data);
-  loading.value = false;
-});
+watch(
+  props.profileQuery.data,
+  (loadedContact) => {
+    if (!loadedContact || filled) return;
+    filled = true;
+    Object.assign(data, {
+      emailAddress: loadedContact.email,
+      firstName: loadedContact.firstname,
+      lastName: loadedContact.lastname,
+      organisation: loadedContact.profile.organisation,
+      vatNumber: loadedContact.profile.vatNumber,
+      telephone: loadedContact.profile.telephone,
+      deliveryOptIn: loadedContact.profile.deliveryOptIn,
+      addressLine1: loadedContact.profile.deliveryAddress?.line1 || '',
+      addressLine2: loadedContact.profile.deliveryAddress?.line2 || '',
+      cityOrTown: loadedContact.profile.deliveryAddress?.city || '',
+      postCode: loadedContact.profile.deliveryAddress?.postcode || '',
+      country: loadedContact.profile.deliveryAddress?.country || '',
+    });
+    Object.assign(savedData, data);
+  },
+  { immediate: true }
+);
 
 // Incomplete phone number validation
 function isValidPhone(value: string): boolean {
@@ -290,6 +334,7 @@ const { submit: handleSave } = useApiSubmit(
       },
     });
     Object.assign(savedData, data);
+    await props.profileQuery.refresh();
   },
   { successMessage: () => t('form.saved') }
 );

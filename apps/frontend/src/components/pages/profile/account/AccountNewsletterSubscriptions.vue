@@ -10,9 +10,8 @@
     :title="t('accountPage.newsletter.title')"
     :description="t('accountPage.newsletter.description')"
   >
-    <AppFormSkeleton v-if="loading" :rows="2" />
-    <template v-else>
-      <p v-if="groups.length === 0" class="text-muted">
+    <template v-if="groups">
+      <p v-if="!groups.length" class="text-muted">
         {{ t('accountPage.newsletter.noGroups') }}
       </p>
       <UAlert
@@ -39,6 +38,8 @@
         </UButton>
       </div>
     </template>
+    <LoadError v-else-if="failed" :retry="retry" />
+    <AppFormSkeleton v-else :rows="2" />
   </AppSectionCard>
 </template>
 
@@ -46,29 +47,42 @@
 import type { BaseNewsletterGroupData } from '@beabee/beabee-common';
 import { AppFormSkeleton, AppSectionCard } from '@beabee/vue';
 
-import { onMounted, ref } from 'vue';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import LoadError from '#components/LoadError.vue';
 import { useApiSubmit } from '#composables/useApiSubmit';
+import { queryClient } from '#lib/query';
+import { newsletterGroupsQuery } from '#shared-queries/contact';
+import type { LazyQuery } from '#type';
 import { client } from '#utils/api';
+
+/** Props for AccountNewsletterSubscriptions */
+export interface AccountNewsletterSubscriptionsProps {
+  /** The newsletter groups the member is subscribed to */
+  query: LazyQuery<BaseNewsletterGroupData[]>;
+}
+
+const props = defineProps<AccountNewsletterSubscriptionsProps>();
 
 const { t } = useI18n();
 
-const loading = ref(true);
 const removingId = ref<string | null>(null);
-const groups = ref<BaseNewsletterGroupData[]>([]);
-
-onMounted(async () => {
-  groups.value = await client.contact.newsletter.getGroups('me');
-  loading.value = false;
-});
+const { data: groups, failed, retry } = props.query;
 
 async function handleUnsubscribe(group: BaseNewsletterGroupData) {
   removingId.value = group.id;
   const { submit } = useApiSubmit(
     async () => {
       await client.contact.newsletter.unsubscribe('me', group.id);
-      groups.value = groups.value.filter((g) => g.id !== group.id);
+      // A fetch still running holds the list from before the unsubscribe
+      await queryClient.cancelQueries({
+        queryKey: newsletterGroupsQuery.queryKey,
+        exact: true,
+      });
+      queryClient.setQueryData(newsletterGroupsQuery.queryKey, (groups) =>
+        groups?.filter((g) => g.id !== group.id)
+      );
     },
     {
       successMessage: () =>
