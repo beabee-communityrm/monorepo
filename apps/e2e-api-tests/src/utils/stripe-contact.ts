@@ -33,6 +33,7 @@ import type {
 
 import { db, seed } from './database.ts';
 import {
+  attachDefaultPaymentMethod,
   confirmSepaSetupIntent,
   confirmSetupIntent,
   stripe,
@@ -69,6 +70,24 @@ export async function createClockContact(
   options: ContactFactoryOptions = {}
 ): Promise<ClockContact> {
   return await createClockContactWith(stripeContext(), daysAgo, options);
+}
+
+/**
+ * Save a card for a contact without a payment flow. Only a browser can finish
+ * the setup of a card that asks for authentication, so the flow can't save it
+ */
+export async function saveCard(
+  contactId: string,
+  customerId: string,
+  paymentMethod: string
+): Promise<void> {
+  await db.getRepository(ContactPaymentAccount).update(
+    { contactId, provider: PaymentProviderName.Stripe },
+    {
+      method: PaymentMethod.StripeCard,
+      mandateId: await attachDefaultPaymentMethod(customerId, paymentMethod),
+    }
+  );
 }
 
 function clientSecretOf(flow: PaymentFlowResult): string {
