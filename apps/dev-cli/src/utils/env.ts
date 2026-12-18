@@ -57,7 +57,8 @@ export async function readStackEnv(
 /**
  * Read `env.local`: settings for every stack, then a `[name]` section per
  * integration, so integrations sharing a key such as an API key can each
- * keep their own value
+ * keep their own value. The file is shared by all checkouts, so a section of
+ * an integration this checkout doesn't have yet is read but never used
  */
 async function readLocalFile(localFile: string): Promise<LocalSettings> {
   if (!existsSync(localFile)) return { shared: {}, sections: {} };
@@ -67,13 +68,9 @@ async function readLocalFile(localFile: string): Promise<LocalSettings> {
     const name = line.match(/^\[(.+)\]\s*$/)?.[1];
     if (name === undefined) {
       lines[section].push(line);
-    } else if (Object.hasOwn(INTEGRATIONS, name)) {
+    } else {
       section = name;
       lines[section] ??= [];
-    } else {
-      throw new Error(
-        `Unknown integration [${name}] in ${localFile}. Available: ${Object.keys(INTEGRATIONS).join(', ')}`
-      );
     }
   }
   const { '': shared, ...sections } = lines;
