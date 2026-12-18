@@ -1,10 +1,14 @@
 # Joining with a recurring contribution
 
-A visitor without an account fills in the join form, pays by card through
+A visitor without an account signs up, pays by card through
 Stripe, and confirms their email address. This page follows that one path
 through every part of beabee it touches. Nothing about the contact exists
 until the email address is confirmed: the contact, the Stripe customer and the
 subscription are all created by that one request.
+
+The payment on this page is set up with a SetupIntent. Both frontends join
+with a confirmation token instead, see [Joining with a confirmation
+token](./v2/join.md).
 
 [Contributions and payments](../README.md) explains what a recurring
 contribution is. A contact who is logged in takes the same steps without a
@@ -30,7 +34,7 @@ sequenceDiagram
     end
     participant S as Stripe
 
-    Note over B,S: 1. The visitor submits the join form
+    Note over B,S: 1. The visitor signs up
     B->>A: POST /signup (email, amount, period, payment method)
     A->>S: create SetupIntent
     A->>D: payment_flow, signup_flow

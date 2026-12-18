@@ -6,6 +6,10 @@ part of beabee it touches. A switch has no request of its own: it is a start
 that names another kind of payment method than the saved one. Before the start
 goes on, what the contact had is released.
 
+The payment on this page is set up with a SetupIntent. Both frontends start a
+contribution with a confirmation token instead, see [Starting a recurring
+contribution with a confirmation token](./v2/start-contribution.md).
+
 [Contributions and payments](../README.md) explains what a recurring
 contribution is. A start with the same kind of payment method is in
 [Starting a recurring contribution](./start-contribution.md).
