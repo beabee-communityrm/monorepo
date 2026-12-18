@@ -11,6 +11,7 @@ meta:
 import { addNotification } from '@beabee/vue/store/notifications';
 
 import { onBeforeMount } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { client } from '#utils/api';
@@ -19,6 +20,7 @@ import { handlePaymentNextAction } from '#utils/payment';
 
 import { generalContent, updateCurrentUser } from '../../../store';
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
@@ -38,10 +40,17 @@ async function authenticateFirstPayment(clientSecret: string) {
 
 onBeforeMount(async () => {
   try {
-    const { postConfirmUrl, paymentClientSecret } =
+    const { postConfirmUrl, paymentClientSecret, paymentError } =
       await client.signup.confirmEmail(route.params.id);
     if (paymentClientSecret) {
       await authenticateFirstPayment(paymentClientSecret);
+    }
+    // The account exists and is logged in, without the contribution
+    if (paymentError) {
+      addNotification({
+        variant: 'error',
+        title: t('form.errorMessages.api.payment-failed'),
+      });
     }
     const nextUrl = postConfirmUrl ?? '/join/setup';
     // With OIDC login the member is logged in at the identity provider too,

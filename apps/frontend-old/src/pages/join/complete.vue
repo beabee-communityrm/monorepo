@@ -25,24 +25,28 @@ onBeforeMount(async () => {
     return;
   }
 
-  const paymentFlowId = (
-    route.query.redirect_flow_id || route.query.setup_intent
-  )?.toString();
+  const redirectFlowId = route.query.redirect_flow_id?.toString();
+  const setupIntentId = route.query.setup_intent?.toString();
 
-  if (paymentFlowId) {
-    try {
+  try {
+    if (redirectFlowId) {
+      // Back from GoCardless, which the signup was sent to with a payment
+      // object
+      await client.signup.complete({ payment: { id: redirectFlowId } });
+    } else if (setupIntentId) {
       await client.signup.complete({
-        paymentFlowId,
+        paymentFlowId: setupIntentId,
         firstname: route.query.firstName?.toString(),
         lastname: route.query.lastName?.toString(),
         vatNumber: route.query.vatNumber?.toString(),
       });
-      router.replace('/join/confirm-email');
-    } catch (err) {
-      handleJoinError(err, router);
+    } else {
+      router.replace('/join/failed');
+      return;
     }
-  } else {
-    router.replace('/join/failed');
+    router.replace('/join/confirm-email');
+  } catch (err) {
+    handleJoinError(err, router);
   }
 });
 </script>

@@ -91,3 +91,30 @@ export function isStripePaymentMethod(
 ): method is StripePaymentMethod {
   return stripePaymentMethods.some((stripeMethod) => stripeMethod === method);
 }
+
+/**
+ * Convert a payment method to a Stripe payment type.
+ *
+ * @param method The payment method
+ * @returns The Stripe payment type
+ */
+export function paymentMethodToStripeType(
+  method: PaymentMethod
+): 'card' | 'sepa_debit' | 'bacs_debit' | 'paypal' | 'ideal' {
+  switch (method) {
+    case PaymentMethod.StripeCard:
+      return 'card';
+    case PaymentMethod.StripeSEPA:
+      return 'sepa_debit';
+    case PaymentMethod.StripeBACS:
+      return 'bacs_debit';
+    case PaymentMethod.StripePayPal:
+      return 'paypal';
+    case PaymentMethod.StripeIdeal:
+      return 'ideal';
+    case PaymentMethod.GoCardlessDirectDebit:
+      return 'bacs_debit';
+    case PaymentMethod.Manual:
+      throw new Error('A manual payment has no Stripe payment type');
+  }
+}

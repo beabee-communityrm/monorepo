@@ -8,8 +8,10 @@ const testPw: string = oneTimeSignUp.password;
 const contributionAmount = oneTimeSignUp.contributionAmount;
 let contributionDate: string;
 
-function getUniqueEmailAddress(browserName: string): string {
-  return `${firstName}${lastName}_${browserName}${oneTimeSignUp.email}`;
+// A retry signs up as someone new: an earlier attempt may have got as far as
+// creating its contact
+function getUniqueEmailAddress(browserName: string, retry: number): string {
+  return `${firstName}${lastName}_${browserName}_${retry}${oneTimeSignUp.email}`;
 }
 
 test.beforeAll(async () => {
@@ -19,9 +21,9 @@ test.beforeAll(async () => {
   });
 });
 
-test("Join Flow", async ({ page, browserName }) => {
+test("Join Flow", async ({ page, browserName }, testInfo) => {
   let confirmationLink: string | null;
-  const emailAddress = getUniqueEmailAddress(browserName);
+  const emailAddress = getUniqueEmailAddress(browserName, testInfo.retry);
 
   await test.step("One-time payment", async () => {
     await page.goto("/join");
@@ -63,18 +65,15 @@ test("Join Flow", async ({ page, browserName }) => {
       page.getByRole("button", { name: /continue/i }),
       "Continue button enabled",
     ).toBeEnabled();
+    // Tests that run alongside sign up from the same address
+    await dev.clearRateLimits();
     await page.getByRole("button", { name: /continue/i }).click();
 
-    await page.waitForRequest(
-      (request) =>
-        request.method() === "POST" &&
-        request.url().includes("/signup/complete"),
-      { timeout: 30000 },
-    );
+    // The signup is sent with the card's confirmation token and taken at once
     await page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
-        response.request().url().includes("/signup/complete") &&
+        /\/signup\/?$/.test(new URL(response.url()).pathname) &&
         response.status() === 204,
       { timeout: 30000 },
     );
@@ -110,6 +109,7 @@ test("Join Flow", async ({ page, browserName }) => {
 
   await test.step("Set password", async () => {
     expect(confirmationLink, "Setup link is non-empty").not.toBeNull();
+    await dev.clearRateLimits();
     await page.goto(confirmationLink!);
 
     // Set password
