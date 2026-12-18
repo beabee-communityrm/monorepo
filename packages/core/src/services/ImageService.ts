@@ -342,89 +342,56 @@ export class ImageService extends BaseS3ObjectService<ImageServiceConfig> {
     id: string,
     width?: number
   ): Promise<{ stream: Readable; contentType: string }> {
-    try {
-      // Get image metadata to check format, throws NotFoundError if the
-      // image doesn't exist
-      const metadata = await this.getImageMetadata(id);
-      const isSvg = metadata.mimetype === 'image/svg+xml';
+    // Get image metadata to check format, throws NotFoundError if the
+    // image doesn't exist
+    const metadata = await this.getImageMetadata(id);
+    const isSvg = metadata.mimetype === 'image/svg+xml';
 
-      // SVGs should not be scaled - always return original
-      if (isSvg) {
-        const key = `originals/${id}`;
-        try {
-          return await getFileStream(this.s3Client, this.config.s3.bucket, key);
-        } catch (error) {
-          if (error instanceof HttpError) {
-            // Don't log HttpError like NotFoundError as error since it's expected behavior
-            throw error;
-          }
-          const errorMessage = `Failed to get SVG image (${id})`;
-          this.log.error(errorMessage, error);
-          throw new BadRequestError(errorMessage);
-        }
-      }
-
-      // Determine the best width to use
-      let bestWidth: number | undefined = undefined;
-
-      if (width) {
-        // Find the closest available width that is >= the requested width
-        bestWidth =
-          this.config.availableWidths.find((w) => w >= width) ||
-          this.config.availableWidths[this.config.availableWidths.length - 1];
-      }
-
-      // Determine the key to use based on whether we're getting a resized version
-      const key = bestWidth ? `resized/${bestWidth}/${id}` : `originals/${id}`;
-
-      // Check if the resized version exists
-      const resizedExists = await fileExists(
+    // SVGs should not be scaled - always return original
+    if (isSvg) {
+      return await getFileStream(
         this.s3Client,
         this.config.s3.bucket,
-        key
+        `originals/${id}`
       );
-
-      // If the resized version doesn't exist and bestWidth is set, generate it
-      if (!resizedExists && bestWidth) {
-        try {
-          await this.generateResizedImage(id, bestWidth);
-        } catch (error) {
-          this.log.error(
-            `Failed to generate resized image (${id}, ${bestWidth})`,
-            error
-          );
-          // Fall back to the original image
-          bestWidth = undefined;
-        }
-      }
-
-      // Recalculate the key if we had to fall back
-      const finalKey = bestWidth
-        ? `resized/${bestWidth}/${id}`
-        : `originals/${id}`;
-
-      try {
-        return await getFileStream(
-          this.s3Client,
-          this.config.s3.bucket,
-          finalKey
-        );
-      } catch (error) {
-        if (error instanceof HttpError) {
-          // Don't log HttpError like NotFoundError as error since it's expected behavior
-          throw error;
-        }
-        throw new BadRequestError(`Failed to get image stream (${id})`);
-      }
-    } catch (error) {
-      if (error instanceof HttpError) {
-        // Don't log HttpError like NotFoundError as error since it's expected behavior
-        throw error;
-      }
-      const errorMessage = `Failed to get image stream (${id})`;
-      this.log.error(errorMessage, error);
-      throw new BadRequestError(errorMessage);
     }
+
+    // Determine the best width to use
+    let bestWidth: number | undefined = undefined;
+
+    if (width) {
+      // Find the closest available width that is >= the requested width
+      bestWidth =
+        this.config.availableWidths.find((w) => w >= width) ||
+        this.config.availableWidths[this.config.availableWidths.length - 1];
+    }
+
+    // Determine the key to use based on whether we're getting a resized version
+    const key = bestWidth ? `resized/${bestWidth}/${id}` : `originals/${id}`;
+
+    // Check if the resized version exists
+    const resizedExists = await fileExists(
+      this.s3Client,
+      this.config.s3.bucket,
+      key
+    );
+
+    // If the resized version doesn't exist and bestWidth is set, generate it
+    if (!resizedExists && bestWidth) {
+      try {
+        await this.generateResizedImage(id, bestWidth);
+      } catch {
+        // Already logged by generateResizedImage, fall back to the original
+        bestWidth = undefined;
+      }
+    }
+
+    // Recalculate the key if we had to fall back
+    const finalKey = bestWidth
+      ? `resized/${bestWidth}/${id}`
+      : `originals/${id}`;
+
+    return await getFileStream(this.s3Client, this.config.s3.bucket, finalKey);
   }
 
   /**

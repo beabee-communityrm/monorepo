@@ -67,4 +67,9 @@ export const requestErrorLogger: ErrorRequestHandler =
   expressWinston.errorLogger({
     winstonInstance: logger.child({ app: 'request-error' }),
     requestFilter,
+    // Errors with a 4xx status, like body-parser's, were caused by the client
+    level: (req, res, err) =>
+      'status' in err && typeof err.status === 'number' && err.status < 500
+        ? 'warning'
+        : 'error',
   });
