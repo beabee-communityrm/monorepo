@@ -19,6 +19,12 @@ const route = useRoute();
 const router = useRouter();
 
 onBeforeMount(async () => {
+  // Stripe returns with this status when the member's setup was not authorised
+  if (route.query.redirect_status === 'failed') {
+    router.replace('/join/payment-failed');
+    return;
+  }
+
   const paymentFlowId = (
     route.query.redirect_flow_id || route.query.setup_intent
   )?.toString();
