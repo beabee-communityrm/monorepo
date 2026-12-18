@@ -35,6 +35,7 @@ import {
 } from '#utils/stripe-contact.ts';
 import {
   DAY,
+  SEPA_IBAN,
   advanceTestClock,
   confirmSetupIntent,
   createConfirmationToken,
@@ -169,6 +170,61 @@ describe.skipIf(!hasStripeKey)(
       );
 
       expect(await getCustomerCity(customerId)).toBe('Berlin');
+    });
+
+    it('starts a contribution by direct debit, changes it while the first payment is collected and renews it', async () => {
+      const { contactId, clockId, customerId, email } =
+        await createClockContact();
+
+      const contribution = await startContributionWithToken(
+        contactId,
+        monthly,
+        await createConfirmationToken({
+          type: 'sepa_debit',
+          sepa_debit: { iban: SEPA_IBAN.paid },
+          billing_details: { name: 'Test Member', email },
+        }),
+        PaymentMethod.StripeSEPA
+      );
+
+      expect(contribution).toMatchObject({
+        type: ContributionType.Automatic,
+        membershipStatus: MembershipStatus.Active,
+        paymentSource: { method: PaymentMethod.StripeSEPA, last4: '3000' },
+      });
+      await waitForPayments(contactId, [PaymentStatus.Pending]);
+
+      // The bank account is the customer's while the payment is collected,
+      // so a change isn't held back as it is for a card that waits for its
+      // authentication
+      const { mandateId, subscriptionId } = await getContributionRow(contactId);
+      expect(await getPaymentMethodCustomer(mandateId!)).toBe(customerId);
+      const updated = await updateContribution(contactId, {
+        amount: 8,
+        period: ContributionPeriod.Monthly,
+      });
+      expect(updated.amount).toBe(8);
+
+      await waitFor('the first payment to be collected', async () => {
+        const { items } = await client.contact.payment.list(contactId);
+        return items.some(
+          (payment) =>
+            payment.amount === 5 && payment.status === PaymentStatus.Successful
+        );
+      });
+      expect(await getSubscriptionPaymentMethod(subscriptionId!)).toBe(
+        mandateId
+      );
+
+      await advanceTestClock(clockId, 32 * DAY);
+
+      await waitFor('the renewal to be collected', async () => {
+        const { items } = await client.contact.payment.list(contactId);
+        return items.some(
+          (payment) =>
+            payment.amount === 8 && payment.status === PaymentStatus.Successful
+        );
+      });
     });
 
     it('rejects a start whose first payment is declined and stores nothing', async () => {
