@@ -8,12 +8,12 @@ part of beabee it touches. No amount or period is sent.
 
 The API takes this request, and neither frontend sends it: they change the
 payment method in two requests, see
-[Changing the payment method](./update-payment-method.md).
-[Contributions and payments](../README.md) explains what a recurring
+[Changing the payment method](../update-payment-method.md).
+[Contributions and payments](../../README.md) explains what a recurring
 contribution is.
 
 A statement marked "from the code" or "from production logs" was not seen in a
-run, see [Flows](../README.md#flows). The runs created the token through
+run, see [Flows](../../README.md#flows). The runs created the token through
 Stripe's test helper, as no browser sends the request.
 
 ## Sequence
@@ -98,7 +98,7 @@ the card as saved, the webhook app does what step 2 does for a saved card
 A contact without a contribution and a manual contributor get 400
 `cant-update-contribution`. So does a contact whose first payment still waits
 for authentication, see
-[Starting a recurring contribution with a confirmation token](./start-contribution-token.md).
+[Starting a recurring contribution with a confirmation token](./start-contribution.md).
 
 **A contributor who cancelled** can save a card this way. They have no
 subscription and no saved card, so only the account gets the new card and the
@@ -111,7 +111,7 @@ the request then names direct debit as its method. Stripe sends no second
 
 **Another kind of payment method**, for example direct debit in place of a
 card, is a switch, see
-[Switching to another kind of payment method](./switch-payment-method.md). It
+[Switching to another kind of payment method](../switch-payment-method.md). It
 answers 400 `cant-update-contribution` while a subscription pays for a
 membership.
 
