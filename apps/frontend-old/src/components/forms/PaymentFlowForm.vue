@@ -8,7 +8,7 @@
   </AppApiForm>
 
   <AppModal
-    v-if="stripeClientSecret"
+    v-if="tokenMethod"
     open
     :title="title"
     class="w-full"
@@ -22,10 +22,11 @@
       />
     </p>
     <StripePaymentForm
-      :client-secret="stripeClientSecret"
       :public-key="stripePublicKey"
-      :payment-data="flowData"
-      :return-url="completeUrl"
+      :payment-data="{ ...flowData, paymentMethod: tokenMethod }"
+      :return-url="returnUrl"
+      :start-payment="startTokenPayment"
+      :setup-only="setupOnly"
       @loaded="stripeHasLoaded = true"
     />
   </AppModal>
@@ -48,7 +49,16 @@
 </template>
 
 <script setup lang="ts">
-import type { PaymentFlowResult } from '@beabee/beabee-common';
+import {
+  type CompletePaymentFlowV2Data,
+  type PaymentFlowParamsV2GoCardless,
+  type PaymentFlowParamsV2Stripe,
+  type PaymentFlowResult,
+  PaymentMethod,
+  type StripePaymentMethod,
+  isStripePaymentMethod,
+} from '@beabee/beabee-common';
+import { PaymentFailedError } from '@beabee/client';
 import { AppModal, addNotification } from '@beabee/vue';
 
 import { faCircleNotch } from '@fortawesome/free-solid-svg-icons';
@@ -60,6 +70,7 @@ import AppApiForm from '#components/forms/AppApiForm.vue';
 import StripePaymentForm from '#components/forms/StripePaymentForm.vue';
 import env from '#env';
 import type { PaymentFlowFormData } from '#type/payment-flow-form-data';
+import type { StripePayment } from '#type/stripe-payment';
 import { extractErrorText } from '#utils/api-error';
 
 const { t } = useI18n();
@@ -78,16 +89,38 @@ const props = defineProps<{
   stripePublicKey: string;
   /** The payment data to use for the payment flow */
   flowData: PaymentFlowFormData;
-  /** A method which calls the API to start a payment flow*/
-  startFlow: (completeUrl: string) => Promise<PaymentFlowResult>;
-  /** A method which calls the API to complete a payment flow */
-  completeFlow: (paymentFlowId: string) => Promise<void>;
+  /**
+   * The payment method the flow is paid with. A Stripe method has its
+   * payment fields shown before anything is started
+   */
+  paymentMethod: PaymentMethod;
+  /** Whether the flow only saves the payment method, with nothing to pay */
+  setupOnly?: boolean;
+  /**
+   * A method which calls the API to start a payment flow. It resolves with
+   * where the provider sends the member first, or with nothing once the flow
+   * is carried out
+   */
+  startFlow: (
+    payment: PaymentFlowParamsV2Stripe | PaymentFlowParamsV2GoCardless
+  ) => Promise<PaymentFlowResult | undefined>;
+  /**
+   * A method which calls the API to complete a payment flow the provider
+   * sent the member away for
+   */
+  completeFlow?: (paymentFlow: CompletePaymentFlowV2Data) => Promise<void>;
+  /**
+   * A method which calls the API for a submission that sets no payment up.
+   * It takes the place of the payment flow
+   */
+  submitWithoutFlow?: () => Promise<void>;
 }>();
 
 /**
- * The Stripe client secret to use to load the Stripe Elements form
+ * The Stripe method the member is entering the details of, to start the flow
+ * with their confirmation token
  */
-const stripeClientSecret = ref('');
+const tokenMethod = ref<StripePaymentMethod>();
 /**
  * Show a spinner until the Stripe Elements form has loaded
  */
@@ -104,42 +137,75 @@ const completeUrl = computed(() => {
 });
 
 /**
- * The external payment flow ID to use to complete the payment flow. Use the
- * form ID to ensure that this is the correct instance of PaymentFlowForm to use
- * for completing the flow. This allows multiple instances of PaymentFlowForm to
- * exist on the same page.
+ * Where Stripe sends the member back to from a payment they authenticate
+ * elsewhere. The flow is started by then, so the URL names no form to complete
+ */
+const returnUrl = computed(() => `${env.appUrl}${route.fullPath}`);
+
+/**
+ * The ID of the GoCardless redirect flow to complete the payment flow with.
+ * Use the form ID to ensure that this is the correct instance of
+ * PaymentFlowForm to use for completing the flow. This allows multiple
+ * instances of PaymentFlowForm to exist on the same page.
  */
 const paymentFlowId = computed(
   () =>
-    // Check if this is the target form
-    route.query.formId === props.id &&
-    // GoCardless redirect flow param
-    (route.query.redirect_flow_id?.toString() ||
-      // Stripe SetupIntent param
-      route.query.setup_intent?.toString())
+    route.query.formId === props.id && route.query.redirect_flow_id?.toString()
 );
 
 /**
  * Starts the payment flow and handles the response. A payment flow
  * can trigger one of:
+ * - The payment fields of a Stripe method, whose confirmation token starts
+ *   the flow
  * - An redirect to an off-site payment confirmation page (e.g. GoCardless)
- * - An inline payment flow (using Stripe)
  * - No further action
  */
 async function handleSubmit() {
-  const data = await props.startFlow(completeUrl.value);
-  if (data.redirectUrl) {
-    window.location.href = data.redirectUrl;
-  } else if (data.clientSecret) {
-    stripeClientSecret.value = data.clientSecret;
+  if (props.submitWithoutFlow) {
+    await props.submitWithoutFlow();
+    return;
   }
+
+  const method = props.paymentMethod;
+  if (isStripePaymentMethod(method)) {
+    tokenMethod.value = method;
+  } else if (method === PaymentMethod.GoCardlessDirectDebit) {
+    const data = await props.startFlow({
+      method,
+      returnUrl: completeUrl.value,
+    });
+    if (data?.redirectUrl) {
+      window.location.href = data.redirectUrl;
+    }
+  }
+}
+
+/**
+ * Starts the payment flow with the confirmation token of the member's
+ * details. A failed payment is left to the payment form to show, any other
+ * error ends the attempt
+ */
+async function startTokenPayment({
+  method,
+  token,
+}: StripePayment): Promise<void> {
+  try {
+    await props.startFlow({ method, token });
+  } catch (err) {
+    if (err instanceof PaymentFailedError) {
+      throw err;
+    }
+    addNotification({ variant: 'error', title: extractErrorText(err) });
+  }
+  reset();
 }
 
 /**
  * Resets the form state
  */
 function reset() {
-  stripeClientSecret.value = '';
+  tokenMethod.value = undefined;
   stripeHasLoaded.value = false;
 }
 
@@ -151,7 +217,7 @@ onBeforeMount(async () => {
 
   if (paymentFlowId.value) {
     try {
-      await props.completeFlow(paymentFlowId.value);
+      await props.completeFlow?.({ payment: { id: paymentFlowId.value } });
     } catch (err) {
       addNotification({
         variant: 'error',
@@ -165,10 +231,6 @@ onBeforeMount(async () => {
         formId: undefined,
         // GoCardless redirect flow param
         redirect_flow_id: undefined,
-        // Stripe SetupIntent params
-        setup_intent: undefined,
-        setup_intent_client_secret: undefined,
-        redirect_status: undefined,
       },
     });
   }

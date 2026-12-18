@@ -30,17 +30,7 @@
     </p>
 
     <StripePaymentForm
-      v-if="stripeClientSecret"
-      :client-secret="stripeClientSecret"
-      :public-key="paymentContent.stripePublicKey"
-      :payment-data="data"
-      :return-url="client.signup.completeUrl"
-      show-name-fields
-      :show-vat-number="joinContent.showVatNumber"
-      @submit="trackMatomoEvent('Join', 'Pay')"
-    />
-    <StripePaymentFormV2
-      v-else-if="isStripeTokenMethod(data.paymentMethod)"
+      v-if="isStripePaymentMethod(data.paymentMethod)"
       :public-key="paymentContent.stripePublicKey"
       :payment-data="{
         ...data,
@@ -65,6 +55,7 @@ import {
   type ContentJoinData,
   type ContentPaymentData,
   ContributionPeriod,
+  isStripePaymentMethod,
 } from '@beabee/beabee-common';
 import { AppNotification, sanitizeHtmlStandard } from '@beabee/vue';
 
@@ -74,13 +65,11 @@ import { useI18n } from 'vue-i18n';
 
 import AuthBox from '#components/AuthBox.vue';
 import StripePaymentForm from '#components/forms/StripePaymentForm.vue';
-import StripePaymentFormV2 from '#components/forms/StripePaymentFormV2.vue';
 import env from '#env';
 import { trackMatomoEvent } from '#lib/matomo';
 import type { JoinFormData } from '#type/join-form-data';
-import type { StripePaymentV2 } from '#type/stripe-payment-v2';
-import { client } from '#utils/api';
-import { calcJoinFormTotalAmount, isStripeTokenMethod } from '#utils/payment';
+import type { StripePayment } from '#type/stripe-payment';
+import { calcJoinFormTotalAmount } from '#utils/payment';
 
 const { n, t } = useI18n();
 
@@ -88,13 +77,8 @@ defineEmits<{ (e: 'back'): void }>();
 const props = defineProps<{
   joinContent: ContentJoinData;
   paymentContent: ContentPaymentData;
-  /**
-   * The client secret of a payment that was set up before this step. Without
-   * one the member's details become a confirmation token for startPayment
-   */
-  stripeClientSecret: string;
   /** Starts the signup with the confirmation token of the member's details */
-  startPayment: (payment: StripePaymentV2) => Promise<void>;
+  startPayment: (payment: StripePayment) => Promise<void>;
 }>();
 
 // A payment that sends the member away is authenticated after their email

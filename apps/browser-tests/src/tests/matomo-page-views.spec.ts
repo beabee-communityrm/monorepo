@@ -76,9 +76,7 @@ test.describe("URLs sent to Matomo", () => {
     page,
     baseURL,
   }) => {
-    await page.goto(
-      "/join/complete?setup_intent=seti_test&setup_intent_client_secret=seti_test_secret_abc&redirect_status=succeeded",
-    );
+    await page.goto("/join/complete?redirect_flow_id=RE_test");
 
     await expectMatomoCommand(page, [
       "setCustomUrl",
