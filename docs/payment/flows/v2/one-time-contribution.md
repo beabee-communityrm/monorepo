@@ -6,15 +6,15 @@ payment method to Stripe, which answers with a confirmation token, and beabee
 takes the payment with that token. This page follows that one path through
 every part of beabee it touches.
 
-The API takes this request, and neither frontend sends it: they take a
-one-time contribution in two requests, see
+Both frontends take a one-time contribution this way. The API also takes one
+in two requests, which sets the payment up with a SetupIntent, see
 [A one-time contribution by a contact](../one-time-contribution.md).
 [Contributions and payments](../../README.md) explains what a one-time
 contribution is. GoCardless takes no one-time contributions.
 
 A statement marked "from the code" or "from production logs" was not seen in a
 run, see [Flows](../../README.md#flows). The runs created the token through
-Stripe's test helper, as no browser sends the request.
+Stripe's test helper, in place of a browser.
 
 ## Sequence
 

@@ -249,9 +249,13 @@ the browser confirms, and a `/complete` request follows.
 ### Set up with a confirmation token
 
 The request has a `payment` object with a confirmation token, which the
-browser created at Stripe.
+browser created at Stripe. A join by GoCardless has a `payment` object too,
+with the URL to return to in place of a token.
 
+- [Joining with a confirmation token](./flows/v2/join.md)
+- [Joining by GoCardless](./flows/v2/join-gocardless.md)
 - [Starting a recurring contribution with a confirmation token](./flows/v2/start-contribution.md)
+- [A start that was paid for but not stored](./flows/v2/paid-start.md)
 - [Changing the payment method with a confirmation token](./flows/v2/update-payment-method.md)
 - [A one-time contribution with a confirmation token](./flows/v2/one-time-contribution.md)
 

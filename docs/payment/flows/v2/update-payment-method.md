@@ -6,15 +6,15 @@ the new card to Stripe, which answers with a confirmation token, and beabee
 saves the card with that token. This page follows that one path through every
 part of beabee it touches. No amount or period is sent.
 
-The API takes this request, and neither frontend sends it: they change the
-payment method in two requests, see
+Both frontends change the payment method this way. The API also takes the
+change in two requests, which sets the new card up with a SetupIntent, see
 [Changing the payment method](../update-payment-method.md).
 [Contributions and payments](../../README.md) explains what a recurring
 contribution is.
 
 A statement marked "from the code" or "from production logs" was not seen in a
 run, see [Flows](../../README.md#flows). The runs created the token through
-Stripe's test helper, as no browser sends the request.
+Stripe's test helper, in place of a browser.
 
 ## Sequence
 

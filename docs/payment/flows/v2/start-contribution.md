@@ -6,15 +6,15 @@ Stripe, which answers with a confirmation token, and beabee starts the
 subscription with that token. This page follows that one path through every
 part of beabee it touches.
 
-The API takes this request, and neither frontend sends it: they start a
-contribution in two requests, see
+Both frontends start a contribution this way. The API also takes a start in
+two requests, which sets the payment up with a SetupIntent, see
 [Starting a recurring contribution](../start-contribution.md).
 [Contributions and payments](../../README.md) explains what a recurring
 contribution is.
 
 A statement marked "from the code" or "from production logs" was not seen in a
 run, see [Flows](../../README.md#flows). The runs created the token through
-Stripe's test helper, as no browser sends the request.
+Stripe's test helper, in place of a browser.
 
 ## Sequence
 
