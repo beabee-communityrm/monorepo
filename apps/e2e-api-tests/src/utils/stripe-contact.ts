@@ -74,7 +74,8 @@ export async function createClockContact(
 }
 
 /**
- * Save a card for a contact without a payment flow. Only a browser can finish
+ * Save a card for a contact without a payment flow: on the customer, on the
+ * subscription if there is one, and on the account. Only a browser can finish
  * the setup of a card that asks for authentication, so the flow can't save it
  */
 export async function saveCard(
@@ -82,13 +83,21 @@ export async function saveCard(
   customerId: string,
   paymentMethod: string
 ): Promise<void> {
-  await db.getRepository(ContactPaymentAccount).update(
-    { contactId, provider: PaymentProviderName.Stripe },
-    {
-      method: PaymentMethod.StripeCard,
-      mandateId: await attachDefaultPaymentMethod(customerId, paymentMethod),
-    }
-  );
+  const mandateId = await attachDefaultPaymentMethod(customerId, paymentMethod);
+  const { subscriptionId } = await db
+    .getRepository(ContactContribution)
+    .findOneByOrFail({ contactId });
+  if (subscriptionId) {
+    await stripe().subscriptions.update(subscriptionId, {
+      default_payment_method: mandateId,
+    });
+  }
+  await db
+    .getRepository(ContactPaymentAccount)
+    .update(
+      { contactId, provider: PaymentProviderName.Stripe },
+      { method: PaymentMethod.StripeCard, mandateId }
+    );
 }
 
 function clientSecretOf(flow: PaymentFlowResult): string {
