@@ -224,17 +224,40 @@ The events on a page are listed in the order Stripe created them. They can
 reach the webhook app in another order, `invoice.paid` before
 `invoice.created` for example (from production logs).
 
-- [Joining with a recurring contribution](./flows/join.md)
-- [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)
-- [Starting a recurring contribution](./flows/start-contribution.md)
+### Independent of how the payment is set up
+
+These flows set up no payment at Stripe.
+
 - [Changing the amount or the period](./flows/update-contribution.md)
-- [Changing the payment method](./flows/update-payment-method.md)
-- [Switching to another kind of payment method](./flows/switch-payment-method.md)
 - [Cancelling a recurring contribution](./flows/cancel-contribution.md)
-- [A one-time contribution by a contact](./flows/one-time-contribution.md)
 - [Renewals and failed payments](./flows/renewal.md)
 - [Recording a manual contribution](./flows/manual-contribution.md)
 - [Changes made at Stripe](./flows/changes-at-stripe.md)
+
+### Set up with a SetupIntent
+
+The request has no `payment` object. beabee answers with a SetupIntent that
+the browser confirms, and a `/complete` request follows.
+
+- [Joining with a recurring contribution](./flows/join.md)
+- [A one-time contribution without an account](./flows/one-time-contribution-visitor.md)
+- [Starting a recurring contribution](./flows/start-contribution.md)
+- [Changing the payment method](./flows/update-payment-method.md)
+- [Switching to another kind of payment method](./flows/switch-payment-method.md)
+- [A one-time contribution by a contact](./flows/one-time-contribution.md)
+
+### Set up with a confirmation token
+
+The request has a `payment` object with a confirmation token, which the
+browser created at Stripe. A join by GoCardless has a `payment` object too,
+with the URL to return to in place of a token.
+
+- [Joining with a confirmation token](./flows/v2/join.md)
+- [Joining by GoCardless](./flows/v2/join-gocardless.md)
+- [Starting a recurring contribution with a confirmation token](./flows/v2/start-contribution.md)
+- [A start that was paid for but not stored](./flows/v2/paid-start.md)
+- [Changing the payment method with a confirmation token](./flows/v2/update-payment-method.md)
+- [A one-time contribution with a confirmation token](./flows/v2/one-time-contribution.md)
 
 ## Changing or deleting the contact
 
