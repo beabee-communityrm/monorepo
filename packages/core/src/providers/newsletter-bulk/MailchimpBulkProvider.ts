@@ -29,10 +29,11 @@ export class MailchimpBulkProvider implements NewsletterBulkProvider {
    * Add or remove tags for the given contacts
    *
    * @param updates The list of contact email and tag updates
+   * @returns The number of contacts that failed
    */
   async updateContactTags(
     updates: { email: string; tags: { name: string; active: boolean }[] }[]
-  ): Promise<void> {
+  ): Promise<number> {
     const operations: MCOperation[] = updates.map((update) => ({
       path: getMCMemberUrl(this.listId, update.email) + '/tags',
       method: 'POST',
@@ -44,7 +45,7 @@ export class MailchimpBulkProvider implements NewsletterBulkProvider {
       }),
       operation_id: `update_tags_${update.email}`,
     }));
-    await this.api.dispatchOperations(operations);
+    return await this.api.dispatchOperations(operations);
   }
 
   /**
@@ -92,8 +93,12 @@ export class MailchimpBulkProvider implements NewsletterBulkProvider {
       if (!members) {
         const batch = await this.api.createBatch([operation]);
         const finishedBatch = await this.api.waitForBatch(batch);
-        const responses =
-          await this.api.getBatchResponses<MCMemberList>(finishedBatch);
+        // A failed fetch throws, as an empty list would make every contact
+        // look missing
+        const responses = await this.api.getBatchResponses<MCMemberList>(
+          finishedBatch,
+          (status) => status === 200
+        );
         members = responses.flatMap((r) => r.members);
       }
 
@@ -124,8 +129,9 @@ export class MailchimpBulkProvider implements NewsletterBulkProvider {
    * not give any guarantees about the active member tag.
    *
    * @param nlContacts
+   * @returns The number of contacts that failed
    */
-  async upsertContacts(nlContacts: UpdateNewsletterContact[]): Promise<void> {
+  async upsertContacts(nlContacts: UpdateNewsletterContact[]): Promise<number> {
     const operations: MCOperation[] = nlContacts.map((contact) => {
       const mcMember = nlContactToMCMember(contact);
       return {
@@ -137,23 +143,24 @@ export class MailchimpBulkProvider implements NewsletterBulkProvider {
       };
     });
 
-    await this.api.dispatchOperations(operations);
+    return await this.api.dispatchOperations(operations);
   }
 
   /**
    * Archive the list of contacts by email, ignoring any not found errors
    *
    * @param contacts The contacts to archive
+   * @returns The number of contacts that failed
    */
   async archiveContacts(
     contacts: Pick<NewsletterBulkUpdate, 'email'>[]
-  ): Promise<void> {
+  ): Promise<number> {
     const operations: MCOperation[] = contacts.map(({ email }) => ({
       path: getMCMemberUrl(this.listId, email),
       method: 'DELETE',
       operation_id: `delete_${email}`,
     }));
-    await this.api.dispatchOperations(
+    return await this.api.dispatchOperations(
       operations,
       // Allow 404s and 405s on delete operations
       (status) => status < 400 || status === 404 || status === 405

@@ -5,12 +5,18 @@ import {
 } from '#type';
 
 export class NoneBulkProvider implements NewsletterBulkProvider {
-  async updateContactTags(): Promise<void> {}
+  async updateContactTags(): Promise<number> {
+    return 0;
+  }
   async fetchContacts(): Promise<NewsletterContact[]> {
     return [];
   }
-  async upsertContacts(contacts: NewsletterBulkUpdate[]): Promise<void> {}
+  async upsertContacts(contacts: NewsletterBulkUpdate[]): Promise<number> {
+    return 0;
+  }
   async archiveContacts(
     contacts: Pick<NewsletterBulkUpdate, 'contactId' | 'email'>[]
-  ): Promise<void> {}
+  ): Promise<number> {
+    return 0;
+  }
 }

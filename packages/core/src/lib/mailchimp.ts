@@ -21,7 +21,7 @@ import {
 } from '#type/index';
 import { normalizeEmailAddress } from '#utils/email';
 import { extractJsonArchive } from '#utils/file';
-import { maskEmail, truncateForLog } from '#utils/log';
+import { maskEmail, maskEmails, truncateForLog } from '#utils/log';
 
 const log = mainLogger.child({ app: 'mailchimp' });
 
@@ -66,7 +66,7 @@ export function createInstance(
         'MailChimp API returned with status ' + error.response?.status,
         {
           status: error.response?.status,
-          data: truncateForLog(error.response?.data),
+          data: maskEmails(truncateForLog(error.response?.data) ?? ''),
         }
       );
       return Promise.reject(error);
@@ -139,7 +139,8 @@ export function createInstance(
    * Processes the batch response. Mailchimp provides a URL to download a tar
    * archive with the responses for each operation in the batch. Check each
    * response for errors, optionally specifying which statuses are expected, and
-   * return the parsed response bodies.
+   * return the parsed response bodies. Without validateStatus, non 2xx
+   * responses are logged as errors.
    *
    * @param batch The finished batch
    * @param validateStatus Optional function to validate the status code of each operation
@@ -172,11 +173,19 @@ export function createInstance(
         .filter((resp) => {
           if (validateStatus && !validateStatus(resp.status_code)) {
             throw new Error(
-              `Unexpected error for batch ${batch.id}/${resp.operation_id}, got ${resp.status_code}`
+              `Unexpected error for batch ${batch.id}/${maskEmails(resp.operation_id)}, got ${resp.status_code}`
             );
           }
 
-          return resp.status_code >= 200 && resp.status_code < 300;
+          const isSuccess = resp.status_code >= 200 && resp.status_code < 300;
+          if (!isSuccess && !validateStatus) {
+            logFailedOperation(
+              resp.operation_id,
+              resp.status_code,
+              resp.response
+            );
+          }
+          return isSuccess;
         })
         .map((resp) => JSON.parse(resp.response) as T);
     });
@@ -190,7 +199,8 @@ export function createInstance(
    * codes are expected although only 2xx codes will return a body.
    *
    * For example, when fetching a member that might not exist, a 404 shouldn't
-   * throw an exception.
+   * throw an exception. Without validateStatus, non 2xx statuses are logged as
+   * errors.
    *
    * @param operation The operation
    * @param validateStatus Optional function to validate the status code
@@ -207,7 +217,11 @@ export function createInstance(
       ...(operation.body && { data: JSON.parse(operation.body) }),
       validateStatus: validateStatus || null,
     });
-    return resp.status >= 200 && resp.status < 300 ? (resp.data as T) : null;
+    const isSuccess = resp.status >= 200 && resp.status < 300;
+    if (!isSuccess && !validateStatus) {
+      logFailedOperation(operation.operation_id, resp.status, resp.data);
+    }
+    return isSuccess ? (resp.data as T) : null;
   }
 
   /**
@@ -216,37 +230,45 @@ export function createInstance(
    *
    * @param operations The operations
    * @param validateStatus Optional function to validate the status code
-   * @returns Array of operation responses
+   * @returns The number of operations that failed
    */
-  async function dispatchOperations<T = unknown>(
+  async function dispatchOperations(
     operations: MCOperation[],
     validateStatus?: (status: number) => boolean
-  ): Promise<T[]> {
+  ): Promise<number> {
     log.info(`Dispatching ${operations.length} operations`);
 
     if (operations.length > 20) {
       const batch = await createBatch(operations);
       const finishedBatch = await waitForBatch(batch);
-      return await getBatchResponses<T>(finishedBatch, validateStatus);
+      const responses = await getBatchResponses(finishedBatch, validateStatus);
+      // Only 2xx responses are returned, and with validateStatus any status it
+      // rejects throws instead
+      return validateStatus ? 0 : operations.length - responses.length;
     } else {
-      const results: T[] = [];
+      let failed = 0;
       for (const operation of operations) {
         try {
-          const result = await dispatchOperation<T>(operation, validateStatus);
-          if (result !== null) {
-            results.push(result);
+          const result = await dispatchOperation(operation, validateStatus);
+          if (result === null && !validateStatus) {
+            failed++;
           }
         } catch (err) {
-          log.error(`Error in operation ${operation.operation_id}`, {
-            error: err,
-            operation: {
-              ...operation,
-              body: operation.body && JSON.parse(operation.body),
-            },
-          });
+          failed++;
+          log.error(
+            `Error in operation ${maskEmails(operation.operation_id)}`,
+            {
+              error: err,
+              operation: {
+                ...operation,
+                operation_id: maskEmails(operation.operation_id),
+                body: operation.body && JSON.parse(operation.body),
+              },
+            }
+          );
         }
       }
-      return results;
+      return failed;
     }
   }
 
@@ -394,6 +416,25 @@ export function mcMemberToNlContact(member: MCMember): NewsletterContact {
       member.tags.findIndex((t) => t.name === activeMemberTag) !== -1,
     isActiveUser: member.tags.findIndex((t) => t.name === activeUserTag) !== -1,
   };
+}
+
+/**
+ * Log an operation that failed, with email addresses masked in its ID and
+ * response body
+ *
+ * @param operationId The operation ID
+ * @param status The status code
+ * @param body The response body
+ */
+function logFailedOperation(
+  operationId: string,
+  status: number,
+  body: unknown
+): void {
+  log.error(
+    `Operation ${maskEmails(operationId)} failed with status ${status}`,
+    { response: maskEmails(truncateForLog(body) ?? '') }
+  );
 }
 
 /**

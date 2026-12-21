@@ -92,6 +92,16 @@ export function maskEmail(email: string): string {
   return masked + email.slice(at);
 }
 
+/**
+ * Mask every email address in a text, as maskEmail does
+ *
+ * @param text The text
+ * @returns The text with its email addresses masked
+ */
+export function maskEmails(text: string): string {
+  return text.replace(/[^\s@"]+@[^\s@"]+/g, maskEmail);
+}
+
 function redact(value: unknown, depth = 0): unknown {
   if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
   // Only plain objects, leave errors, dates and class instances alone. The
