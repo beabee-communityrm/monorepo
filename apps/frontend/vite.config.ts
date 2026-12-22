@@ -103,6 +103,13 @@ export default ({ command, mode }) => {
       alias,
     },
     plugins,
+    optimizeDeps: {
+      include: [
+        'maplibre-gl',
+        'vue-maplibre-gl',
+        '@maptiler/geocoding-control/maplibregl',
+      ],
+    },
     server: {
       port: Number(devServerUrl.port),
       // Proxy API requests to the backend via router service (nginx)
