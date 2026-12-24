@@ -1,4 +1,4 @@
-ARG NODE_VERSION=26.13.0
+ARG NODE_VERSION=26.15.1
 
 FROM node:${NODE_VERSION}-bookworm-slim AS builder
 
