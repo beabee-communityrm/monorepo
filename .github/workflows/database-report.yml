@@ -20,7 +20,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           cache: yarn
-          node-version: 26.13.0
+          node-version: 26.15.1
       - name: Install dependencies, compile and bootstrap
         run: yarn install && yarn build:check && yarn bootstrap
         shell: bash

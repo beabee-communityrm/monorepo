@@ -1,4 +1,4 @@
-ARG NODE_VERSION=26.13.0-bookworm-slim
+ARG NODE_VERSION=26.15.1-bookworm-slim
 
 ##################################
 # The base stage
